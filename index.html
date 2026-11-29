@@ -150,6 +150,50 @@ tr.fresh td{background:var(--ok-soft)}
   main{padding:18px 16px 60px}
   .grid2,.grid-reg{grid-template-columns:1fr}
 }
+/* ---- auth screens ---- */
+body.auth .app{grid-template-columns:1fr}
+body.auth .side{display:none}
+body.auth main{padding:0}
+body.auth #banner{display:none}
+.auth-wrap{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.auth-brand{position:relative;overflow:hidden;color:#eaf7f8;padding:44px 52px;display:flex;flex-direction:column;justify-content:space-between;gap:32px;
+  background:radial-gradient(120% 90% at 0% 0%,#138894 0%,#0b6e78 38%,#084b53 100%)}
+.auth-brand::before,.auth-brand::after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.12)}
+.auth-brand::before{width:520px;height:520px;right:-180px;bottom:-200px}
+.auth-brand::after{width:340px;height:340px;right:-90px;bottom:-110px;background:rgba(255,255,255,.04)}
+.auth-logo{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
+.auth-logo .mk{width:44px;height:44px;border-radius:12px;background:#fff;color:#0b6e78;display:grid;place-items:center}
+.auth-logo .mk svg{width:24px;height:24px}
+.auth-logo b{font-size:18px;letter-spacing:-.01em;display:block;line-height:1.2}
+.auth-logo small{font-size:12.5px;opacity:.75}
+.auth-pitch{position:relative;z-index:1;max-width:460px}
+.auth-pitch h2{font-size:32px;line-height:1.2;letter-spacing:-.02em;margin:0 0 14px;color:#fff;text-wrap:balance}
+.auth-pitch p{margin:0 0 26px;opacity:.85;font-size:15.5px}
+.auth-feats{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.auth-feats li{display:flex;gap:12px;align-items:flex-start;font-size:14.5px}
+.auth-feats li svg{flex:none;width:22px;height:22px;padding:4px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;margin-top:-1px}
+.auth-foot{position:relative;z-index:1;font-size:12.5px;opacity:.7;display:flex;gap:18px;flex-wrap:wrap}
+.auth-side{display:grid;place-items:center;padding:40px 24px;background:var(--card)}
+.auth-card{width:100%;max-width:400px}
+.auth-card h1{font-size:28px;letter-spacing:-.02em}
+.auth-card .sub{font-size:14.5px;margin:6px 0 26px}
+.auth-card .form{gap:16px}
+.auth-card input{padding:11px 12px;font-size:15px;background:var(--bg)}
+.auth-card .btn.wide{width:100%;justify-content:center;padding:12px;font-size:15px}
+.pw{position:relative}
+.pw input{padding-right:64px}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:6px 8px}
+.auth-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13.5px}
+.auth-row a,.auth-alt a{color:var(--accent);font-weight:700;text-decoration:none}
+.auth-row a:hover,.auth-alt a:hover{text-decoration:underline}
+.auth-alt{margin-top:24px;padding-top:20px;border-top:1px solid var(--line);font-size:14px;color:var(--muted);text-align:center}
+.auth-help{margin-top:14px;font-size:12.5px;color:var(--muted);text-align:center}
+@media (max-width:900px){
+  .auth-wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .auth-brand{padding:24px 20px;gap:0}
+  .auth-pitch,.auth-foot,.auth-brand::before,.auth-brand::after{display:none}
+  .auth-side{padding:32px 18px;place-items:start center}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -299,6 +343,8 @@ function render() {
   const labName = L.name || S.profile.labName || "Lab Reporting";
   $("#brandName").textContent = labName;
   $("#brandMark").textContent = labName.trim().charAt(0).toUpperCase() || "L";
+  document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
+  $("#navAdmin").style.display = S.isAdmin ? "" : "none";
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
   $("#logoutBtn").style.display = S.user ? "" : "none";
@@ -306,7 +352,7 @@ function render() {
   $("#navAdmin").style.display = S.isAdmin ? "" : "none";
   if (S.user && !S.isAdmin && S.licState === "none" && r.name !== "activate") { $("#view").innerHTML = views.activate.html(); views.activate.bind(); $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === "activate")); return; }
   if (r.name === "admin" && !S.isAdmin) { $("#view").innerHTML = `<div class="card empty">This page is only for the software owner.</div>`; return; }
-  if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
+  if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
   $("#view").innerHTML = fn.html(r.arg);
   fn.bind && fn.bind(r.arg);
 }
@@ -1134,24 +1180,48 @@ const siteUrl = () => location.origin + location.pathname;
 let loginMode = "login";
 const loginView = {
   html() {
-    if (loginMode === "signup") return `<div class="card login"><h1>Create lab account</h1><div class="sub">After creating the account, enter the activation code you received.</div>
-      <form class="form" id="signForm">
-        <label for="sg_lab">Lab name *<input id="sg_lab" required placeholder="e.g. Lakshmi Pathology Centre"></label>
-        <div class="row">
-          <label for="sg_owner">Owner name *<input id="sg_owner" required></label>
-          <label for="sg_mobile">Mobile *<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="15" required></label>
+    const appName = window.APP_NAME || "Lab Reporting";
+    const ck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+    const help = window.SUPPORT_PHONE ? `<div class="auth-help">Need help or an activation code? Call ${esc(window.SUPPORT_PHONE)}</div>` : "";
+    const brand = `<aside class="auth-brand">
+        <div class="auth-logo"><div class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg></div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
+        <div class="auth-pitch">
+          <h2>Patient reports, bills and records in one place</h2>
+          <p>Made for pathology and diagnostic labs. Register a patient, enter results and print the report on your own letterhead in minutes.</p>
+          <ul class="auth-feats">
+            <li>${ck}<span>Patient registration with automatic Reg No</span></li>
+            <li>${ck}<span>Reports with normal ranges and High / Low marking</span></li>
+            <li>${ck}<span>Print on your own letterhead, bills and payment dues</span></li>
+            <li>${ck}<span>Daily and monthly summary, doctor-wise referral report</span></li>
+          </ul>
         </div>
-        <label for="sg_email">Email *<input id="sg_email" type="email" autocomplete="username" required></label>
-        <label for="sg_pass">Password * (at least 6 characters)<input id="sg_pass" type="password" minlength="6" autocomplete="new-password" required></label>
-        <div class="actions"><button class="btn" type="submit" id="sg_btn">Create account</button><button class="btn ghost sm" type="button" id="toLogin">I already have an account</button></div>
-      </form></div>`;
-    return `<div class="card login"><h1>Log in</h1><div class="sub">Lab reporting software</div>
-      <form class="form" id="loginForm">
-        <label for="lg_email">Email<input id="lg_email" type="email" autocomplete="username" required></label>
-        <label for="lg_pass">Password<input id="lg_pass" type="password" autocomplete="current-password" required></label>
-        <div class="actions"><button class="btn" type="submit" id="lg_btn">Log in</button><button class="btn ghost sm" type="button" id="lg_reset">Forgot password?</button></div>
-      </form>
-      <p class="small muted" style="margin:16px 0 0">New lab? <a href="#" id="toSignup">Create an account</a></p></div>`;
+        <div class="auth-foot"><span>Works on computer and mobile</span><span>Data saved securely online</span><span>Every lab's data kept separate</span></div>
+      </aside>`;
+    const pw = (id, ac) => `<div class="pw"><input id="${id}" type="password" autocomplete="${ac}" required minlength="6"><button type="button" data-pw="${id}" aria-label="Show password">Show</button></div>`;
+    if (loginMode === "signup") return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
+        <h1>Create your lab account</h1><div class="sub">After signing up, enter the activation code you received.</div>
+        <form class="form" id="signForm">
+          <label for="sg_lab">Lab name<input id="sg_lab" required placeholder="e.g. Lakshmi Pathology Centre"></label>
+          <div class="row">
+            <label for="sg_owner">Owner name<input id="sg_owner" required></label>
+            <label for="sg_mobile">Mobile<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="15" required></label>
+          </div>
+          <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
+          <label for="sg_pass">Password (at least 6 characters)${pw("sg_pass", "new-password")}</label>
+          <button class="btn wide" type="submit" id="sg_btn">Create account</button>
+        </form>
+        <div class="auth-alt">Already have an account? <a href="#" id="toLogin">Log in</a></div>${help}
+      </div></section></div>`;
+    return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
+        <h1>Welcome back</h1><div class="sub">Log in to your lab account</div>
+        <form class="form" id="loginForm">
+          <label for="lg_email">Email<input id="lg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
+          <label for="lg_pass">Password${pw("lg_pass", "current-password")}</label>
+          <div class="auth-row"><span></span><a href="#" id="lg_reset">Forgot password?</a></div>
+          <button class="btn wide" type="submit" id="lg_btn">Log in</button>
+        </form>
+        <div class="auth-alt">New lab? <a href="#" id="toSignup">Create an account</a></div>${help}
+      </div></section></div>`;
   },
   bind() {
     const authErr = err => {
@@ -1165,8 +1235,9 @@ const loginView = {
       if (c.includes("network")) return "No internet connection.";
       return "Failed: " + (err.message || c);
     };
+    $$("[data-pw]").forEach(b => b.onclick = () => { const i = $("#" + b.dataset.pw); const show = i.type === "password"; i.type = show ? "text" : "password"; b.textContent = show ? "Hide" : "Show"; b.setAttribute("aria-label", show ? "Hide password" : "Show password"); });
     if (loginMode === "signup") {
-      $("#toLogin").onclick = () => { loginMode = "login"; render(); };
+      $("#toLogin").onclick = e => { e.preventDefault(); loginMode = "login"; render(); };
       $("#signForm").onsubmit = async e => {
         e.preventDefault(); $("#sg_btn").disabled = true;
         const prof = { labName: $("#sg_lab").value.trim(), ownerName: $("#sg_owner").value.trim(), mobile: $("#sg_mobile").value.trim(), email: $("#sg_email").value.trim().toLowerCase() };
@@ -1184,7 +1255,8 @@ const loginView = {
       try { await firebase.auth().signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); }
       catch (err) { $("#lg_btn").disabled = false; toast(authErr(err), "err"); }
     };
-    $("#lg_reset").onclick = async () => {
+    $("#lg_reset").onclick = async e => {
+      e.preventDefault();
       const em = $("#lg_email").value.trim(); if (!em) { toast("Type your email first.", "err"); return; }
       try { await firebase.auth().sendPasswordResetEmail(em); toast("Password reset email sent to " + em); } catch (err) { toast("Could not send reset email: " + (err.message || err.code), "err"); }
     };

@@ -13,3 +13,7 @@ window.FIREBASE_CONFIG = {
 // Software owner accounts: these see the Admin Panel.
 // Keep this list the same as isAdmin() in firestore.rules (the rules are what actually protect the data).
 window.ADMIN_EMAILS = ["nikhilchaudhari807@gmail.com"];
+
+// Name shown on the login page, and an optional support number for customers (e.g. "98xxxxxxxx").
+window.APP_NAME = "Lab Reporting";
+window.SUPPORT_PHONE = "";
