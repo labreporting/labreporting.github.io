@@ -164,7 +164,7 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent
       <a href="#tests" data-r="tests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7 15h10"/></svg><span>Tests &amp; Rates</span></a>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Lab Settings</span></a>
     </nav>
-    <div class="foot"><div class="small muted">Version 3 (classic report)</div><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
+    <div class="foot"><div class="small muted">Version 4 (classic report)</div><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
   </aside>
   <main>
     <div id="banner"></div>
@@ -393,7 +393,10 @@ views.register = {
           </div>
           <datalist id="docList">${doctors.map(d => `<option value="${esc(d)}">`).join("")}</datalist>
           <label for="r_addr">Address (optional)<input id="r_addr"></label>
-          <label for="r_sample">Sample collected on<input id="r_sample" type="datetime-local" value="${esc(localDT(new Date()))}"></label>
+          <div class="row">
+            <label for="r_sample">Sample collected on<input id="r_sample" type="datetime-local" value="${esc(localDT(new Date()))}"></label>
+            <label for="r_coll">Sample collection<select id="r_coll"><option>At Lab</option><option>Home Collection</option><option>Out Lab</option></select></label>
+          </div>
         </section>
         <div class="stack">
           <section class="card form">
@@ -482,6 +485,7 @@ async function saveReg(goResults) {
   const now = new Date(), iso = now.toISOString(), id = newId();
   const c = {
     regNo: nextRegNo(), createdAt: iso, date: ymd(now),
+    sampleColl: $("#r_coll").value,
     sampleAt: $("#r_sample").value ? new Date($("#r_sample").value).toISOString() : iso,
     patient: { title: $("#r_title").value, name, age, ageUnit: $("#r_unit").value, gender: $("#r_gender").value,
       mobile: $("#r_mobile").value.trim(), refDoctor: $("#r_doc").value.trim() || "Self", address: $("#r_addr").value.trim() },
@@ -791,17 +795,16 @@ function makeReportClassic(c, doc, L, TOP, BOT) {
   const cut = (s, n) => { s = String(s || "-"); return s.length > n ? s.slice(0, n - 1) + "." : s; };
   const filled = (c.tests || []).map(t => ({ t, rows: (t.params || []).filter(x => String(x.value ?? "").trim() !== "") })).filter(x => x.rows.length);
   if (!filled.length) { toast("Enter at least one result before downloading the report.", "err"); return; }
-  const invest = filled.map(x => x.t.name.replace(/\s*\(.*?\)\s*/g, " ").trim()).join(", ");
+  const invest = filled.map(x => x.t.code || x.t.name.replace(/\s*\(.*?\)\s*/g, " ").trim()).join(", ") + " test";
   const BOXH = 27, Y0 = TOP + BOXH + 6;
   const drawn = new Set();
   const pageTop = () => {
     const n = doc.internal.getCurrentPageInfo().pageNumber; if (drawn.has(n)) return; drawn.add(n);
     doc.setDrawColor(60); doc.setLineWidth(0.3); doc.rect(M, TOP, W - 2 * M, BOXH);
     doc.setFontSize(10); doc.setTextColor(20);
-    const left = [["Patient Name", pname(p)], ["Age/Sex", (p.age ? p.age + " " + (p.ageUnit || "Years") : "") + (p.gender ? "/ " + p.gender : "")], ["Refd.By", p.refDoctor || "Self"], ["Investigation", invest], ["Sample Coll.", "At Lab"]];
-    left.forEach((r, i) => { const yy = TOP + 5.2 + i * 4.8; doc.setFont(F, "normal"); doc.text(r[0], M + 3, yy); doc.setFont(F, i === 0 || i === 2 ? "bold" : "normal"); doc.text(": " + cut(r[1], 38), M + 33, yy); });
-    const right = [["Reg.No", c.regNo], ["Sample Dt", dmy(c.sampleAt || c.createdAt)], ["Report Dt", dmy(c.completedAt || new Date().toISOString())]];
-    right.forEach((r, i) => { const yy = TOP + 5.2 + i * 4.8; doc.setFont(F, "normal"); doc.text(r[0], W - M - 58, yy); doc.text(": " + r[1], W - M - 35, yy); });
+    const left = [["Patient Name", pname(p)], ["Age/Sex", (p.age ? p.age + " " + (p.ageUnit || "Years") : "") + (p.gender ? "/ " + p.gender : "")], ["Refd.By", p.refDoctor || "Self"], ["Investigation", invest], ["Sample Coll.", c.sampleColl || "At Lab"]];
+    left.forEach((r, i) => { const yy = TOP + 5.2 + i * 4.8; doc.setFont(F, "normal"); doc.text(r[0], M + 3, yy); doc.setFont(F, i === 2 || i === 4 ? "bold" : "normal"); doc.text(": " + cut(r[1], i === 1 ? 26 : 40), M + 38, yy); });
+    doc.setFont(F, "normal"); doc.text("Sample Date: " + dmy(c.sampleAt || c.createdAt), W - M - 3, TOP + 5.2 + 4.8, { align: "right" });
   };
   pageTop();
   let y = Y0, lastCat = null;
