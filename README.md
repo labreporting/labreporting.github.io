@@ -32,7 +32,7 @@ Repo ke **Settings → Pages** mein jao. Source: **Deploy from a branch**, Branc
 ## Software bechna (Admin Panel) — Version 5
 - Har lab owner website par **Create an account** se apna account banata hai. Har lab ka data alag rehta hai, koi doosre ka data nahi dekh sakta.
 - Account tabhi chalu hota hai jab lab owner **Plan & Activation** mein activation code daale.
-- Admin (`nikhilchaudhari807@gmail.com`) ko left menu mein **Admin Panel** dikhta hai:
+- **Admin Console alag page par hai:** `https://timesramkola-wq.github.io/lab-reporting/admin.html` (sirf `nikhilchaudhari807@gmail.com` login kar sakta hai). Isme Dashboard, Activation Codes, Labs / Customers, Software Settings aur Tools hain:
   - **Activation codes:** plan chuno (7-day trial, 1/3/6 mahine, 1/2 saal ya custom), code banao, Copy ya WhatsApp se bhejo. Plan ke din tab se gine jaate hain jab lab owner code daalta hai.
   - **Labs:** saari labs, unka mobile/email, plan kab tak hai. +1 month / +1 year se seedha badhao, ya Pause karo.
 - Plan khatam hone par lab purani reports dekh sakti hai, lekin naye patient nahi jod sakti.

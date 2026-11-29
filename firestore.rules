@@ -48,6 +48,11 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Public software settings (name, support number, notice) shown on the lab website.
+    match /app/{doc} {
+      allow read: if true;
+    }
+
     // Each lab's own data. Owner can always read it; can change it only while the plan is active.
     match /labs/{uid}/{rest=**} {
       allow read: if signedIn() && request.auth.uid == uid;

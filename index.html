@@ -208,10 +208,9 @@ body.auth #banner{display:none}
       <a href="#summary" data-r="summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary</span></a>
       <a href="#tests" data-r="tests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7 15h10"/></svg><span>Tests &amp; Rates</span></a>
       <a href="#activate" data-r="activate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Plan &amp; Activation</span></a>
-      <a href="#admin-codes" data-r="admin" id="navAdmin" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Admin Panel</span></a>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Lab Settings</span></a>
     </nav>
-    <div class="foot"><div class="small muted">Version 5</div><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
+    <div class="foot"><div id="planBox" class="small"></div><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
   </aside>
   <main>
     <div id="banner"></div>
@@ -256,7 +255,7 @@ function confirmBox(msg, ok = "Delete") {
 }
 
 /* ---------------- state ---------------- */
-const S = { db:null, dl:null, user:null, isAdmin:false, license:null, licState:"loading", profile:{}, adm:null, cases:[], tests:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
+const S = { app:{}, db:null, dl:null, user:null, isAdmin:false, license:null, licState:"loading", profile:{}, adm:null, cases:[], tests:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
 let dirty = false;
 const lp = path => "labs/" + S.user.uid + "/" + path; // every lab keeps its own data
 const LIVE_LIMIT = 300; // keeps Firebase free-plan reads low
@@ -336,6 +335,7 @@ function cur() {
 const views = {};
 function render() {
   const r = cur();
+  if (r.name === "admin") { location.replace("admin.html"); return; }
   const fn = views[r.name] || views.dashboard;
   const navKey = { case: "cases", test: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
@@ -344,14 +344,12 @@ function render() {
   $("#brandName").textContent = labName;
   $("#brandMark").textContent = labName.trim().charAt(0).toUpperCase() || "L";
   document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
-  $("#navAdmin").style.display = S.isAdmin ? "" : "none";
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
+  renderPlanBox();
   $("#logoutBtn").style.display = S.user ? "" : "none";
   if (S.status === "login") { $("#view").innerHTML = loginView.html(); loginView.bind(); return; }
-  $("#navAdmin").style.display = S.isAdmin ? "" : "none";
   if (S.user && !S.isAdmin && S.licState === "none" && r.name !== "activate") { $("#view").innerHTML = views.activate.html(); views.activate.bind(); $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === "activate")); return; }
-  if (r.name === "admin" && !S.isAdmin) { $("#view").innerHTML = `<div class="card empty">This page is only for the software owner.</div>`; return; }
   if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
   $("#view").innerHTML = fn.html(r.arg);
   fn.bind && fn.bind(r.arg);
@@ -366,7 +364,8 @@ function renderBanner() {
   else if (!S.isAdmin && S.licState === "suspended") msg = "This account has been paused by the software provider. Please contact them.";
   else if (S.status === "error") msg = "The connection to your data was lost. Reload the page to reconnect.";
   else if (S.got.tests && S.tests.length === 0) msg = "No tests are set up yet. Add your tests and rates under Tests & Rates before registering patients.";
-  $("#banner").innerHTML = msg ? `<div class="banner">${esc(msg)}</div>` : "";
+  const notice = S.user && S.app.notice ? `<div class="banner" style="background:var(--accent-soft);color:var(--accent)">${esc(S.app.notice)}</div>` : "";
+  $("#banner").innerHTML = notice + (msg ? `<div class="banner">${esc(msg)}</div>` : "");
 }
 function onData() {
   const r = cur();
@@ -488,6 +487,14 @@ views.register = {
     f.addEventListener("input", () => { dirty = true; });
     f.addEventListener("change", () => { dirty = true; });
     $("#r_q").oninput = e => { reg.q = e.target.value; renderPick(); };
+    $("#r_mobile").addEventListener("input", e => {
+      const m = e.target.value.replace(/\D/g, ""); if (m.length !== 10 || $("#r_name").value.trim()) return;
+      const old = S.cases.find(c => (c.patient?.mobile || "").replace(/\D/g, "") === m); if (!old) return;
+      const p = old.patient;
+      $("#r_title").value = p.title || ""; $("#r_name").value = p.name || ""; $("#r_age").value = p.age || ""; $("#r_unit").value = p.ageUnit || "Years";
+      $("#r_gender").value = p.gender || "Male"; if (!$("#r_doc").value) $("#r_doc").value = p.refDoctor || ""; if (!$("#r_addr").value) $("#r_addr").value = p.address || "";
+      toast("Old patient found: " + pname(p) + " (last visit " + fmtDate(old.createdAt) + ")");
+    });
     ["r_disc", "r_dtype", "r_paid"].forEach(id => $("#" + id).addEventListener("input", renderBill));
     $("#r_dtype").addEventListener("change", renderBill);
     $("#r_full").onclick = () => { $("#r_paid").value = calcReg().net; renderBill(); };
@@ -625,6 +632,7 @@ views.case = {
         <div class="actions">
           <button class="btn" id="c_pdf">Download report PDF</button>
           <button class="btn ghost" id="c_bill">Download bill</button>
+          ${p.mobile && String(p.mobile).replace(/\D/g, "").length >= 10 ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/${String(p.mobile).replace(/\D/g, "").length === 10 ? "91" : ""}${esc(String(p.mobile).replace(/\D/g, ""))}?text=${encodeURIComponent("Namaste " + pname(p) + ", " + (S.lab.name || "hamari lab") + " mein aapki jaanch (" + (cw.tests || []).map(t => t.code || t.name).join(", ") + ") ki report " + (cw.status === "completed" ? "taiyaar hai" : "jaldi taiyaar hogi") + ". Reg No: " + cw.regNo + "." + (money(cw).due > 0 ? " Baaki rashi: Rs. " + money(cw).due + "." : "") + (S.lab.phone ? " Sampark: " + S.lab.phone : ""))}">WhatsApp patient</a>` : ""}
         </div>
       </div>
       <div class="grid-reg">
@@ -1159,6 +1167,14 @@ function sumCSV() {
 }
 
 /* ---------------- licence helpers ---------------- */
+function renderPlanBox() {
+  const el = $("#planBox"); if (!el) return;
+  if (!S.user || S.isAdmin || S.licState === "loading") { el.innerHTML = ""; return; }
+  const end = licEnd(), left = end ? Math.ceil((new Date(end) - Date.now()) / DAY) : 0;
+  const txt = { active: "Plan till " + fmtDate(end) + " · " + left + " day" + (left === 1 ? "" : "s") + " left", expired: "Plan expired on " + fmtDate(end), suspended: "Account paused", none: "Not activated" }[S.licState] || "";
+  const warn = S.licState !== "active" || left <= 7;
+  el.innerHTML = `<a href="#activate" style="display:block;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-decoration:none;font-weight:600;background:${warn ? "var(--warn-soft)" : "var(--ok-soft)"};color:${warn ? "var(--warn)" : "var(--ok)"}">${esc(txt)}${warn && S.licState !== "suspended" ? "<br><u>Renew now</u>" : ""}</a>`;
+}
 const DAY = 86400000;
 const tsMs = t => t ? (typeof t.toMillis === "function" ? t.toMillis() : +new Date(t)) : 0;
 const licEnd = () => S.license && S.license.validUntil ? new Date(tsMs(S.license.validUntil)).toISOString() : "";
@@ -1180,9 +1196,10 @@ const siteUrl = () => location.origin + location.pathname;
 let loginMode = "login";
 const loginView = {
   html() {
-    const appName = window.APP_NAME || "Lab Reporting";
+    const appName = S.app.appName || window.APP_NAME || "Lab Reporting";
     const ck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-    const help = window.SUPPORT_PHONE ? `<div class="auth-help">Need help or an activation code? Call ${esc(window.SUPPORT_PHONE)}</div>` : "";
+    const sup = S.app.supportPhone || window.SUPPORT_PHONE;
+    const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}</div>` : "";
     const brand = `<aside class="auth-brand">
         <div class="auth-logo"><div class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg></div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
         <div class="auth-pitch">
@@ -1272,7 +1289,7 @@ views.activate = {
     const status = {
       admin: `<span class="pill completed">Owner account</span><p>You are the software owner. Your lab always stays active.</p>`,
       loading: `<p class="muted">Checking your plan…</p>`,
-      none: `<span class="pill pending">Not activated</span><p>Enter the activation code you received from your software provider to start using the software.</p>`,
+      none: `<span class="pill pending">Not activated</span><p>Enter the activation code you received from your software provider to start using the software.${S.app.supportPhone ? " Don't have a code? Call <b>" + esc(S.app.supportPhone) + "</b>" + (S.app.priceText ? " (" + esc(S.app.priceText) + ")" : "") + "." : ""}</p>`,
       active: `<span class="pill completed">Active</span><p>Your plan is valid till <b>${esc(fmtDate(end))}</b> (${daysLeft} day${daysLeft === 1 ? "" : "s"} left). To renew early, enter a new code; the days are added to your current plan.</p>`,
       expired: `<span class="pill due">Expired</span><p>Your plan ended on <b>${esc(fmtDate(end))}</b>. Enter a new activation code to continue adding patients.</p>`,
       suspended: `<span class="pill due">Paused</span><p>This account has been paused by the software provider. Please contact them.</p>`
@@ -1320,139 +1337,6 @@ views.activate = {
   }
 };
 
-/* ---------------- admin panel ---------------- */
-function adminSubscribe() {
-  if (S.adm) return;
-  S.adm = { codes: [], users: [], lic: {}, fresh: [] };
-  const fail = e => toast("Admin data could not load: " + (e.code === "permission-denied" ? "check that your email is in the Firestore rules admin list." : e.message), "err");
-  S.adm.unsubs = [
-    S.db.collection("codes").orderBy("createdAt", "desc").limit(500).onSnapshot(s => { S.adm.codes = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, fail),
-    S.db.collection("users").limit(1000).onSnapshot(s => { S.adm.users = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, fail),
-    S.db.collection("licenses").limit(1000).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.adm.lic = m; onData(); }, fail)
-  ];
-}
-views.admin = {
-  html(tab) {
-    adminSubscribe();
-    tab = tab === "labs" ? "labs" : "codes";
-    const A = S.adm, now = Date.now();
-    const labs = A.users.map(u => ({ ...u, lic: A.lic[u.id] || null }));
-    Object.keys(A.lic).forEach(id => { if (!labs.some(l => l.id === id)) labs.push({ id, email: A.lic[id].email, lic: A.lic[id] }); });
-    const active = labs.filter(l => licStateOf(l.lic) === "active").length;
-    const unused = A.codes.filter(c => !c.used).length;
-    const head = `<div class="top"><div><h1>Admin Panel</h1><div class="sub">Sell the software: make activation codes and manage labs</div></div></div>
-      <div class="kpis">
-        <div class="kpi"><span>Labs signed up</span><b>${labs.length}</b></div>
-        <div class="kpi"><span>Active labs</span><b>${active}</b></div>
-        <div class="kpi"><span>Expired / not active</span><b>${labs.length - active}</b></div>
-        <div class="kpi"><span>Unused codes</span><b>${unused}</b></div>
-      </div>
-      <div class="seg" style="margin-bottom:16px"><button type="button" data-tab="codes" class="${tab === "codes" ? "on" : ""}">Activation codes</button><button type="button" data-tab="labs" class="${tab === "labs" ? "on" : ""}">Labs</button></div>`;
-    if (tab === "labs") {
-      const rows = labs.sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).map(l => {
-        const st = licStateOf(l.lic);
-        const pill = { active: "completed", expired: "due", suspended: "due", none: "pending" }[st];
-        const lbl = { active: "Active", expired: "Expired", suspended: "Paused", none: "Not activated" }[st];
-        return `<tr>
-          <td><b>${esc(l.labName || "—")}</b><div class="small muted">${esc(l.ownerName || "")}</div></td>
-          <td>${esc(l.mobile || "")}<div class="small muted">${esc(l.email || "")}</div></td>
-          <td class="small">${l.createdAt ? esc(fmtDate(new Date(tsMs(l.createdAt)).toISOString())) : "—"}</td>
-          <td class="small">${l.lic ? esc(fmtDate(new Date(tsMs(l.lic.validUntil)).toISOString())) : "—"}</td>
-          <td><span class="pill ${pill}">${lbl}</span></td>
-          <td><div class="actions">
-            <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="30">+1 month</button>
-            <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="365">+1 year</button>
-            ${l.lic ? `<button class="btn ${l.lic.suspended ? "ghost" : "danger"} sm" data-sus="${esc(l.id)}">${l.lic.suspended ? "Resume" : "Pause"}</button>` : ""}
-          </div></td></tr>`;
-      }).join("");
-      return head + `<section class="card"><div class="tbl-wrap"><table><thead><tr><th>Lab</th><th>Contact</th><th>Joined</th><th>Plan till</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No labs have signed up yet. Share the website link with your customers.</td></tr>`}</tbody></table></div></section>
-        <section class="card" style="margin-top:16px"><h2>Your old data</h2><p class="small muted" style="margin-top:-6px">Patients and tests you added before version 5 were stored in the old place. Copy them into your own account once.</p><button class="btn ghost sm" id="migrate" type="button">Copy my old data</button></section>`;
-    }
-    const codeRows = A.codes.map(c => `<tr class="${A.fresh.includes(c.id) ? "fresh" : ""}">
-        <td class="num" style="text-align:left;font-weight:600">${esc(c.id)}</td>
-        <td>${esc(planLabel(c.days))}</td>
-        <td class="small">${esc(c.note || "")}</td>
-        <td class="small">${c.createdAt ? esc(fmtDate(new Date(tsMs(c.createdAt)).toISOString())) : ""}</td>
-        <td>${c.used ? `<span class="pill completed">Used</span><div class="small muted">${esc(c.usedEmail || "")}</div>` : `<span class="pill pending">Unused</span>`}</td>
-        <td><div class="actions">${c.used ? "" : `<button class="btn ghost sm" data-copy="${esc(c.id)}">Copy</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Your Lab Reporting software activation code: " + c.id + " (" + planLabel(c.days) + ").\n1. Open " + siteUrl() + "\n2. Create your lab account\n3. Enter this code under Plan & Activation")}">WhatsApp</a><button class="btn danger sm" data-delcode="${esc(c.id)}">Delete</button>`}</div></td></tr>`).join("");
-    return head + `<section class="card form" style="margin-bottom:16px">
-        <h2>Make activation codes</h2>
-        <div class="row">
-          <label for="cg_plan">Plan<select id="cg_plan"><option value="30">1 month</option><option value="90">3 months</option><option value="180">6 months</option><option value="365" selected>1 year</option><option value="730">2 years</option><option value="7">7-day trial</option><option value="custom">Custom days…</option></select></label>
-          <label for="cg_days" id="cg_daysWrap" style="display:none">Days<input id="cg_days" type="number" min="1" max="3650" value="15"></label>
-          <label for="cg_count">How many codes<input id="cg_count" type="number" min="1" max="20" value="1"></label>
-        </div>
-        <label for="cg_note">Customer / note (optional)<input id="cg_note" placeholder="e.g. Sharma Lab, 98xxxxxx, paid ₹3000"></label>
-        <div><button class="btn" id="cg_btn" type="button">Make code</button></div>
-        <p class="small muted" style="margin:0">The plan's days start when the lab owner enters the code, not when you make it.</p>
-      </section>
-      <section class="card"><h2>All codes</h2><div class="tbl-wrap"><table><thead><tr><th>Code</th><th>Plan</th><th>Note</th><th>Made on</th><th>Status</th><th></th></tr></thead><tbody>${codeRows || `<tr><td colspan="6" class="empty">No codes yet.</td></tr>`}</tbody></table></div></section>`;
-  },
-  bind(tab) {
-    $$("[data-tab]").forEach(b => b.onclick = () => { dirty = false; location.hash = "admin-" + b.dataset.tab; });
-    const plan = $("#cg_plan");
-    if (plan) {
-      plan.onchange = () => { $("#cg_daysWrap").style.display = plan.value === "custom" ? "" : "none"; };
-      ["cg_note", "cg_count", "cg_days"].forEach(id => $("#" + id).addEventListener("input", () => dirty = true));
-      $("#cg_btn").onclick = async () => {
-        const days = plan.value === "custom" ? parseInt($("#cg_days").value, 10) : parseInt(plan.value, 10);
-        const n = Math.min(20, Math.max(1, parseInt($("#cg_count").value, 10) || 1));
-        if (!(days >= 1 && days <= 3650)) { toast("Days must be between 1 and 3650.", "err"); return; }
-        $("#cg_btn").disabled = true;
-        try {
-          const batch = S.db.batch(), made = [];
-          for (let i = 0; i < n; i++) { const code = newCode(); made.push(code); batch.set(S.db.doc("codes/" + code), { days, used: false, note: $("#cg_note").value.trim(), createdAt: firebase.firestore.FieldValue.serverTimestamp() }); }
-          await batch.commit();
-          S.adm.fresh = made; dirty = false;
-          toast(n === 1 ? "Code made: " + made[0] : n + " codes made");
-          render();
-        } catch (e) { $("#cg_btn").disabled = false; toast(errMsg(e), "err"); }
-      };
-    }
-    $$("[data-copy]").forEach(b => b.onclick = async () => {
-      const c = S.adm.codes.find(x => x.id === b.dataset.copy);
-      const text = "Your Lab Reporting software activation code: " + c.id + " (" + planLabel(c.days) + ").\n1. Open " + siteUrl() + "\n2. Create your lab account\n3. Enter this code under Plan & Activation";
-      try { await navigator.clipboard.writeText(text); toast("Code and instructions copied"); } catch (e) { toast("Copy failed. Select the code and copy it by hand.", "err"); }
-    });
-    $$("[data-delcode]").forEach(b => b.onclick = async () => {
-      if (!(await confirmBox("Delete code " + b.dataset.delcode + "? It will stop working."))) return;
-      try { await S.db.doc("codes/" + b.dataset.delcode).delete(); toast("Code deleted"); } catch (e) { toast(errMsg(e), "err"); }
-    });
-    $$("[data-ext]").forEach(b => b.onclick = async () => {
-      const id = b.dataset.ext, days = +b.dataset.days, l = S.adm.lic[id], u = S.adm.users.find(x => x.id === id) || {};
-      const base = l && tsMs(l.validUntil) > Date.now() ? tsMs(l.validUntil) : Date.now();
-      try {
-        await S.db.doc("licenses/" + id).set({ code: (l && l.code) || "ADMIN", days, email: (l && l.email) || u.email || "", suspended: !!(l && l.suspended), validUntil: firebase.firestore.Timestamp.fromMillis(base + days * DAY) }, { merge: true });
-        toast("Plan extended till " + fmtDate(new Date(base + days * DAY).toISOString()));
-      } catch (e) { toast(errMsg(e), "err"); }
-    });
-    $$("[data-sus]").forEach(b => b.onclick = async () => {
-      const id = b.dataset.sus, l = S.adm.lic[id];
-      if (!l.suspended && !(await confirmBox("Pause this lab? They will not be able to add patients until you resume.", "Pause"))) return;
-      try { await S.db.doc("licenses/" + id).update({ suspended: !l.suspended }); toast(l.suspended ? "Lab resumed" : "Lab paused"); } catch (e) { toast(errMsg(e), "err"); }
-    });
-    $("#migrate") && ($("#migrate").onclick = async () => {
-      if (!(await confirmBox("Copy patients, tests and lab settings from the old place into your account? Existing items with the same ID will be overwritten.", "Copy"))) return;
-      $("#migrate").disabled = true;
-      try {
-        let count = 0;
-        for (const col of ["cases", "tests"]) {
-          const snap = await S.db.collection(col).get();
-          for (let i = 0; i < snap.docs.length; i += 400) {
-            const batch = S.db.batch();
-            snap.docs.slice(i, i + 400).forEach(d => { batch.set(S.db.doc(lp(col + "/" + d.id)), d.data()); count++; });
-            await batch.commit();
-          }
-        }
-        const cfg = await S.db.doc("config/lab").get();
-        if (cfg.exists) { await S.db.doc(lp("config/lab")).set(cfg.data()); count++; }
-        toast(count ? count + " items copied into your account" : "No old data found");
-      } catch (e) { toast("Copy failed: " + (e.message || e.code), "err"); }
-      $("#migrate").disabled = false;
-    });
-  }
-};
-
 /* ---------------- init ---------------- */
 render();
 (function init() {
@@ -1462,11 +1346,11 @@ render();
   const auth = firebase.auth(), db = firebase.firestore();
   S.db = db;
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
+  db.doc("app/settings").get().then(s => { S.app = s.exists ? s.data() : {}; if (!dirty) render(); }).catch(() => {});
   $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await auth.signOut(); };
   let unsubs = [], timer = null;
   auth.onAuthStateChanged(user => {
     unsubs.forEach(u => u()); unsubs = []; clearTimeout(timer);
-    if (S.adm) { (S.adm.unsubs || []).forEach(u => u()); S.adm = null; }
     S.user = user; S.cases = []; S.tests = []; S.lab = {}; S.got = { cases: false, tests: false, lab: false };
     S.license = null; S.licState = "loading"; S.profile = {};
     S.isAdmin = !!(user && admins.includes(String(user.email || "").toLowerCase()));
