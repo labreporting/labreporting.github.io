@@ -136,7 +136,8 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent
 .ptable input{padding:6px 8px;font-size:13.5px}
 .ptable td{padding:4px 4px}
 .search{max-width:320px}
-.login{max-width:400px;margin:40px auto}
+.login{max-width:440px;margin:40px auto}
+tr.fresh td{background:var(--ok-soft)}
 .login .form{margin-top:12px}
 @media (max-width:900px){
   .app{grid-template-columns:1fr}
@@ -162,9 +163,11 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent
       <a href="#cases" data-r="cases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Reports</span></a>
       <a href="#summary" data-r="summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary</span></a>
       <a href="#tests" data-r="tests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7 15h10"/></svg><span>Tests &amp; Rates</span></a>
+      <a href="#activate" data-r="activate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Plan &amp; Activation</span></a>
+      <a href="#admin-codes" data-r="admin" id="navAdmin" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Admin Panel</span></a>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Lab Settings</span></a>
     </nav>
-    <div class="foot"><div class="small muted">Version 4 (classic report)</div><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
+    <div class="foot"><div class="small muted">Version 5</div><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
   </aside>
   <main>
     <div id="banner"></div>
@@ -209,28 +212,29 @@ function confirmBox(msg, ok = "Delete") {
 }
 
 /* ---------------- state ---------------- */
-const S = { db:null, dl:null, cases:[], tests:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
+const S = { db:null, dl:null, user:null, isAdmin:false, license:null, licState:"loading", profile:{}, adm:null, cases:[], tests:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
 let dirty = false;
+const lp = path => "labs/" + S.user.uid + "/" + path; // every lab keeps its own data
 const LIVE_LIMIT = 300; // keeps Firebase free-plan reads low
 
 function errMsg(e) {
   const c = e && e.code;
-  if (c === "permission-denied") return "Your login doesn't have permission. Ask the owner to add your email in Firestore rules.";
+  if (c === "permission-denied") return "Your plan is not active, so changes can't be saved. Open Plan & Activation and enter an activation code.";
   if (c === "resource-exhausted") return "Firebase daily free limit reached. Try again tomorrow or upgrade the Firebase plan.";
   if (c === "unauthenticated") return "You are logged out. Log in again.";
   return "Could not save. Check your internet and try again.";
 }
 async function put(path, data) {
   if (!S.db) { toast("Database is not connected, so nothing can be saved.", "err"); return false; }
-  try { await S.db.doc(path).set(clean(data)); return true; }
+  try { await S.db.doc(lp(path)).set(clean(data)); return true; }
   catch (e) {
-    if (e && e.code === "unavailable") { try { await new Promise(r => setTimeout(r, 600 + Math.random()*600)); await S.db.doc(path).set(clean(data)); return true; } catch (e2) { e = e2; } }
+    if (e && e.code === "unavailable") { try { await new Promise(r => setTimeout(r, 600 + Math.random()*600)); await S.db.doc(lp(path)).set(clean(data)); return true; } catch (e2) { e = e2; } }
     toast(errMsg(e), "err"); return false;
   }
 }
 async function del(path) {
   if (!S.db) return false;
-  try { await S.db.doc(path).delete(); return true; } catch (e) { toast(errMsg(e), "err"); return false; }
+  try { await S.db.doc(lp(path)).delete(); return true; } catch (e) { toast(errMsg(e), "err"); return false; }
 }
 function saveFile(filename, data) {
   try {
@@ -292,12 +296,16 @@ function render() {
   const navKey = { case: "cases", test: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
   const L = S.lab || {};
-  $("#brandName").textContent = L.name || "Lab Reporting";
-  $("#brandMark").textContent = (L.name || "L").trim().charAt(0).toUpperCase() || "L";
+  const labName = L.name || S.profile.labName || "Lab Reporting";
+  $("#brandName").textContent = labName;
+  $("#brandMark").textContent = labName.trim().charAt(0).toUpperCase() || "L";
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
   $("#logoutBtn").style.display = S.user ? "" : "none";
   if (S.status === "login") { $("#view").innerHTML = loginView.html(); loginView.bind(); return; }
+  $("#navAdmin").style.display = S.isAdmin ? "" : "none";
+  if (S.user && !S.isAdmin && S.licState === "none" && r.name !== "activate") { $("#view").innerHTML = views.activate.html(); views.activate.bind(); $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === "activate")); return; }
+  if (r.name === "admin" && !S.isAdmin) { $("#view").innerHTML = `<div class="card empty">This page is only for the software owner.</div>`; return; }
   if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
   $("#view").innerHTML = fn.html(r.arg);
   fn.bind && fn.bind(r.arg);
@@ -307,14 +315,16 @@ function renderBanner() {
   if (S.status === "loading") msg = "Loading your lab data…";
   else if (S.status === "slow") msg = "Your data can't be reached yet. Check your internet connection; the page will update by itself once it connects.";
   else if (S.status === "login" || S.status === "noconfig") msg = "";
-  else if (S.status === "denied") msg = "Your email is not allowed to see this lab's data. Ask the owner to add it to the Firestore rules.";
+  else if (S.status === "denied") msg = "Your account can't open this data yet. Enter your activation code under Plan & Activation.";
+  else if (!S.isAdmin && S.licState === "expired") msg = "Your plan ended on " + fmtDate(licEnd()) + ". You can still view old reports, but to add patients enter a new activation code under Plan & Activation.";
+  else if (!S.isAdmin && S.licState === "suspended") msg = "This account has been paused by the software provider. Please contact them.";
   else if (S.status === "error") msg = "The connection to your data was lost. Reload the page to reconnect.";
   else if (S.got.tests && S.tests.length === 0) msg = "No tests are set up yet. Add your tests and rates under Tests & Rates before registering patients.";
   $("#banner").innerHTML = msg ? `<div class="banner">${esc(msg)}</div>` : "";
 }
 function onData() {
   const r = cur();
-  if (dirty && ["register", "case", "test", "settings"].includes(r.name)) { renderBanner(); return; }
+  if (dirty && ["register", "case", "test", "settings", "admin", "activate"].includes(r.name)) { renderBanner(); return; }
   if (r.name === "cases" && $("#caseRows")) { renderCaseRows(); renderBanner(); return; }
   if (r.name === "summary") { renderBanner(); return; }
   render();
@@ -901,7 +911,7 @@ views.tests = {
     $("#loadDefaults") && ($("#loadDefaults").onclick = async () => {
       const list = window.DEFAULT_TESTS || []; if (!list.length) { toast("default-tests.js is missing.", "err"); return; }
       $("#loadDefaults").disabled = true;
-      try { const b = S.db.batch(); list.forEach(t => { const { id, ...rest } = t; b.set(S.db.doc("tests/" + id), rest); }); await b.commit(); toast("Tests added. Check the rates before use."); }
+      try { const b = S.db.batch(); list.forEach(t => { const { id, ...rest } = t; b.set(S.db.doc(lp("tests/" + id)), rest); }); await b.commit(); toast("Tests added. Check the rates before use."); }
       catch (e) { $("#loadDefaults").disabled = false; toast(errMsg(e), "err"); }
     });
     $$("tr[data-tid]").forEach(tr => { const go = () => location.hash = "test-" + tr.dataset.tid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; }); }
@@ -971,7 +981,8 @@ views.test = {
 /* ---------------- settings ---------------- */
 views.settings = {
   html() {
-    const L = S.lab || {};
+    const L = { ...S.lab }; if (!L.name && S.profile.labName) L.name = S.profile.labName;
+    if (!L.phone && S.profile.mobile) L.phone = S.profile.mobile;
     const f = (id, label, ph) => `<label for="s_${id}">${label}<input id="s_${id}" value="${esc(L[id])}" placeholder="${esc(ph || "")}"></label>`;
     return `
       <div class="top"><div><h1>Lab Settings</h1><div class="sub">These details print on every report and bill.</div></div></div>
@@ -1021,7 +1032,7 @@ function sumRange() {
   return { f, t };
 }
 async function fetchRange(f, t, depth = 0) {
-  const snap = await S.db.collection("cases").where("date", ">=", f).where("date", "<=", t).limit(1000).get();
+  const snap = await S.db.collection(lp("cases")).where("date", ">=", f).where("date", "<=", t).limit(1000).get();
   if (snap.size < 1000 || f === t || depth > 8) return snap.docs.map(d => ({ ...d.data(), id: d.id }));
   const a = new Date(f + "T00:00:00"), b = new Date(t + "T00:00:00");
   const mid = new Date((a.getTime() + b.getTime()) / 2); const m1 = ymd(mid); const m2d = new Date(mid); m2d.setDate(m2d.getDate() + 1);
@@ -1101,30 +1112,272 @@ function sumCSV() {
   saveFile(`Lab_Summary_${sumData.f}_to_${sumData.t}.csv`, "﻿" + rows.map(r => r.map(q).join(",")).join("\n"));
 }
 
-/* ---------------- login ---------------- */
+/* ---------------- licence helpers ---------------- */
+const DAY = 86400000;
+const tsMs = t => t ? (typeof t.toMillis === "function" ? t.toMillis() : +new Date(t)) : 0;
+const licEnd = () => S.license && S.license.validUntil ? new Date(tsMs(S.license.validUntil)).toISOString() : "";
+function licStateOf(l) {
+  if (!l) return "none";
+  if (l.suspended) return "suspended";
+  return tsMs(l.validUntil) > Date.now() ? "active" : "expired";
+}
+function newCode() {
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = new Uint32Array(8);
+  crypto.getRandomValues(r);
+  const s = Array.from(r, x => A[x % A.length]).join("");
+  return "LAB-" + s.slice(0, 4) + "-" + s.slice(4);
+}
+const planLabel = d => d % 365 === 0 ? (d / 365) + (d === 365 ? " year" : " years") : d % 30 === 0 ? (d / 30) + (d === 30 ? " month" : " months") : d + " days";
+const siteUrl = () => location.origin + location.pathname;
+
+/* ---------------- login / sign-up ---------------- */
+let loginMode = "login";
 const loginView = {
   html() {
-    return `<div class="card login"><h1>${esc("Log in")}</h1><div class="sub">Use the email and password your lab owner created in Firebase.</div>
+    if (loginMode === "signup") return `<div class="card login"><h1>Create lab account</h1><div class="sub">After creating the account, enter the activation code you received.</div>
+      <form class="form" id="signForm">
+        <label for="sg_lab">Lab name *<input id="sg_lab" required placeholder="e.g. Lakshmi Pathology Centre"></label>
+        <div class="row">
+          <label for="sg_owner">Owner name *<input id="sg_owner" required></label>
+          <label for="sg_mobile">Mobile *<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="15" required></label>
+        </div>
+        <label for="sg_email">Email *<input id="sg_email" type="email" autocomplete="username" required></label>
+        <label for="sg_pass">Password * (at least 6 characters)<input id="sg_pass" type="password" minlength="6" autocomplete="new-password" required></label>
+        <div class="actions"><button class="btn" type="submit" id="sg_btn">Create account</button><button class="btn ghost sm" type="button" id="toLogin">I already have an account</button></div>
+      </form></div>`;
+    return `<div class="card login"><h1>Log in</h1><div class="sub">Lab reporting software</div>
       <form class="form" id="loginForm">
         <label for="lg_email">Email<input id="lg_email" type="email" autocomplete="username" required></label>
         <label for="lg_pass">Password<input id="lg_pass" type="password" autocomplete="current-password" required></label>
         <div class="actions"><button class="btn" type="submit" id="lg_btn">Log in</button><button class="btn ghost sm" type="button" id="lg_reset">Forgot password?</button></div>
-      </form></div>`;
+      </form>
+      <p class="small muted" style="margin:16px 0 0">New lab? <a href="#" id="toSignup">Create an account</a></p></div>`;
   },
   bind() {
+    const authErr = err => {
+      const c = err && err.code || "";
+      if (c.includes("email-already-in-use")) return "An account with this email already exists. Log in instead.";
+      if (c.includes("weak-password")) return "Password must be at least 6 characters.";
+      if (c.includes("invalid-email")) return "This email address is not valid.";
+      if (c.includes("operation-not-allowed") || c.includes("admin-restricted")) return "New sign-ups are turned off. The software owner must enable sign-up in Firebase.";
+      if (c.includes("invalid") || c.includes("wrong-password") || c.includes("user-not-found")) return "Email or password is wrong.";
+      if (c.includes("too-many")) return "Too many tries. Wait a few minutes.";
+      if (c.includes("network")) return "No internet connection.";
+      return "Failed: " + (err.message || c);
+    };
+    if (loginMode === "signup") {
+      $("#toLogin").onclick = () => { loginMode = "login"; render(); };
+      $("#signForm").onsubmit = async e => {
+        e.preventDefault(); $("#sg_btn").disabled = true;
+        const prof = { labName: $("#sg_lab").value.trim(), ownerName: $("#sg_owner").value.trim(), mobile: $("#sg_mobile").value.trim(), email: $("#sg_email").value.trim().toLowerCase() };
+        try {
+          const cred = await firebase.auth().createUserWithEmailAndPassword(prof.email, $("#sg_pass").value);
+          await S.db.doc("users/" + cred.user.uid).set({ ...prof, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+          loginMode = "login"; location.hash = "activate";
+        } catch (err) { $("#sg_btn").disabled = false; toast(authErr(err), "err"); }
+      };
+      return;
+    }
+    $("#toSignup").onclick = e => { e.preventDefault(); loginMode = "signup"; render(); };
     $("#loginForm").onsubmit = async e => {
       e.preventDefault(); $("#lg_btn").disabled = true;
       try { await firebase.auth().signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); }
-      catch (err) {
-        $("#lg_btn").disabled = false;
-        const c = err && err.code || "";
-        toast(c.includes("invalid") || c.includes("wrong-password") || c.includes("user-not-found") ? "Email or password is wrong." : c.includes("too-many") ? "Too many tries. Wait a few minutes." : c.includes("network") ? "No internet connection." : "Login failed: " + (err.message || c), "err");
-      }
+      catch (err) { $("#lg_btn").disabled = false; toast(authErr(err), "err"); }
     };
     $("#lg_reset").onclick = async () => {
       const em = $("#lg_email").value.trim(); if (!em) { toast("Type your email first.", "err"); return; }
       try { await firebase.auth().sendPasswordResetEmail(em); toast("Password reset email sent to " + em); } catch (err) { toast("Could not send reset email: " + (err.message || err.code), "err"); }
     };
+  }
+};
+
+/* ---------------- plan & activation ---------------- */
+views.activate = {
+  html() {
+    const st = S.isAdmin ? "admin" : S.licState;
+    const end = licEnd();
+    const daysLeft = end ? Math.ceil((new Date(end) - Date.now()) / DAY) : 0;
+    const status = {
+      admin: `<span class="pill completed">Owner account</span><p>You are the software owner. Your lab always stays active.</p>`,
+      loading: `<p class="muted">Checking your plan…</p>`,
+      none: `<span class="pill pending">Not activated</span><p>Enter the activation code you received from your software provider to start using the software.</p>`,
+      active: `<span class="pill completed">Active</span><p>Your plan is valid till <b>${esc(fmtDate(end))}</b> (${daysLeft} day${daysLeft === 1 ? "" : "s"} left). To renew early, enter a new code; the days are added to your current plan.</p>`,
+      expired: `<span class="pill due">Expired</span><p>Your plan ended on <b>${esc(fmtDate(end))}</b>. Enter a new activation code to continue adding patients.</p>`,
+      suspended: `<span class="pill due">Paused</span><p>This account has been paused by the software provider. Please contact them.</p>`
+    }[st] || "";
+    return `<div class="top"><div><h1>Plan &amp; Activation</h1><div class="sub">${esc(S.profile.labName || S.lab.name || "")} ${S.user ? "· " + esc(S.user.email) : ""}</div></div></div>
+      <section class="card form" style="max-width:560px">
+        ${status}
+        ${st === "admin" || st === "suspended" ? "" : `
+        <label for="ac_code">Activation code<input id="ac_code" placeholder="LAB-XXXX-XXXX" autocomplete="off" style="font-family:var(--font-num);text-transform:uppercase;letter-spacing:.05em"></label>
+        <div><button class="btn" id="ac_btn" type="button">Activate</button></div>`}
+      </section>`;
+  },
+  bind() {
+    const b = $("#ac_btn"); if (!b) return;
+    $("#ac_code").addEventListener("input", () => dirty = true);
+    $("#ac_code").onkeydown = e => { if (e.key === "Enter") b.click(); };
+    b.onclick = async () => {
+      const code = $("#ac_code").value.trim().toUpperCase().replace(/\s+/g, "");
+      if (!/^[A-Z0-9-]{6,40}$/.test(code)) { toast("Enter the activation code exactly as you received it.", "err"); return; }
+      b.disabled = true;
+      try {
+        const cref = S.db.doc("codes/" + code);
+        const cs = await cref.get();
+        if (!cs.exists) throw { msg: "This activation code is not valid. Check it and try again." };
+        const cd = cs.data();
+        if (cd.used) throw { msg: "This code has already been used." };
+        const days = cd.days, now = Date.now();
+        const cur = S.license && !S.license.suspended && tsMs(S.license.validUntil) > now ? tsMs(S.license.validUntil) : 0;
+        const until = cur ? cur + days * DAY - 60000 : now + days * DAY - 12 * 3600000;
+        const batch = S.db.batch();
+        batch.set(S.db.doc("licenses/" + S.user.uid), { code, days, email: S.user.email, validUntil: firebase.firestore.Timestamp.fromMillis(until), activatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        batch.update(cref, { used: true, usedBy: S.user.uid, usedEmail: S.user.email, usedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        await batch.commit();
+        dirty = false;
+        toast("Activated! Plan valid till " + fmtDate(new Date(until).toISOString()));
+        if (!S.tests.length && (window.DEFAULT_TESTS || []).length) {
+          try { const tb = S.db.batch(); window.DEFAULT_TESTS.forEach(t => { const { id, ...rest } = t; tb.set(S.db.doc(lp("tests/" + id)), rest); }); await tb.commit(); } catch (e) {}
+        }
+        location.hash = S.lab.name ? "dashboard" : "settings";
+      } catch (e) {
+        b.disabled = false;
+        toast(e.msg || (e.code === "permission-denied" ? "This code could not be used. It may be used already or your account is paused." : errMsg(e)), "err");
+      }
+    };
+  }
+};
+
+/* ---------------- admin panel ---------------- */
+function adminSubscribe() {
+  if (S.adm) return;
+  S.adm = { codes: [], users: [], lic: {}, fresh: [] };
+  const fail = e => toast("Admin data could not load: " + (e.code === "permission-denied" ? "check that your email is in the Firestore rules admin list." : e.message), "err");
+  S.adm.unsubs = [
+    S.db.collection("codes").orderBy("createdAt", "desc").limit(500).onSnapshot(s => { S.adm.codes = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, fail),
+    S.db.collection("users").limit(1000).onSnapshot(s => { S.adm.users = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, fail),
+    S.db.collection("licenses").limit(1000).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.adm.lic = m; onData(); }, fail)
+  ];
+}
+views.admin = {
+  html(tab) {
+    adminSubscribe();
+    tab = tab === "labs" ? "labs" : "codes";
+    const A = S.adm, now = Date.now();
+    const labs = A.users.map(u => ({ ...u, lic: A.lic[u.id] || null }));
+    Object.keys(A.lic).forEach(id => { if (!labs.some(l => l.id === id)) labs.push({ id, email: A.lic[id].email, lic: A.lic[id] }); });
+    const active = labs.filter(l => licStateOf(l.lic) === "active").length;
+    const unused = A.codes.filter(c => !c.used).length;
+    const head = `<div class="top"><div><h1>Admin Panel</h1><div class="sub">Sell the software: make activation codes and manage labs</div></div></div>
+      <div class="kpis">
+        <div class="kpi"><span>Labs signed up</span><b>${labs.length}</b></div>
+        <div class="kpi"><span>Active labs</span><b>${active}</b></div>
+        <div class="kpi"><span>Expired / not active</span><b>${labs.length - active}</b></div>
+        <div class="kpi"><span>Unused codes</span><b>${unused}</b></div>
+      </div>
+      <div class="seg" style="margin-bottom:16px"><button type="button" data-tab="codes" class="${tab === "codes" ? "on" : ""}">Activation codes</button><button type="button" data-tab="labs" class="${tab === "labs" ? "on" : ""}">Labs</button></div>`;
+    if (tab === "labs") {
+      const rows = labs.sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).map(l => {
+        const st = licStateOf(l.lic);
+        const pill = { active: "completed", expired: "due", suspended: "due", none: "pending" }[st];
+        const lbl = { active: "Active", expired: "Expired", suspended: "Paused", none: "Not activated" }[st];
+        return `<tr>
+          <td><b>${esc(l.labName || "—")}</b><div class="small muted">${esc(l.ownerName || "")}</div></td>
+          <td>${esc(l.mobile || "")}<div class="small muted">${esc(l.email || "")}</div></td>
+          <td class="small">${l.createdAt ? esc(fmtDate(new Date(tsMs(l.createdAt)).toISOString())) : "—"}</td>
+          <td class="small">${l.lic ? esc(fmtDate(new Date(tsMs(l.lic.validUntil)).toISOString())) : "—"}</td>
+          <td><span class="pill ${pill}">${lbl}</span></td>
+          <td><div class="actions">
+            <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="30">+1 month</button>
+            <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="365">+1 year</button>
+            ${l.lic ? `<button class="btn ${l.lic.suspended ? "ghost" : "danger"} sm" data-sus="${esc(l.id)}">${l.lic.suspended ? "Resume" : "Pause"}</button>` : ""}
+          </div></td></tr>`;
+      }).join("");
+      return head + `<section class="card"><div class="tbl-wrap"><table><thead><tr><th>Lab</th><th>Contact</th><th>Joined</th><th>Plan till</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No labs have signed up yet. Share the website link with your customers.</td></tr>`}</tbody></table></div></section>
+        <section class="card" style="margin-top:16px"><h2>Your old data</h2><p class="small muted" style="margin-top:-6px">Patients and tests you added before version 5 were stored in the old place. Copy them into your own account once.</p><button class="btn ghost sm" id="migrate" type="button">Copy my old data</button></section>`;
+    }
+    const codeRows = A.codes.map(c => `<tr class="${A.fresh.includes(c.id) ? "fresh" : ""}">
+        <td class="num" style="text-align:left;font-weight:600">${esc(c.id)}</td>
+        <td>${esc(planLabel(c.days))}</td>
+        <td class="small">${esc(c.note || "")}</td>
+        <td class="small">${c.createdAt ? esc(fmtDate(new Date(tsMs(c.createdAt)).toISOString())) : ""}</td>
+        <td>${c.used ? `<span class="pill completed">Used</span><div class="small muted">${esc(c.usedEmail || "")}</div>` : `<span class="pill pending">Unused</span>`}</td>
+        <td><div class="actions">${c.used ? "" : `<button class="btn ghost sm" data-copy="${esc(c.id)}">Copy</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("Your Lab Reporting software activation code: " + c.id + " (" + planLabel(c.days) + ").\n1. Open " + siteUrl() + "\n2. Create your lab account\n3. Enter this code under Plan & Activation")}">WhatsApp</a><button class="btn danger sm" data-delcode="${esc(c.id)}">Delete</button>`}</div></td></tr>`).join("");
+    return head + `<section class="card form" style="margin-bottom:16px">
+        <h2>Make activation codes</h2>
+        <div class="row">
+          <label for="cg_plan">Plan<select id="cg_plan"><option value="30">1 month</option><option value="90">3 months</option><option value="180">6 months</option><option value="365" selected>1 year</option><option value="730">2 years</option><option value="7">7-day trial</option><option value="custom">Custom days…</option></select></label>
+          <label for="cg_days" id="cg_daysWrap" style="display:none">Days<input id="cg_days" type="number" min="1" max="3650" value="15"></label>
+          <label for="cg_count">How many codes<input id="cg_count" type="number" min="1" max="20" value="1"></label>
+        </div>
+        <label for="cg_note">Customer / note (optional)<input id="cg_note" placeholder="e.g. Sharma Lab, 98xxxxxx, paid ₹3000"></label>
+        <div><button class="btn" id="cg_btn" type="button">Make code</button></div>
+        <p class="small muted" style="margin:0">The plan's days start when the lab owner enters the code, not when you make it.</p>
+      </section>
+      <section class="card"><h2>All codes</h2><div class="tbl-wrap"><table><thead><tr><th>Code</th><th>Plan</th><th>Note</th><th>Made on</th><th>Status</th><th></th></tr></thead><tbody>${codeRows || `<tr><td colspan="6" class="empty">No codes yet.</td></tr>`}</tbody></table></div></section>`;
+  },
+  bind(tab) {
+    $$("[data-tab]").forEach(b => b.onclick = () => { dirty = false; location.hash = "admin-" + b.dataset.tab; });
+    const plan = $("#cg_plan");
+    if (plan) {
+      plan.onchange = () => { $("#cg_daysWrap").style.display = plan.value === "custom" ? "" : "none"; };
+      ["cg_note", "cg_count", "cg_days"].forEach(id => $("#" + id).addEventListener("input", () => dirty = true));
+      $("#cg_btn").onclick = async () => {
+        const days = plan.value === "custom" ? parseInt($("#cg_days").value, 10) : parseInt(plan.value, 10);
+        const n = Math.min(20, Math.max(1, parseInt($("#cg_count").value, 10) || 1));
+        if (!(days >= 1 && days <= 3650)) { toast("Days must be between 1 and 3650.", "err"); return; }
+        $("#cg_btn").disabled = true;
+        try {
+          const batch = S.db.batch(), made = [];
+          for (let i = 0; i < n; i++) { const code = newCode(); made.push(code); batch.set(S.db.doc("codes/" + code), { days, used: false, note: $("#cg_note").value.trim(), createdAt: firebase.firestore.FieldValue.serverTimestamp() }); }
+          await batch.commit();
+          S.adm.fresh = made; dirty = false;
+          toast(n === 1 ? "Code made: " + made[0] : n + " codes made");
+          render();
+        } catch (e) { $("#cg_btn").disabled = false; toast(errMsg(e), "err"); }
+      };
+    }
+    $$("[data-copy]").forEach(b => b.onclick = async () => {
+      const c = S.adm.codes.find(x => x.id === b.dataset.copy);
+      const text = "Your Lab Reporting software activation code: " + c.id + " (" + planLabel(c.days) + ").\n1. Open " + siteUrl() + "\n2. Create your lab account\n3. Enter this code under Plan & Activation";
+      try { await navigator.clipboard.writeText(text); toast("Code and instructions copied"); } catch (e) { toast("Copy failed. Select the code and copy it by hand.", "err"); }
+    });
+    $$("[data-delcode]").forEach(b => b.onclick = async () => {
+      if (!(await confirmBox("Delete code " + b.dataset.delcode + "? It will stop working."))) return;
+      try { await S.db.doc("codes/" + b.dataset.delcode).delete(); toast("Code deleted"); } catch (e) { toast(errMsg(e), "err"); }
+    });
+    $$("[data-ext]").forEach(b => b.onclick = async () => {
+      const id = b.dataset.ext, days = +b.dataset.days, l = S.adm.lic[id], u = S.adm.users.find(x => x.id === id) || {};
+      const base = l && tsMs(l.validUntil) > Date.now() ? tsMs(l.validUntil) : Date.now();
+      try {
+        await S.db.doc("licenses/" + id).set({ code: (l && l.code) || "ADMIN", days, email: (l && l.email) || u.email || "", suspended: !!(l && l.suspended), validUntil: firebase.firestore.Timestamp.fromMillis(base + days * DAY) }, { merge: true });
+        toast("Plan extended till " + fmtDate(new Date(base + days * DAY).toISOString()));
+      } catch (e) { toast(errMsg(e), "err"); }
+    });
+    $$("[data-sus]").forEach(b => b.onclick = async () => {
+      const id = b.dataset.sus, l = S.adm.lic[id];
+      if (!l.suspended && !(await confirmBox("Pause this lab? They will not be able to add patients until you resume.", "Pause"))) return;
+      try { await S.db.doc("licenses/" + id).update({ suspended: !l.suspended }); toast(l.suspended ? "Lab resumed" : "Lab paused"); } catch (e) { toast(errMsg(e), "err"); }
+    });
+    $("#migrate") && ($("#migrate").onclick = async () => {
+      if (!(await confirmBox("Copy patients, tests and lab settings from the old place into your account? Existing items with the same ID will be overwritten.", "Copy"))) return;
+      $("#migrate").disabled = true;
+      try {
+        let count = 0;
+        for (const col of ["cases", "tests"]) {
+          const snap = await S.db.collection(col).get();
+          for (let i = 0; i < snap.docs.length; i += 400) {
+            const batch = S.db.batch();
+            snap.docs.slice(i, i + 400).forEach(d => { batch.set(S.db.doc(lp(col + "/" + d.id)), d.data()); count++; });
+            await batch.commit();
+          }
+        }
+        const cfg = await S.db.doc("config/lab").get();
+        if (cfg.exists) { await S.db.doc(lp("config/lab")).set(cfg.data()); count++; }
+        toast(count ? count + " items copied into your account" : "No old data found");
+      } catch (e) { toast("Copy failed: " + (e.message || e.code), "err"); }
+      $("#migrate").disabled = false;
+    });
   }
 };
 
@@ -1136,23 +1389,33 @@ render();
   firebase.initializeApp(cfg);
   const auth = firebase.auth(), db = firebase.firestore();
   S.db = db;
+  const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
   $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await auth.signOut(); };
   let unsubs = [], timer = null;
   auth.onAuthStateChanged(user => {
     unsubs.forEach(u => u()); unsubs = []; clearTimeout(timer);
+    if (S.adm) { (S.adm.unsubs || []).forEach(u => u()); S.adm = null; }
     S.user = user; S.cases = []; S.tests = []; S.lab = {}; S.got = { cases: false, tests: false, lab: false };
+    S.license = null; S.licState = "loading"; S.profile = {};
+    S.isAdmin = !!(user && admins.includes(String(user.email || "").toLowerCase()));
     if (!user) { S.status = "login"; render(); return; }
     S.status = "loading"; render();
     timer = setTimeout(() => { if (S.status === "loading") { S.status = "slow"; renderBanner(); } }, 10000);
     const settle = (k, snap) => { if (!snap.metadata.fromCache) S.got[k] = true;
       if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; } };
     const fail = e => { clearTimeout(timer); S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
-    unsubs.push(db.collection("cases").orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
-    unsubs.push(db.collection("tests").onSnapshot(s => {
+    unsubs.push(db.doc("licenses/" + user.uid).onSnapshot(s => {
+      S.license = s.exists ? s.data() : null;
+      const was = S.licState; S.licState = licStateOf(S.license);
+      if (was !== S.licState) { if (!dirty) render(); else renderBanner(); }
+    }, () => { S.licState = "none"; render(); }));
+    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; onData(); }, () => {}));
+    unsubs.push(db.collection(lp("cases")).orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
+    unsubs.push(db.collection(lp("tests")).onSnapshot(s => {
       S.tests = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.category || "zz").localeCompare(b.category || "zz") || (a.name || "").localeCompare(b.name || ""));
       settle("tests", s); onData();
     }, fail));
-    unsubs.push(db.doc("config/lab").onSnapshot(s => { S.lab = s.exists ? s.data() : {}; settle("lab", s); onData(); }, fail));
+    unsubs.push(db.doc(lp("config/lab")).onSnapshot(s => { S.lab = s.exists ? s.data() : {}; settle("lab", s); onData(); }, fail));
   });
 })();
 </script>

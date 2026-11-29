@@ -9,3 +9,7 @@ window.FIREBASE_CONFIG = {
   appId: "1:44477872797:web:7c161df8b68a65e76ab274",
   measurementId: "G-9XJ9086ML8"
 };
+
+// Software owner accounts: these see the Admin Panel.
+// Keep this list the same as isAdmin() in firestore.rules (the rules are what actually protect the data).
+window.ADMIN_EMAILS = ["nikhilchaudhari807@gmail.com"];

@@ -29,6 +29,20 @@ Repo ke **Settings → Pages** mein jao. Source: **Deploy from a branch**, Branc
 2. **Lab Settings** mein lab ka naam, address, phone aur pathologist ka naam bharo.
 3. **Tests & Rates** mein "Load 18 common tests" dabao, phir apne rates aur normal ranges check karke badlo.
 
+## Software bechna (Admin Panel) — Version 5
+- Har lab owner website par **Create an account** se apna account banata hai. Har lab ka data alag rehta hai, koi doosre ka data nahi dekh sakta.
+- Account tabhi chalu hota hai jab lab owner **Plan & Activation** mein activation code daale.
+- Admin (`nikhilchaudhari807@gmail.com`) ko left menu mein **Admin Panel** dikhta hai:
+  - **Activation codes:** plan chuno (7-day trial, 1/3/6 mahine, 1/2 saal ya custom), code banao, Copy ya WhatsApp se bhejo. Plan ke din tab se gine jaate hain jab lab owner code daalta hai.
+  - **Labs:** saari labs, unka mobile/email, plan kab tak hai. +1 month / +1 year se seedha badhao, ya Pause karo.
+- Plan khatam hone par lab purani reports dekh sakti hai, lekin naye patient nahi jod sakti.
+- Ek code sirf ek baar chalta hai. Plan chalte hue naya code daalne par din jud jaate hain.
+
+### Version 5 ke liye Firebase mein zaroori badlav
+1. **Firestore → Rules** mein is repo ki nayi `firestore.rules` poori paste karke **Publish** karo.
+2. **Authentication → Settings → User actions** mein **Enable create (sign-up)** ka tick lagao, taaki lab owners khud account bana sakein.
+3. Admin email badalna ho to `firestore.rules` (isAdmin) aur `firebase-config.js` (ADMIN_EMAILS) dono mein badlo.
+
 ## Firebase free plan ki limits
 Free (Spark) plan mein roz 50,000 reads aur 20,000 writes milte hain, aur 1 GB storage. Ek chhote-medium lab ke liye yeh kaafi hai. Software ek baar mein sirf latest 300 patients load karta hai taaki reads kam rahein.
 

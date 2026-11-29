@@ -1,15 +1,80 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only these logged-in emails can read or change lab data.
-    // Add each staff member's email (the same one you create under Authentication > Users).
-    function isStaff() {
+
+    // ===== Software owner (admin) emails. Must match ADMIN_EMAILS in firebase-config.js =====
+    function isAdmin() {
       return request.auth != null && request.auth.token.email in [
-        'owner@example.com'
+        'nikhilchaudhari807@gmail.com'
       ];
     }
+
+    function signedIn() { return request.auth != null; }
+    function licPath(uid) { return /databases/$(database)/documents/licenses/$(uid); }
+    function codePath(code) { return /databases/$(database)/documents/codes/$(code); }
+
+    // A lab's plan is active when its licence exists, has not ended and is not paused.
+    function active(uid) {
+      return exists(licPath(uid))
+        && get(licPath(uid)).data.validUntil > request.time
+        && get(licPath(uid)).data.get('suspended', false) == false;
+    }
+
+    // New end date must be (base + plan days), allowing up to 1 day less for clock differences.
+    function endOk(base, days, until) {
+      return until <= base + duration.value(days, 'd')
+        && until >= base + duration.value(days, 'd') - duration.value(1, 'd');
+    }
+
+    // A lab owner redeems an unused code: the code is marked used by them in the same batch,
+    // and the plan is extended from today (or from the current end date if still active).
+    function redeemOk(uid) {
+      let d = request.resource.data;
+      let before = get(codePath(d.code)).data;
+      let after = getAfter(codePath(d.code)).data;
+      let stillActive = resource != null && resource.data.validUntil > request.time;
+      return d.keys().hasOnly(['code', 'days', 'email', 'validUntil', 'activatedAt'])
+        && before.used == false
+        && after.used == true
+        && after.usedBy == uid
+        && d.days == before.days
+        && (resource == null || resource.data.get('suspended', false) == false)
+        && ((stillActive && endOk(resource.data.validUntil, before.days, d.validUntil))
+            || (!stillActive && endOk(request.time, before.days, d.validUntil)));
+    }
+
+    // Admin can read and change everything (includes old data from version 4).
     match /{document=**} {
-      allow read, write: if isStaff();
+      allow read, write: if isAdmin();
+    }
+
+    // Each lab's own data. Owner can always read it; can change it only while the plan is active.
+    match /labs/{uid}/{rest=**} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if signedIn() && request.auth.uid == uid && active(uid);
+    }
+
+    // Lab profile filled at sign-up.
+    match /users/{uid} {
+      allow read, create, update: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Plan of each lab.
+    match /licenses/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && redeemOk(uid);
+    }
+
+    // Activation codes. Only admin can make or list them; a lab owner can check one code
+    // and mark it used by themselves while creating their licence.
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow update: if signedIn()
+        && resource.data.used == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedEmail', 'usedAt'])
+        && request.resource.data.used == true
+        && request.resource.data.usedBy == request.auth.uid
+        && getAfter(licPath(request.auth.uid)).data.code == code;
     }
   }
 }
