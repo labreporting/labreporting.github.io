@@ -715,22 +715,29 @@ function pdfPatientBox(doc, c, W, M, y, rightRows) {
   });
   draw(L1, M + 3); draw(rightRows, W / 2 + 6);
 }
+function pdfLayout(L) {
+  const lh = L.letterhead !== false; // default: print on pre-printed letterhead
+  const top = lh ? (num(L.lhTop) ?? 58) : 30;
+  const bottom = lh ? (num(L.lhBottom) ?? 40) : 38;
+  return { lh, top, bottom };
+}
 function makeReportPDF(c) {
   if (!pdfReady()) return;
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210, H = 297, M = 14, L = S.lab || {}, g = c.patient?.gender;
   const rightRows = [["Reg. No", c.regNo], ["Registered", fmtDT(c.createdAt)], ["Collected", fmtDT(c.sampleAt || c.createdAt)], ["Reported", fmtDT(c.completedAt || new Date().toISOString())]];
+  const { lh, top: TOP, bottom: BOT } = pdfLayout(L), Y0 = TOP + 28;
   const drawn = new Set();
-  const pageTop = () => { const n = doc.internal.getCurrentPageInfo().pageNumber; if (drawn.has(n)) return; drawn.add(n); pdfHeader(doc, L, W, M); pdfPatientBox(doc, c, W, M, 30, rightRows); };
+  const pageTop = () => { const n = doc.internal.getCurrentPageInfo().pageNumber; if (drawn.has(n)) return; drawn.add(n); if (!lh) pdfHeader(doc, L, W, M); pdfPatientBox(doc, c, W, M, TOP, rightRows); };
   pageTop();
-  let y = 58; let any = false;
+  let y = Y0; let any = false;
   (c.tests || []).forEach(t => {
     const rows = (t.params || []).filter(p => String(p.value ?? "").trim() !== "");
     if (!rows.length) return;
     any = true;
     const flags = rows.map(p => flagOf(p, g, p.value));
     doc.autoTable({
-      startY: y, margin: { top: 58, left: M, right: M, bottom: 38 }, theme: "plain",
+      startY: y, margin: { top: Y0, left: M, right: M, bottom: BOT }, theme: "plain",
       head: [[{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fillColor: [227, 241, 242], textColor: [11, 70, 78], fontStyle: "bold", fontSize: 9.5 } }],
              ["Investigation", "Result", "Unit", "Biological Reference Range"]],
       body: rows.map((p, i) => [p.name, String(p.value) + (flags[i] ? "  " + flags[i] : ""), p.unit || "", refText(p, g)]),
@@ -745,16 +752,20 @@ function makeReportPDF(c) {
   if (!any) { toast("Enter at least one result before downloading the report.", "err"); return; }
   if (c.remarks && c.remarks.trim()) {
     const lines = doc.splitTextToSize(c.remarks.trim(), W - 2 * M);
-    if (y + 8 + lines.length * 4.2 > H - 40) { doc.addPage(); pageTop(); y = 58; }
+    if (y + 8 + lines.length * 4.2 > H - BOT - 2) { doc.addPage(); pageTop(); y = Y0; }
     doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(30); doc.text("Remarks / Interpretation:", M, y);
     doc.setFont("helvetica", "normal"); doc.text(lines, M, y + 5); y += 7 + lines.length * 4.2;
   }
-  if (y > H - 44) { doc.addPage(); pageTop(); y = 58; }
+  if (y > H - BOT - 6) { doc.addPage(); pageTop(); y = Y0; }
   doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(110);
   doc.text("*** End of Report ***", W / 2, y + 4, { align: "center" });
   const pages = doc.internal.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
+    if (lh) {
+      if (pages > 1) { doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(100); doc.text("Page " + i + " of " + pages, W - M, H - BOT + 4, { align: "right" }); }
+      continue;
+    }
     doc.setDrawColor(200); doc.setLineWidth(0.2); doc.line(M, H - 30, W - M, H - 30);
     doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(30);
     doc.text(L.technician || "Lab Technician", M, H - 20);
@@ -774,13 +785,14 @@ function makeReportPDF(c) {
 function makeBillPDF(c) {
   if (!pdfReady()) return;
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const W = 210, M = 14, L = S.lab || {}, m = money(c);
-  pdfHeader(doc, L, W, M);
+  const W = 210, H = 297, M = 14, L = S.lab || {}, m = money(c);
+  const { lh, top: TOP, bottom: BOT } = pdfLayout(L);
+  if (!lh) pdfHeader(doc, L, W, M);
   doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(30);
-  doc.text("BILL / RECEIPT", W / 2, 34, { align: "center" });
-  pdfPatientBox(doc, c, W, M, 38, [["Bill No", c.regNo], ["Date", fmtDT(c.createdAt)], ["Status", m.due > 0 ? "Balance due" : "Paid"], ["", ""]]);
+  doc.text("BILL / RECEIPT", W / 2, TOP + 4, { align: "center" });
+  pdfPatientBox(doc, c, W, M, TOP + 8, [["Bill No", c.regNo], ["Date", fmtDT(c.createdAt)], ["Status", m.due > 0 ? "Balance due" : "Paid"], ["", ""]]);
   doc.autoTable({
-    startY: 66, margin: { left: M, right: M }, theme: "striped",
+    startY: TOP + 36, margin: { top: TOP, left: M, right: M, bottom: BOT }, theme: "striped",
     head: [["#", "Test", "Amount"]],
     body: (c.tests || []).map((t, i) => [i + 1, t.name, rsPdf(t.price)]),
     styles: { fontSize: 9.5 }, headStyles: { fillColor: [11, 110, 120] },
@@ -794,7 +806,7 @@ function makeBillPDF(c) {
     y += 4; doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90);
     doc.text("Payments: " + c.payments.map(p => rsPdf(p.amount) + " by " + p.mode + " on " + fmtDate(p.at)).join("; "), M, y, { maxWidth: W - 2 * M });
   }
-  doc.setFontSize(8); doc.setTextColor(110); doc.text("Thank you. This is a computer-generated receipt.", W / 2, 285, { align: "center" });
+  doc.setFontSize(8); doc.setTextColor(110); doc.text("Thank you. This is a computer-generated receipt.", W / 2, Math.min(y + 12, H - BOT), { align: "center" });
   saveFile(("Bill_" + c.regNo + "_" + (c.patient?.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc.output("blob"));
 }
 
@@ -899,6 +911,13 @@ views.settings = {
         <div class="row">${f("pathologist", "Pathologist name", "Dr. …")}${f("pathologistQual", "Pathologist qualification", "MBBS, MD (Pathology)")}</div>
         <div class="row">${f("technician", "Technician name", "")}${f("technicianQual", "Technician qualification", "DMLT")}</div>
         ${f("footer", "Footer note on reports", "This report is for the use of the referring doctor. Please correlate clinically.")}
+        <h2 style="margin-top:8px">Printing</h2>
+        <label for="s_letterhead" style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14px"><input id="s_letterhead" type="checkbox" style="width:auto" ${L.letterhead !== false ? "checked" : ""}> I print on my own pre-printed letterhead (leave the header and signatures blank)</label>
+        <div class="row">
+          <label for="s_lhTop">Blank space at top (mm)<input id="s_lhTop" type="number" min="10" max="120" value="${esc(L.lhTop ?? 58)}"></label>
+          <label for="s_lhBottom">Blank space at bottom (mm)<input id="s_lhBottom" type="number" min="10" max="120" value="${esc(L.lhBottom ?? 40)}"></label>
+        </div>
+        <p class="small muted" style="margin:0">If the report overlaps your letterhead's header, increase the top space. If it touches the signatures, increase the bottom space. Print at 100% scale (not "Fit to page").</p>
         <div><button class="btn" id="s_save" type="button">Save settings</button></div>
       </section>`;
   },
@@ -907,6 +926,9 @@ views.settings = {
     $("#s_save").onclick = async () => {
       const keys = ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer"];
       const L = {}; keys.forEach(k => L[k] = $("#s_" + k).value.trim());
+      L.letterhead = $("#s_letterhead").checked;
+      L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 58));
+      L.lhBottom = Math.min(120, Math.max(10, num($("#s_lhBottom").value) ?? 40));
       if (!L.name) { toast("Enter your lab name.", "err"); return; }
       if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); }
     };
