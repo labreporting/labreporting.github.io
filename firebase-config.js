@@ -1,10 +1,11 @@
-// Paste your Firebase web app config here (Firebase console > Project settings > Your apps > Web app).
+// Firebase web app config (Firebase console > Project settings > Your apps > Web app).
 // These values are not secret; your data is protected by Firebase login + firestore.rules.
 window.FIREBASE_CONFIG = {
-  apiKey: "PASTE_API_KEY_HERE",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project",
-  storageBucket: "your-project.appspot.com",
-  messagingSenderId: "000000000000",
-  appId: "1:000000000000:web:0000000000000000"
+  apiKey: "AIzaSyASVdO4PKvDtS4_GiuKh45CtVWcxQtj5II",
+  authDomain: "lab-reporting-a904f.firebaseapp.com",
+  projectId: "lab-reporting-a904f",
+  storageBucket: "lab-reporting-a904f.firebasestorage.app",
+  messagingSenderId: "44477872797",
+  appId: "1:44477872797:web:7c161df8b68a65e76ab274",
+  measurementId: "G-9XJ9086ML8"
 };
