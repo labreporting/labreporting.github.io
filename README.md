@@ -1,0 +1,39 @@
+# Pathology Lab Reporting
+
+Browser mein chalne wala lab software: patient registration, test results, PDF report (letterhead ke saath), bill/receipt, aur daily/monthly summary.
+Data Firebase (Google) mein save hota hai, isliye har computer aur mobile par same records dikhte hain. Login ke bina koi data nahi dekh sakta.
+
+## Setup (ek baar, lagbhag 15 minute)
+
+### 1. Firebase project banao
+1. https://console.firebase.google.com par jao aur **Add project** dabao (Google Analytics ki zarurat nahi).
+2. **Build → Firestore Database → Create database**. Location **asia-south1 (Mumbai)** chuno, **production mode** mein shuru karo.
+3. Firestore ke **Rules** tab mein is repo ki `firestore.rules` file ka content paste karo. `owner@example.com` ki jagah apna aur staff ka email likho, phir **Publish** dabao.
+
+### 2. Login chalu karo
+1. **Build → Authentication → Get started → Email/Password** ko enable karo.
+2. **Users** tab mein **Add user** se apna aur staff ka email aur password banao. Yahi emails `firestore.rules` mein hone chahiye.
+3. (Recommended) **Settings → User actions** mein "Enable create (sign-up)" ka tick hata do, taaki koi aur khud account na bana sake.
+4. **Settings → Authorized domains** mein `timesramkola-wq.github.io` add karo.
+
+### 3. Website ko Firebase se jodo
+1. Firebase mein **Project settings (⚙) → Your apps → Web (</>)** dabao aur app register karo.
+2. Jo `firebaseConfig` dikhe, uski values is repo ki `firebase-config.js` mein paste karo. GitHub par file kholo, pencil icon se edit karo aur commit karo.
+
+### 4. GitHub Pages chalu karo
+Repo ke **Settings → Pages** mein jao. Source: **Deploy from a branch**, Branch: **main**, folder **/ (root)**, phir **Save** dabao.
+1-2 minute baad software yahan khulega: `https://timesramkola-wq.github.io/lab-reporting/`
+
+### 5. Pehli baar use
+1. Login karo.
+2. **Lab Settings** mein lab ka naam, address, phone aur pathologist ka naam bharo.
+3. **Tests & Rates** mein "Load 18 common tests" dabao, phir apne rates aur normal ranges check karke badlo.
+
+## Firebase free plan ki limits
+Free (Spark) plan mein roz 50,000 reads aur 20,000 writes milte hain, aur 1 GB storage. Ek chhote-medium lab ke liye yeh kaafi hai. Software ek baar mein sirf latest 300 patients load karta hai taaki reads kam rahein.
+
+## Files
+- `index.html`: poora software
+- `firebase-config.js`: aapki Firebase settings
+- `default-tests.js`: 18 common tests ki starter list
+- `firestore.rules`: kaun data dekh/badal sakta hai

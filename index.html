@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pathology Lab Reporting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="default-tests.js"></script>
+<style>
+/* Layout: fixed left rail (top strip on phones) + scrolling work area of cards. Clinical slate with a lab-teal accent. */
+:root{
+  --bg:#f2f5f6; --card:#ffffff; --ink:#13262e; --muted:#5d727b; --line:#dde5e8;
+  --accent:#0b6e78; --accent-ink:#ffffff; --accent-soft:#e3f1f2;
+  --high:#b42318; --high-soft:#fdecea; --low:#1d4ed8; --low-soft:#e8eefc;
+  --ok:#1f7a4a; --ok-soft:#e5f4ec; --warn:#a15c07; --warn-soft:#fdf1df;
+  --font-body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1719; --card:#162125; --ink:#e3ecee; --muted:#93a7ae; --line:#26363b;
+    --accent:#3fb6c1; --accent-ink:#06282c; --accent-soft:#16363a;
+    --high:#ff8a7a; --high-soft:#3a1d1a; --low:#8fb0ff; --low-soft:#1b2540;
+    --ok:#6fd39b; --ok-soft:#173226; --warn:#f0b35a; --warn-soft:#3a2a12;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1719; --card:#162125; --ink:#e3ecee; --muted:#93a7ae; --line:#26363b;
+  --accent:#3fb6c1; --accent-ink:#06282c; --accent-soft:#16363a;
+  --high:#ff8a7a; --high-soft:#3a1d1a; --low:#8fb0ff; --low-soft:#1b2540;
+  --ok:#6fd39b; --ok-soft:#173226; --warn:#f0b35a; --warn-soft:#3a2a12;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.5}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100%}
+.side{background:var(--card);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:10px;align-items:center;padding:0 6px}
+.brand .mark{width:34px;height:34px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.brand b{display:block;font-size:14px;line-height:1.2}
+.brand small{color:var(--muted);font-size:12px}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
+nav a:hover{background:var(--accent-soft)}
+nav a.on{background:var(--accent);color:var(--accent-ink)}
+nav a svg{width:18px;height:18px;flex:none}
+.side .foot{margin-top:auto;font-size:12px;color:var(--muted);padding:0 6px}
+main{padding:24px 28px 60px;min-width:0}
+h1{font-size:24px;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:16px;margin:0 0 12px;text-wrap:balance}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.sub{color:var(--muted);font-size:13px;margin-top:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.grid-reg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi span{display:block;color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.kpi b{display:block;font-family:var(--font-num);font-size:22px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi.alert b{color:var(--warn)}
+.form{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+input,select,textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+textarea{resize:vertical;min-height:70px}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.btn{font:inherit;font-weight:700;font-size:14px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.danger{background:transparent;border-color:var(--high);color:var(--high)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.click{cursor:pointer}
+tr.click:hover td{background:var(--accent-soft)}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.pill.pending{background:var(--warn-soft);color:var(--warn)}
+.pill.completed{background:var(--ok-soft);color:var(--ok)}
+.pill.due{background:var(--high-soft);color:var(--high)}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.pick{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.pick label{flex-direction:row;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}
+.pick label:last-child{border-bottom:0}
+.pick label:hover{background:var(--accent-soft)}
+.pick input{width:auto}
+.pick .cat{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:8px 12px 4px;background:var(--bg);font-weight:700}
+.pick .price{margin-left:auto;font-family:var(--font-num);font-size:13px}
+.bill{display:grid;gap:6px;font-size:14px}
+.bill div{display:flex;justify-content:space-between;gap:10px}
+.bill .tot{font-weight:800;font-size:16px;border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.bill b,.bill span.v{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.res td{padding:6px 10px}
+.res input{max-width:140px;font-family:var(--font-num)}
+.res tr.H td.val input{border-color:var(--high);background:var(--high-soft);color:var(--high);font-weight:600}
+.res tr.L td.val input{border-color:var(--low);background:var(--low-soft);color:var(--low);font-weight:600}
+.flag{font-weight:800;font-size:12px;width:26px;text-align:center}
+tr.H .flag{color:var(--high)} tr.L .flag{color:var(--low)}
+.testhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 6px}
+.testhead:first-child{margin-top:0}
+.testhead h3{margin:0;font-size:14.5px}
+.testhead .cat{font-size:12px;color:var(--muted);font-weight:600}
+.pinfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px}
+.pinfo div span{display:block;font-size:11.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.pinfo div b{font-weight:600}
+details summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent);margin-top:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{font:inherit;font-size:13px;font-weight:600;border:0;background:var(--card);color:var(--ink);padding:7px 12px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.banner{border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:14px;border:1px solid var(--line);background:var(--warn-soft);color:var(--warn)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;pointer-events:none}
+#toast div{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#toast div.err{background:var(--high);color:#fff}
+.mback{position:fixed;inset:0;background:rgba(10,20,24,.45);display:grid;place-items:center;z-index:40;padding:16px}
+.mbox{background:var(--card);border-radius:12px;padding:20px;max-width:380px;width:100%;border:1px solid var(--line)}
+.mbox p{margin:0 0 16px}
+.ptable input{padding:6px 8px;font-size:13.5px}
+.ptable td{padding:4px 4px}
+.search{max-width:320px}
+.login{max-width:400px;margin:40px auto}
+.login .form{margin-top:12px}
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{position:sticky;top:0;z-index:20;height:auto;flex-direction:row;align-items:center;padding:10px 12px;gap:10px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}
+  .brand small,.brand b,.side .foot{display:none}
+  nav{flex-direction:row}
+  nav a{white-space:nowrap;padding:8px 10px}
+  nav a span{display:none}
+  nav a.on span{display:inline}
+  main{padding:18px 16px 60px}
+  .grid2,.grid-reg{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="mark" id="brandMark">L</div><div><b id="brandName">Lab Reporting</b><small>Pathology</small></div></div>
+    <nav id="nav">
+      <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
+      <a href="#register" data-r="register"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg><span>New Patient</span></a>
+      <a href="#cases" data-r="cases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Reports</span></a>
+      <a href="#summary" data-r="summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary</span></a>
+      <a href="#tests" data-r="tests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7 15h10"/></svg><span>Tests &amp; Rates</span></a>
+      <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Lab Settings</span></a>
+    </nav>
+    <div class="foot"><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
+  </aside>
+  <main>
+    <div id="banner"></div>
+    <div id="view"></div>
+  </main>
+</div>
+<div id="modal"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+const inr = n => "₹" + r2(n).toLocaleString("en-IN", {maximumFractionDigits:2});
+const rsPdf = n => "Rs. " + r2(n).toLocaleString("en-IN", {minimumFractionDigits:2, maximumFractionDigits:2});
+const num = v => { if (v === null || v === undefined || String(v).trim() === "") return null; const n = Number(String(v).trim()); return isFinite(n) ? n : null; };
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => { d = new Date(d); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+const today = () => ymd(new Date());
+const fmtDate = s => { if (!s) return ""; const d = new Date(s.length === 10 ? s + "T00:00:00" : s); return d.toLocaleDateString("en-IN", {day:"2-digit", month:"short", year:"numeric"}); };
+const fmtDT = s => { if (!s) return ""; const d = new Date(s); return fmtDate(s) + ", " + d.toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}); };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const clean = o => JSON.parse(JSON.stringify(o));
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function toast(msg, kind) {
+  const el = document.createElement("div");
+  el.textContent = msg; if (kind) el.className = kind;
+  $("#toast").appendChild(el);
+  setTimeout(() => el.remove(), kind === "err" ? 5000 : 2600);
+}
+function confirmBox(msg, ok = "Delete") {
+  return new Promise(res => {
+    const m = $("#modal");
+    m.innerHTML = `<div class="mback"><div class="mbox" role="dialog" aria-modal="true"><p>${esc(msg)}</p><div class="actions" style="justify-content:flex-end"><button class="btn ghost" data-a="0" id="mCancel">Cancel</button><button class="btn danger" data-a="1" id="mOk">${esc(ok)}</button></div></div></div>`;
+    $("#mCancel").focus();
+    m.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (a != null || e.target.classList.contains("mback")) { m.innerHTML = ""; m.onclick = null; res(a === "1"); } };
+  });
+}
+
+/* ---------------- state ---------------- */
+const S = { db:null, dl:null, cases:[], tests:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
+let dirty = false;
+const LIVE_LIMIT = 300; // keeps Firebase free-plan reads low
+
+function errMsg(e) {
+  const c = e && e.code;
+  if (c === "permission-denied") return "Your login doesn't have permission. Ask the owner to add your email in Firestore rules.";
+  if (c === "resource-exhausted") return "Firebase daily free limit reached. Try again tomorrow or upgrade the Firebase plan.";
+  if (c === "unauthenticated") return "You are logged out. Log in again.";
+  return "Could not save. Check your internet and try again.";
+}
+async function put(path, data) {
+  if (!S.db) { toast("Database is not connected, so nothing can be saved.", "err"); return false; }
+  try { await S.db.doc(path).set(clean(data)); return true; }
+  catch (e) {
+    if (e && e.code === "unavailable") { try { await new Promise(r => setTimeout(r, 600 + Math.random()*600)); await S.db.doc(path).set(clean(data)); return true; } catch (e2) { e = e2; } }
+    toast(errMsg(e), "err"); return false;
+  }
+}
+async function del(path) {
+  if (!S.db) return false;
+  try { await S.db.doc(path).delete(); return true; } catch (e) { toast(errMsg(e), "err"); return false; }
+}
+function saveFile(filename, data) {
+  try {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: filename.endsWith(".csv") ? "text/csv;charset=utf-8" : "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { toast("Download failed: " + (e && e.message || "unknown error"), "err"); }
+}
+
+/* ---------------- domain ---------------- */
+function money(c) {
+  const sub = (c.tests || []).reduce((a, t) => a + (+t.price || 0), 0);
+  const disc = Math.min(sub, Math.max(0, +c.discount || 0));
+  const net = sub - disc;
+  const paid = (c.payments || []).reduce((a, p) => a + (+p.amount || 0), 0);
+  return { sub, disc, net, paid, due: Math.max(0, r2(net - paid)) };
+}
+function rangeOf(p, gender) {
+  let lo = p.low, hi = p.high;
+  if (gender === "Female") { if (num(p.lowF) !== null) lo = p.lowF; if (num(p.highF) !== null) hi = p.highF; }
+  return { lo: num(lo), hi: num(hi) };
+}
+function refText(p, g) {
+  if (p.ref && String(p.ref).trim()) return String(p.ref);
+  const { lo, hi } = rangeOf(p, g);
+  if (lo !== null && hi !== null) return lo + " - " + hi;
+  if (lo !== null) return "> " + lo;
+  if (hi !== null) return "< " + hi;
+  return "";
+}
+function flagOf(p, g, v) {
+  const n = num(v); if (n === null) return "";
+  const { lo, hi } = rangeOf(p, g);
+  if (lo !== null && n < lo) return "L";
+  if (hi !== null && n > hi) return "H";
+  return "";
+}
+function nextRegNo() {
+  const d = today(); const prefix = d.slice(2).replace(/-/g, "");
+  let max = 0;
+  S.cases.forEach(c => { if (c.regNo && c.regNo.startsWith(prefix + "-")) { const n = parseInt(c.regNo.split("-")[1], 10); if (n > max) max = n; } });
+  return prefix + "-" + String(max + 1).padStart(3, "0");
+}
+const pname = p => [p.title, p.name].filter(Boolean).join(" ");
+const ageSex = p => (p.age ? p.age + " " + (p.ageUnit || "Years") : "") + (p.gender ? " / " + p.gender : "");
+
+/* ---------------- router ---------------- */
+function cur() {
+  const h = (location.hash || "#dashboard").slice(1);
+  const i = h.indexOf("-");
+  return i < 0 ? { name: h, arg: "" } : { name: h.slice(0, i), arg: h.slice(i + 1) };
+}
+const views = {};
+function render() {
+  const r = cur();
+  const fn = views[r.name] || views.dashboard;
+  const navKey = { case: "cases", test: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
+  $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
+  const L = S.lab || {};
+  $("#brandName").textContent = L.name || "Lab Reporting";
+  $("#brandMark").textContent = (L.name || "L").trim().charAt(0).toUpperCase() || "L";
+  renderBanner();
+  $("#whoami").textContent = S.user ? S.user.email : "";
+  $("#logoutBtn").style.display = S.user ? "" : "none";
+  if (S.status === "login") { $("#view").innerHTML = loginView.html(); loginView.bind(); return; }
+  if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
+  $("#view").innerHTML = fn.html(r.arg);
+  fn.bind && fn.bind(r.arg);
+}
+function renderBanner() {
+  let msg = "";
+  if (S.status === "loading") msg = "Loading your lab data…";
+  else if (S.status === "slow") msg = "Your data can't be reached yet. Check your internet connection; the page will update by itself once it connects.";
+  else if (S.status === "login" || S.status === "noconfig") msg = "";
+  else if (S.status === "denied") msg = "Your email is not allowed to see this lab's data. Ask the owner to add it to the Firestore rules.";
+  else if (S.status === "error") msg = "The connection to your data was lost. Reload the page to reconnect.";
+  else if (S.got.tests && S.tests.length === 0) msg = "No tests are set up yet. Add your tests and rates under Tests & Rates before registering patients.";
+  $("#banner").innerHTML = msg ? `<div class="banner">${esc(msg)}</div>` : "";
+}
+function onData() {
+  const r = cur();
+  if (dirty && ["register", "case", "test", "settings"].includes(r.name)) { renderBanner(); return; }
+  if (r.name === "cases" && $("#caseRows")) { renderCaseRows(); renderBanner(); return; }
+  if (r.name === "summary") { renderBanner(); return; }
+  render();
+}
+window.addEventListener("hashchange", () => { dirty = false; window.scrollTo(0, 0); render(); });
+
+/* ---------------- dashboard ---------------- */
+views.dashboard = {
+  html() {
+    const t = today();
+    const todays = S.cases.filter(c => c.date === t);
+    let net = 0, coll = 0;
+    todays.forEach(c => net += money(c).net);
+    S.cases.forEach(c => (c.payments || []).forEach(p => { if (p.at && ymd(p.at) === t) coll += +p.amount || 0; }));
+    const pending = S.cases.filter(c => c.status !== "completed");
+    const dues = S.cases.reduce((a, c) => a + money(c).due, 0);
+    const recent = S.cases.slice(0, 8);
+    return `
+      <div class="top"><div><h1>${esc(S.lab.name || "Dashboard")}</h1><div class="sub">${esc(fmtDate(t))}</div></div>
+        <div class="actions"><a class="btn" href="#register">+ New Patient</a><a class="btn ghost" href="#cases">All Reports</a></div></div>
+      <div class="kpis">
+        <div class="kpi"><span>Patients today</span><b>${todays.length}</b></div>
+        <div class="kpi"><span>Billing today</span><b>${inr(net)}</b></div>
+        <div class="kpi"><span>Collected today</span><b>${inr(coll)}</b></div>
+        <div class="kpi ${pending.length ? "alert" : ""}"><span>Reports pending</span><b>${pending.length}</b></div>
+        <div class="kpi ${dues > 0 ? "alert" : ""}"><span>Total dues</span><b>${inr(dues)}</b></div>
+      </div>
+      <div class="grid2">
+        <section class="card"><h2>Recent patients</h2>${caseTable(recent, true)}</section>
+        <section class="card"><h2>Pending reports</h2>${pending.length ? caseTable(pending.slice(0, 10), true) : `<div class="empty">All reports are complete.</div>`}</section>
+      </div>`;
+  },
+  bind() { bindCaseClicks(); }
+};
+function caseTable(list, compact) {
+  if (!list.length) return `<div class="empty">${S.got.cases ? "No patients yet. Register your first patient." : "Loading…"}</div>`;
+  return `<div class="tbl-wrap"><table><thead><tr><th>Reg No</th><th>Patient</th>${compact ? "" : "<th>Mobile</th><th>Ref. By</th><th>Date</th>"}<th>Status</th><th class="num">Amount</th></tr></thead><tbody>
+    ${list.map(c => { const m = money(c); return `<tr class="click" data-id="${esc(c.id)}" tabindex="0">
+      <td class="num" style="text-align:left">${esc(c.regNo)}</td>
+      <td><b>${esc(pname(c.patient || {}))}</b><div class="small muted">${esc(ageSex(c.patient || {}))}</div></td>
+      ${compact ? "" : `<td>${esc(c.patient?.mobile)}</td><td>${esc(c.patient?.refDoctor)}</td><td class="small">${esc(fmtDT(c.createdAt))}</td>`}
+      <td><span class="pill ${c.status === "completed" ? "completed" : "pending"}">${c.status === "completed" ? "Ready" : "Pending"}</span>${m.due > 0 ? ` <span class="pill due">Due</span>` : ""}</td>
+      <td class="num">${inr(m.net)}</td></tr>`; }).join("")}
+  </tbody></table></div>`;
+}
+function bindCaseClicks() {
+  $$("tr.click[data-id]").forEach(tr => {
+    const go = () => location.hash = "case-" + tr.dataset.id;
+    tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); };
+  });
+}
+
+/* ---------------- register ---------------- */
+let reg = null;
+views.register = {
+  html() {
+    reg = { sel: [], q: "", discType: "amt" };
+    const doctors = [...new Set(S.cases.map(c => c.patient?.refDoctor).filter(Boolean))];
+    return `
+      <div class="top"><div><h1>New Patient</h1><div class="sub">Reg No will be <b class="num">${esc(nextRegNo())}</b></div></div></div>
+      <form id="regForm" class="grid-reg" autocomplete="off">
+        <section class="card form">
+          <h2>Patient details</h2>
+          <div class="row" style="grid-template-columns:110px 1fr">
+            <label for="r_title">Title<select id="r_title"><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Master</option><option>Baby</option><option>Dr.</option><option value="">—</option></select></label>
+            <label for="r_name">Patient name *<input id="r_name" required placeholder="Full name"></label>
+          </div>
+          <div class="row">
+            <label for="r_age">Age *<input id="r_age" type="number" min="0" step="1" required></label>
+            <label for="r_unit">Age in<select id="r_unit"><option>Years</option><option>Months</option><option>Days</option></select></label>
+            <label for="r_gender">Gender *<select id="r_gender"><option>Male</option><option>Female</option><option>Other</option></select></label>
+          </div>
+          <div class="row">
+            <label for="r_mobile">Mobile<input id="r_mobile" type="tel" inputmode="numeric" maxlength="15" placeholder="10-digit number"></label>
+            <label for="r_doc">Referred by<input id="r_doc" list="docList" placeholder="Dr. name or Self"></label>
+          </div>
+          <datalist id="docList">${doctors.map(d => `<option value="${esc(d)}">`).join("")}</datalist>
+          <label for="r_addr">Address (optional)<input id="r_addr"></label>
+          <label for="r_sample">Sample collected on<input id="r_sample" type="datetime-local" value="${esc(localDT(new Date()))}"></label>
+        </section>
+        <div class="stack">
+          <section class="card form">
+            <h2>Select tests</h2>
+            <input id="r_q" class="search" type="search" placeholder="Search tests…" aria-label="Search tests">
+            <div class="pick" id="pickList"></div>
+          </section>
+          <section class="card form">
+            <h2>Billing</h2>
+            <div id="billBox" class="bill"></div>
+            <div class="row">
+              <label for="r_disc">Discount<input id="r_disc" type="number" min="0" step="any" value="0"></label>
+              <label for="r_dtype">Type<select id="r_dtype"><option value="amt">₹ Amount</option><option value="pct">% Percent</option></select></label>
+            </div>
+            <div class="row">
+              <label for="r_paid">Paid now (₹)<input id="r_paid" type="number" min="0" step="any" value="0"></label>
+              <label for="r_mode">Payment mode<select id="r_mode"><option>Cash</option><option>UPI</option><option>Card</option><option>Other</option></select></label>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn ghost sm" id="r_full">Mark fully paid</button>
+            </div>
+            <div class="actions" style="margin-top:6px">
+              <button type="submit" class="btn" id="r_save" data-go="results">Save &amp; enter results</button>
+              <button type="button" class="btn ghost" id="r_save2">Save only</button>
+            </div>
+          </section>
+        </div>
+      </form>`;
+  },
+  bind() {
+    renderPick(); renderBill();
+    const f = $("#regForm");
+    f.addEventListener("input", () => { dirty = true; });
+    f.addEventListener("change", () => { dirty = true; });
+    $("#r_q").oninput = e => { reg.q = e.target.value; renderPick(); };
+    ["r_disc", "r_dtype", "r_paid"].forEach(id => $("#" + id).addEventListener("input", renderBill));
+    $("#r_dtype").addEventListener("change", renderBill);
+    $("#r_full").onclick = () => { $("#r_paid").value = calcReg().net; renderBill(); };
+    f.onsubmit = e => { e.preventDefault(); saveReg(true); };
+    $("#r_save2").onclick = () => { if (f.reportValidity()) saveReg(false); };
+  }
+};
+function localDT(d) { return ymd(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function renderPick() {
+  const q = reg.q.trim().toLowerCase();
+  const list = S.tests.filter(t => !q || (t.name + " " + (t.category || "") + " " + (t.code || "")).toLowerCase().includes(q));
+  if (!S.tests.length) { $("#pickList").innerHTML = `<div class="empty">No tests yet. <a href="#tests">Add tests</a></div>`; return; }
+  if (!list.length) { $("#pickList").innerHTML = `<div class="empty">No test matches “${esc(reg.q)}”.</div>`; return; }
+  let html = "", lastCat = null;
+  list.forEach(t => {
+    const cat = t.category || "Other";
+    if (cat !== lastCat) { html += `<div class="cat">${esc(cat)}</div>`; lastCat = cat; }
+    html += `<label><input type="checkbox" data-tid="${esc(t.id)}" ${reg.sel.includes(t.id) ? "checked" : ""}> ${esc(t.name)}<span class="price">${inr(t.price)}</span></label>`;
+  });
+  $("#pickList").innerHTML = html;
+  $$("#pickList input[data-tid]").forEach(cb => cb.onchange = () => {
+    dirty = true;
+    const id = cb.dataset.tid;
+    if (cb.checked) { if (!reg.sel.includes(id)) reg.sel.push(id); } else reg.sel = reg.sel.filter(x => x !== id);
+    renderBill();
+  });
+}
+function calcReg() {
+  const tests = reg.sel.map(id => S.tests.find(t => t.id === id)).filter(Boolean);
+  const sub = tests.reduce((a, t) => a + (+t.price || 0), 0);
+  const dv = Math.max(0, +($("#r_disc")?.value) || 0);
+  const disc = r2(Math.min(sub, $("#r_dtype")?.value === "pct" ? sub * Math.min(dv, 100) / 100 : dv));
+  const net = r2(sub - disc);
+  const paid = Math.max(0, +($("#r_paid")?.value) || 0);
+  return { tests, sub, disc, net, paid, due: Math.max(0, r2(net - paid)) };
+}
+function renderBill() {
+  const b = calcReg();
+  $("#billBox").innerHTML = (b.tests.length ? b.tests.map(t => `<div><span>${esc(t.name)}</span><span class="v">${inr(t.price)}</span></div>`).join("") : `<div class="muted">No tests selected yet.</div>`) +
+    `<div style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px"><span>Subtotal</span><b>${inr(b.sub)}</b></div>
+     <div><span>Discount</span><b>− ${inr(b.disc)}</b></div>
+     <div class="tot"><span>Net amount</span><b>${inr(b.net)}</b></div>
+     <div><span>Balance due</span><b style="color:${b.due > 0 ? "var(--high)" : "var(--ok)"}">${inr(b.due)}</b></div>`;
+}
+async function saveReg(goResults) {
+  const name = $("#r_name").value.trim(), age = $("#r_age").value.trim();
+  if (!name || age === "") { toast("Enter the patient's name and age.", "err"); return; }
+  const b = calcReg();
+  if (!b.tests.length) { toast("Select at least one test.", "err"); return; }
+  if (b.paid > b.net) { toast("Paid amount is more than the net amount.", "err"); return; }
+  const now = new Date(), iso = now.toISOString(), id = newId();
+  const c = {
+    regNo: nextRegNo(), createdAt: iso, date: ymd(now),
+    sampleAt: $("#r_sample").value ? new Date($("#r_sample").value).toISOString() : iso,
+    patient: { title: $("#r_title").value, name, age, ageUnit: $("#r_unit").value, gender: $("#r_gender").value,
+      mobile: $("#r_mobile").value.trim(), refDoctor: $("#r_doc").value.trim() || "Self", address: $("#r_addr").value.trim() },
+    tests: b.tests.map(t => ({ testId: t.id, name: t.name, category: t.category || "", price: +t.price || 0, method: t.method || "",
+      params: (t.params || []).map(p => ({ ...p, value: "" })) })),
+    discount: b.disc,
+    payments: b.paid > 0 ? [{ amount: b.paid, mode: $("#r_mode").value, at: iso }] : [],
+    status: "pending", remarks: ""
+  };
+  $("#r_save").disabled = true; $("#r_save2").disabled = true;
+  const ok = await put("cases/" + id, c);
+  if (ok) { dirty = false; toast("Patient registered: " + c.regNo); location.hash = goResults ? "case-" + id : "cases"; }
+  else { $("#r_save").disabled = false; $("#r_save2").disabled = false; }
+}
+
+/* ---------------- cases list ---------------- */
+let listQ = { q: "", st: "all", date: "" };
+views.cases = {
+  html() {
+    return `
+      <div class="top"><div><h1>Patients &amp; Reports</h1><div class="sub">Search by name, mobile number or Reg No</div></div>
+        <a class="btn" href="#register">+ New Patient</a></div>
+      <section class="card">
+        <div class="actions" style="margin-bottom:12px">
+          <input id="l_q" class="search" type="search" placeholder="Search…" value="${esc(listQ.q)}" aria-label="Search patients">
+          <div class="seg" id="l_st">
+            ${[["all","All"],["pending","Pending"],["completed","Ready"],["due","Dues"]].map(([k,l]) => `<button type="button" data-k="${k}" class="${listQ.st===k?"on":""}">${l}</button>`).join("")}
+          </div>
+          <input id="l_date" type="date" value="${esc(listQ.date)}" style="max-width:170px" aria-label="Filter by date">
+        </div>
+        <div id="caseRows"></div>
+      </section>`;
+  },
+  bind() {
+    renderCaseRows();
+    $("#l_q").oninput = e => { listQ.q = e.target.value; renderCaseRows(); };
+    $("#l_date").onchange = e => { listQ.date = e.target.value; renderCaseRows(); };
+    $$("#l_st button").forEach(b => b.onclick = () => { listQ.st = b.dataset.k; $$("#l_st button").forEach(x => x.classList.toggle("on", x === b)); renderCaseRows(); });
+  }
+};
+function renderCaseRows() {
+  const q = listQ.q.trim().toLowerCase();
+  const list = S.cases.filter(c => {
+    if (listQ.st === "pending" && c.status === "completed") return false;
+    if (listQ.st === "completed" && c.status !== "completed") return false;
+    if (listQ.st === "due" && money(c).due <= 0) return false;
+    if (listQ.date && c.date !== listQ.date) return false;
+    if (q) { const p = c.patient || {}; const hay = [p.name, p.mobile, c.regNo, p.refDoctor].join(" ").toLowerCase(); if (!hay.includes(q)) return false; }
+    return true;
+  });
+  $("#caseRows").innerHTML = caseTable(list.slice(0, 300), false) + (list.length > 300 ? `<p class="small muted">Showing 300 of ${list.length}. Narrow your search to see more.</p>` : "") +
+    (S.cases.length >= LIVE_LIMIT ? `<p class="small muted">The list holds your latest ${LIVE_LIMIT} patients. Use Summary for older periods.</p>` : "");
+  bindCaseClicks();
+}
+
+/* ---------------- case detail ---------------- */
+let cw = null;
+views.case = {
+  html(id) {
+    const c = S.cases.find(x => x.id === id);
+    if (!c) return S.got.cases ? `<div class="card empty">This patient record was not found. It may have been deleted. <a href="#cases">Back to list</a></div>` : `<div class="card empty">Loading…</div>`;
+    cw = clone(c);
+    const p = cw.patient || {}, m = money(cw);
+    const g = p.gender;
+    const testsHtml = (cw.tests || []).map((t, ti) => `
+      <div class="testhead"><div><h3>${esc(t.name)}</h3><span class="cat">${esc(t.category)}${t.method ? " · " + esc(t.method) : ""}</span></div>
+        <button type="button" class="btn danger sm" data-rm="${ti}" aria-label="Remove ${esc(t.name)}">Remove</button></div>
+      ${(t.params || []).length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Investigation</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th></tr></thead><tbody>
+        ${t.params.map((pr, pi) => { const f = flagOf(pr, g, pr.value); return `<tr class="${f}" id="row_${ti}_${pi}">
+          <td>${esc(pr.name)}</td>
+          <td class="val"><input id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" value="${esc(pr.value)}" aria-label="${esc(pr.name)} result"></td>
+          <td class="flag" id="f_${ti}_${pi}">${f}</td>
+          <td class="small muted">${esc(pr.unit)}</td>
+          <td class="small">${esc(refText(pr, g))}</td></tr>`; }).join("")}
+      </tbody></table></div>` : `<p class="small muted">This test has no parameters. Add them under Tests &amp; Rates.</p>`}`).join("");
+    const avail = S.tests.filter(t => !(cw.tests || []).some(x => x.testId === t.id));
+    return `
+      <div class="top">
+        <div><h1>${esc(pname(p))}</h1><div class="sub">Reg No <b class="num">${esc(cw.regNo)}</b> · ${esc(fmtDT(cw.createdAt))} ·
+          <span class="pill ${cw.status === "completed" ? "completed" : "pending"}">${cw.status === "completed" ? "Report ready" : "Pending"}</span></div></div>
+        <div class="actions">
+          <button class="btn" id="c_pdf">Download report PDF</button>
+          <button class="btn ghost" id="c_bill">Download bill</button>
+        </div>
+      </div>
+      <div class="grid-reg">
+        <div class="stack">
+          <section class="card">
+            <h2>Test results</h2>
+            <p class="small muted" style="margin:-6px 0 12px">Values outside the reference range turn red (High) or blue (Low) and are marked on the report.</p>
+            <div id="resBox">${testsHtml || `<div class="empty">No tests on this patient.</div>`}</div>
+            ${avail.length ? `<div class="actions" style="margin-top:16px"><select id="c_addSel" style="max-width:280px" aria-label="Add a test">${avail.map(t => `<option value="${esc(t.id)}">${esc(t.name)} — ${inr(t.price)}</option>`).join("")}</select><button class="btn ghost sm" id="c_add" type="button">+ Add test</button></div>` : ""}
+            <label for="c_rem" style="margin-top:16px">Remarks / interpretation (printed on report)<textarea id="c_rem">${esc(cw.remarks)}</textarea></label>
+            <div class="actions" style="margin-top:14px">
+              <button class="btn" id="c_done">${cw.status === "completed" ? "Save changes" : "Save &amp; mark report ready"}</button>
+              ${cw.status === "completed" ? `<button class="btn ghost" id="c_reopen">Mark as pending</button>` : `<button class="btn ghost" id="c_save">Save draft</button>`}
+            </div>
+          </section>
+        </div>
+        <div class="stack">
+          <section class="card">
+            <h2>Patient</h2>
+            <div class="pinfo">
+              <div><span>Age / Sex</span><b>${esc(ageSex(p))}</b></div>
+              <div><span>Mobile</span><b>${esc(p.mobile || "—")}</b></div>
+              <div><span>Referred by</span><b>${esc(p.refDoctor || "—")}</b></div>
+              <div><span>Sample collected</span><b>${esc(fmtDT(cw.sampleAt || cw.createdAt))}</b></div>
+            </div>
+            <details><summary>Edit patient details</summary>
+              <div class="form" style="margin-top:10px">
+                <div class="row" style="grid-template-columns:100px 1fr">
+                  <label for="e_title">Title<select id="e_title">${["Mr.","Mrs.","Ms.","Master","Baby","Dr.",""].map(x => `<option value="${x}" ${p.title===x?"selected":""}>${x||"—"}</option>`).join("")}</select></label>
+                  <label for="e_name">Name<input id="e_name" value="${esc(p.name)}"></label>
+                </div>
+                <div class="row">
+                  <label for="e_age">Age<input id="e_age" type="number" min="0" value="${esc(p.age)}"></label>
+                  <label for="e_unit">Age in<select id="e_unit">${["Years","Months","Days"].map(x => `<option ${p.ageUnit===x?"selected":""}>${x}</option>`).join("")}</select></label>
+                  <label for="e_gender">Gender<select id="e_gender">${["Male","Female","Other"].map(x => `<option ${p.gender===x?"selected":""}>${x}</option>`).join("")}</select></label>
+                </div>
+                <div class="row">
+                  <label for="e_mobile">Mobile<input id="e_mobile" value="${esc(p.mobile)}"></label>
+                  <label for="e_doc">Referred by<input id="e_doc" value="${esc(p.refDoctor)}"></label>
+                </div>
+                <div><button class="btn ghost sm" type="button" id="e_save">Save patient details</button></div>
+              </div>
+            </details>
+          </section>
+          <section class="card">
+            <h2>Payment</h2>
+            <div class="bill">
+              <div><span>Subtotal</span><b>${inr(m.sub)}</b></div>
+              <div><span>Discount</span><b>− ${inr(m.disc)}</b></div>
+              <div class="tot"><span>Net amount</span><b>${inr(m.net)}</b></div>
+              <div><span>Paid</span><b>${inr(m.paid)}</b></div>
+              <div><span>Balance due</span><b style="color:${m.due > 0 ? "var(--high)" : "var(--ok)"}">${inr(m.due)}</b></div>
+            </div>
+            ${(cw.payments || []).length ? `<div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Mode</th><th class="num">Amount</th></tr></thead><tbody>${cw.payments.map(pm => `<tr><td class="small">${esc(fmtDT(pm.at))}</td><td>${esc(pm.mode)}</td><td class="num">${inr(pm.amount)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+            ${m.due > 0 ? `<div class="row" style="margin-top:14px">
+              <label for="p_amt">Receive (₹)<input id="p_amt" type="number" min="0" step="any" value="${m.due}"></label>
+              <label for="p_mode">Mode<select id="p_mode"><option>Cash</option><option>UPI</option><option>Card</option><option>Other</option></select></label>
+            </div><div class="actions" style="margin-top:8px"><button class="btn sm" id="p_add" type="button">Record payment</button></div>` : ""}
+            <details><summary>Change discount</summary>
+              <div class="actions" style="margin-top:10px"><input id="d_amt" type="number" min="0" step="any" value="${m.disc}" style="max-width:140px" aria-label="Discount amount in rupees"><button class="btn ghost sm" id="d_save" type="button">Update discount</button></div>
+            </details>
+          </section>
+          <div class="actions"><button class="btn danger sm" id="c_del">Delete this patient record</button></div>
+        </div>
+      </div>`;
+  },
+  bind() {
+    if (!cw) return;
+    const g = () => cw.patient?.gender;
+    $$("#resBox input[data-ti]").forEach(inp => inp.oninput = () => {
+      dirty = true;
+      const ti = +inp.dataset.ti, pi = +inp.dataset.pi, pr = cw.tests[ti].params[pi];
+      pr.value = inp.value;
+      const f = flagOf(pr, g(), inp.value);
+      $("#row_" + ti + "_" + pi).className = f; $("#f_" + ti + "_" + pi).textContent = f;
+    });
+    $$("#resBox input[data-ti]").forEach(inp => inp.onkeydown = e => {
+      if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox input[data-ti]"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); }
+    });
+    $("#c_rem").oninput = e => { dirty = true; cw.remarks = e.target.value; };
+    const saveCase = async (msg) => { const ok = await put("cases/" + cw.id, stripId(cw)); if (ok) { dirty = false; if (msg) toast(msg); } return ok; };
+    $("#c_save") && ($("#c_save").onclick = () => saveCase("Draft saved"));
+    $("#c_done").onclick = async () => { if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase("Report saved and marked ready")) render(); };
+    $("#c_reopen") && ($("#c_reopen").onclick = async () => { cw.status = "pending"; if (await saveCase("Marked as pending")) render(); });
+    $("#c_pdf").onclick = async () => { if (dirty) { if (!(await saveCase())) return; } makeReportPDF(cw); };
+    $("#c_bill").onclick = () => makeBillPDF(cw);
+    $$("[data-rm]").forEach(b => b.onclick = async () => {
+      const t = cw.tests[+b.dataset.rm];
+      if (!(await confirmBox(`Remove ${t.name} from this patient? Its price will be removed from the bill.`, "Remove"))) return;
+      cw.tests.splice(+b.dataset.rm, 1);
+      const m = money(cw); if (cw.discount > m.sub) cw.discount = m.sub;
+      if (await saveCase("Test removed")) render();
+    });
+    $("#c_add") && ($("#c_add").onclick = async () => {
+      const t = S.tests.find(x => x.id === $("#c_addSel").value); if (!t) return;
+      cw.tests.push({ testId: t.id, name: t.name, category: t.category || "", price: +t.price || 0, method: t.method || "", params: (t.params || []).map(p => ({ ...p, value: "" })) });
+      if (cw.status === "completed") cw.status = "pending";
+      if (await saveCase("Test added")) render();
+    });
+    $("#e_save").onclick = async () => {
+      Object.assign(cw.patient, { title: $("#e_title").value, name: $("#e_name").value.trim(), age: $("#e_age").value, ageUnit: $("#e_unit").value, gender: $("#e_gender").value, mobile: $("#e_mobile").value.trim(), refDoctor: $("#e_doc").value.trim() });
+      if (!cw.patient.name) { toast("Name can't be empty.", "err"); return; }
+      if (await saveCase("Patient details updated")) render();
+    };
+    $("#p_add") && ($("#p_add").onclick = async () => {
+      const amt = +$("#p_amt").value; const m = money(cw);
+      if (!(amt > 0)) { toast("Enter an amount above zero.", "err"); return; }
+      if (amt > m.due + 0.001) { toast("Amount is more than the balance due (" + inr(m.due) + ").", "err"); return; }
+      cw.payments = cw.payments || []; cw.payments.push({ amount: r2(amt), mode: $("#p_mode").value, at: new Date().toISOString() });
+      if (await saveCase("Payment of " + inr(amt) + " recorded")) render();
+    });
+    $("#d_save").onclick = async () => {
+      const d = Math.max(0, +$("#d_amt").value || 0), m = money(cw);
+      if (d > m.sub) { toast("Discount can't be more than the subtotal.", "err"); return; }
+      cw.discount = r2(d); if (await saveCase("Discount updated")) render();
+    };
+    $("#c_del").onclick = async () => {
+      if (!(await confirmBox(`Delete ${pname(cw.patient)} (${cw.regNo})? The report and bill will be removed permanently.`))) return;
+      if (await del("cases/" + cw.id)) { dirty = false; toast("Record deleted"); location.hash = "cases"; }
+    };
+  }
+};
+function stripId(o) { const c = clone(o); delete c.id; return c; }
+
+/* ---------------- PDF: report ---------------- */
+function pdfReady() { if (!window.jspdf || !window.jspdf.jsPDF) { toast("PDF tools didn't load. Check your internet and reload the page.", "err"); return false; } return true; }
+function pdfHeader(doc, L, W, M) {
+  doc.setFillColor(11, 110, 120); doc.rect(0, 0, W, 2.5, "F");
+  doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.setTextColor(11, 70, 78);
+  doc.text(L.name || "Your Lab Name", M, 14);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(85);
+  if (L.tagline) doc.text(L.tagline, M, 19.5);
+  const right = [];
+  if (L.address) right.push(...doc.splitTextToSize(L.address, 85));
+  const contact = [L.phone && "Ph: " + L.phone, L.email].filter(Boolean).join("  |  ");
+  if (contact) right.push(contact);
+  right.slice(0, 4).forEach((ln, i) => doc.text(ln, W - M, 10 + i * 4, { align: "right" }));
+  doc.setDrawColor(11, 110, 120); doc.setLineWidth(0.5); doc.line(M, 27, W - M, 27);
+}
+function pdfPatientBox(doc, c, W, M, y, rightRows) {
+  const p = c.patient || {};
+  doc.setDrawColor(200); doc.setLineWidth(0.2); doc.rect(M, y, W - 2 * M, 22);
+  const L1 = [["Patient Name", pname(p)], ["Age / Sex", ageSex(p)], ["Referred By", p.refDoctor || "Self"], ["Mobile", p.mobile || "-"]];
+  doc.setFontSize(8.8);
+  const draw = (rows, x) => rows.forEach((r, i) => {
+    doc.setFont("helvetica", "normal"); doc.setTextColor(100); doc.text(r[0], x, y + 5.5 + i * 4.6);
+    doc.setFont("helvetica", "bold"); doc.setTextColor(25); doc.text(": " + String(r[1] || "-"), x + 25, y + 5.5 + i * 4.6);
+  });
+  draw(L1, M + 3); draw(rightRows, W / 2 + 6);
+}
+function makeReportPDF(c) {
+  if (!pdfReady()) return;
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const W = 210, H = 297, M = 14, L = S.lab || {}, g = c.patient?.gender;
+  const rightRows = [["Reg. No", c.regNo], ["Registered", fmtDT(c.createdAt)], ["Collected", fmtDT(c.sampleAt || c.createdAt)], ["Reported", fmtDT(c.completedAt || new Date().toISOString())]];
+  const drawn = new Set();
+  const pageTop = () => { const n = doc.internal.getCurrentPageInfo().pageNumber; if (drawn.has(n)) return; drawn.add(n); pdfHeader(doc, L, W, M); pdfPatientBox(doc, c, W, M, 30, rightRows); };
+  pageTop();
+  let y = 58; let any = false;
+  (c.tests || []).forEach(t => {
+    const rows = (t.params || []).filter(p => String(p.value ?? "").trim() !== "");
+    if (!rows.length) return;
+    any = true;
+    const flags = rows.map(p => flagOf(p, g, p.value));
+    doc.autoTable({
+      startY: y, margin: { top: 58, left: M, right: M, bottom: 38 }, theme: "plain",
+      head: [[{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fillColor: [227, 241, 242], textColor: [11, 70, 78], fontStyle: "bold", fontSize: 9.5 } }],
+             ["Investigation", "Result", "Unit", "Biological Reference Range"]],
+      body: rows.map((p, i) => [p.name, String(p.value) + (flags[i] ? "  " + flags[i] : ""), p.unit || "", refText(p, g)]),
+      styles: { fontSize: 9, cellPadding: { top: 1.6, bottom: 1.6, left: 2, right: 2 }, textColor: 30 },
+      headStyles: { fontStyle: "bold", textColor: 80, fontSize: 8.5, lineWidth: { bottom: 0.2 }, lineColor: 180 },
+      columnStyles: { 0: { cellWidth: 70 }, 1: { cellWidth: 32 }, 2: { cellWidth: 26 } },
+      didParseCell: d => { if (d.section === "body" && d.column.index === 1 && flags[d.row.index]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[d.row.index] === "H" ? [180, 35, 24] : [29, 78, 216]; } },
+      willDrawPage: () => pageTop(), didDrawPage: () => pageTop()
+    });
+    y = doc.lastAutoTable.finalY + 6;
+  });
+  if (!any) { toast("Enter at least one result before downloading the report.", "err"); return; }
+  if (c.remarks && c.remarks.trim()) {
+    const lines = doc.splitTextToSize(c.remarks.trim(), W - 2 * M);
+    if (y + 8 + lines.length * 4.2 > H - 40) { doc.addPage(); pageTop(); y = 58; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(30); doc.text("Remarks / Interpretation:", M, y);
+    doc.setFont("helvetica", "normal"); doc.text(lines, M, y + 5); y += 7 + lines.length * 4.2;
+  }
+  if (y > H - 44) { doc.addPage(); pageTop(); y = 58; }
+  doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(110);
+  doc.text("*** End of Report ***", W / 2, y + 4, { align: "center" });
+  const pages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(200); doc.setLineWidth(0.2); doc.line(M, H - 30, W - M, H - 30);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(30);
+    doc.text(L.technician || "Lab Technician", M, H - 20);
+    doc.text(L.pathologist || "Pathologist", W - M, H - 20, { align: "right" });
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(100);
+    if (L.technicianQual) doc.text(L.technicianQual, M, H - 16);
+    if (L.pathologistQual) doc.text(L.pathologistQual, W - M, H - 16, { align: "right" });
+    doc.setFontSize(7.5);
+    doc.text(L.footer || "This report is for the use of the referring doctor. Please correlate clinically.", M, H - 9);
+    doc.text("Page " + i + " of " + pages, W - M, H - 9, { align: "right" });
+  }
+  const fname = ("Report_" + c.regNo + "_" + (c.patient?.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf";
+  saveFile(fname, doc.output("blob"));
+}
+
+/* ---------------- PDF: bill ---------------- */
+function makeBillPDF(c) {
+  if (!pdfReady()) return;
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const W = 210, M = 14, L = S.lab || {}, m = money(c);
+  pdfHeader(doc, L, W, M);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(30);
+  doc.text("BILL / RECEIPT", W / 2, 34, { align: "center" });
+  pdfPatientBox(doc, c, W, M, 38, [["Bill No", c.regNo], ["Date", fmtDT(c.createdAt)], ["Status", m.due > 0 ? "Balance due" : "Paid"], ["", ""]]);
+  doc.autoTable({
+    startY: 66, margin: { left: M, right: M }, theme: "striped",
+    head: [["#", "Test", "Amount"]],
+    body: (c.tests || []).map((t, i) => [i + 1, t.name, rsPdf(t.price)]),
+    styles: { fontSize: 9.5 }, headStyles: { fillColor: [11, 110, 120] },
+    columnStyles: { 0: { cellWidth: 12 }, 2: { halign: "right", cellWidth: 40 } }
+  });
+  let y = doc.lastAutoTable.finalY + 6;
+  const line = (k, v, bold) => { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(bold ? 10.5 : 9.5); doc.setTextColor(30); doc.text(k, W - M - 75, y); doc.text(v, W - M, y, { align: "right" }); y += 6; };
+  line("Subtotal", rsPdf(m.sub)); line("Discount", "- " + rsPdf(m.disc)); line("Net Amount", rsPdf(m.net), true);
+  line("Paid", rsPdf(m.paid)); line("Balance Due", rsPdf(m.due), true);
+  if ((c.payments || []).length) {
+    y += 4; doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(90);
+    doc.text("Payments: " + c.payments.map(p => rsPdf(p.amount) + " by " + p.mode + " on " + fmtDate(p.at)).join("; "), M, y, { maxWidth: W - 2 * M });
+  }
+  doc.setFontSize(8); doc.setTextColor(110); doc.text("Thank you. This is a computer-generated receipt.", W / 2, 285, { align: "center" });
+  saveFile(("Bill_" + c.regNo + "_" + (c.patient?.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc.output("blob"));
+}
+
+/* ---------------- tests master ---------------- */
+views.tests = {
+  html() {
+    if (!S.tests.length) return `<div class="top"><h1>Tests &amp; Rates</h1><a class="btn" href="#test-new">+ Add test</a></div><div class="card empty">${S.got.tests ? `No tests yet. Add your own, or start with 18 common tests (CBC, LFT, KFT, Lipid, Thyroid, Sugar, Urine…) with normal ranges.<div style="margin-top:12px"><button class="btn" id="loadDefaults" type="button">Load 18 common tests</button></div>` : "Loading…"}</div>`;
+    let html = "", last = null;
+    S.tests.forEach(t => {
+      const cat = t.category || "Other";
+      if (cat !== last) { if (last !== null) html += "</tbody>"; html += `<tbody><tr><th colspan="4" style="background:var(--bg)">${esc(cat)}</th></tr>`; last = cat; }
+      html += `<tr class="click" data-tid="${esc(t.id)}" tabindex="0"><td><b>${esc(t.name)}</b>${t.code ? ` <span class="small muted">${esc(t.code)}</span>` : ""}</td><td class="small muted">${(t.params || []).length} parameters</td><td class="small muted">${esc(t.sample || "")}</td><td class="num">${inr(t.price)}</td></tr>`;
+    });
+    return `<div class="top"><div><h1>Tests &amp; Rates</h1><div class="sub">${S.tests.length} tests. Click a test to change its rate, parameters or normal ranges.</div></div><a class="btn" href="#test-new">+ Add test</a></div>
+      <section class="card"><div class="tbl-wrap"><table>${html}</tbody></table></div></section>`;
+  },
+  bind() {
+    $("#loadDefaults") && ($("#loadDefaults").onclick = async () => {
+      const list = window.DEFAULT_TESTS || []; if (!list.length) { toast("default-tests.js is missing.", "err"); return; }
+      $("#loadDefaults").disabled = true;
+      try { const b = S.db.batch(); list.forEach(t => { const { id, ...rest } = t; b.set(S.db.doc("tests/" + id), rest); }); await b.commit(); toast("Tests added. Check the rates before use."); }
+      catch (e) { $("#loadDefaults").disabled = false; toast(errMsg(e), "err"); }
+    });
+    $$("tr[data-tid]").forEach(tr => { const go = () => location.hash = "test-" + tr.dataset.tid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; }); }
+};
+let tw = null;
+views.test = {
+  html(id) {
+    const isNew = id === "new";
+    const t = isNew ? null : S.tests.find(x => x.id === id);
+    if (!isNew && !t) return S.got.tests ? `<div class="card empty">Test not found. <a href="#tests">Back</a></div>` : `<div class="card empty">Loading…</div>`;
+    tw = isNew ? { id: newId(), name: "", category: "", price: "", sample: "", method: "", code: "", params: [{ name: "", unit: "", low: "", high: "", lowF: "", highF: "", ref: "" }] } : clone(t);
+    const cats = [...new Set(S.tests.map(x => x.category).filter(Boolean))];
+    return `
+      <div class="top"><div><h1>${isNew ? "Add test" : esc(tw.name)}</h1><div class="sub"><a href="#tests">← All tests</a></div></div></div>
+      <section class="card form">
+        <div class="row">
+          <label for="t_name">Test name *<input id="t_name" value="${esc(tw.name)}" placeholder="e.g. Complete Blood Count"></label>
+          <label for="t_cat">Department / category<input id="t_cat" list="catList" value="${esc(tw.category)}" placeholder="e.g. Haematology"></label>
+        </div>
+        <datalist id="catList">${cats.map(c => `<option value="${esc(c)}">`).join("")}</datalist>
+        <div class="row">
+          <label for="t_price">Rate (₹) *<input id="t_price" type="number" min="0" step="any" value="${esc(tw.price)}"></label>
+          <label for="t_code">Short code<input id="t_code" value="${esc(tw.code)}" placeholder="e.g. CBC"></label>
+          <label for="t_sample">Sample type<input id="t_sample" value="${esc(tw.sample)}" placeholder="e.g. EDTA Blood"></label>
+          <label for="t_method">Method (printed)<input id="t_method" value="${esc(tw.method)}" placeholder="optional"></label>
+        </div>
+        <h2 style="margin-top:8px">Parameters &amp; normal ranges</h2>
+        <p class="small muted" style="margin:-8px 0 0">Fill Low/High for numbers. Use the Female columns only if women have a different range. For text results (e.g. Negative, Nil) leave Low/High empty and write the reference text.</p>
+        <div class="tbl-wrap"><table class="ptable"><thead><tr><th>Parameter</th><th>Unit</th><th>Low</th><th>High</th><th>Low (F)</th><th>High (F)</th><th>Reference text</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div>
+        <div><button type="button" class="btn ghost sm" id="t_addp">+ Add parameter</button></div>
+        <div class="actions" style="margin-top:8px">
+          <button class="btn" id="t_save" type="button">Save test</button>
+          ${isNew ? "" : `<button class="btn danger" id="t_del" type="button">Delete test</button>`}
+        </div>
+      </section>`;
+  },
+  bind(id) {
+    if (!tw) return;
+    const drawRows = () => {
+      $("#pRows").innerHTML = tw.params.map((p, i) => `<tr>
+        <td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="min-width:150px" aria-label="Parameter name"></td>
+        <td><input data-i="${i}" data-k="unit" value="${esc(p.unit)}" style="min-width:80px" aria-label="Unit"></td>
+        ${["low","high","lowF","highF"].map(k => `<td><input data-i="${i}" data-k="${k}" value="${esc(p[k] ?? "")}" inputmode="decimal" style="width:76px" aria-label="${k}"></td>`).join("")}
+        <td><input data-i="${i}" data-k="ref" value="${esc(p.ref)}" style="min-width:130px" aria-label="Reference text"></td>
+        <td><button type="button" class="btn danger sm" data-del="${i}" aria-label="Remove parameter">✕</button></td></tr>`).join("");
+      $$("#pRows input").forEach(inp => inp.oninput = () => { dirty = true; tw.params[+inp.dataset.i][inp.dataset.k] = inp.value; });
+      $$("#pRows [data-del]").forEach(b => b.onclick = () => { dirty = true; tw.params.splice(+b.dataset.del, 1); drawRows(); });
+    };
+    drawRows();
+    $("#t_addp").onclick = () => { dirty = true; tw.params.push({ name: "", unit: "", low: "", high: "", lowF: "", highF: "", ref: "" }); drawRows(); const ins = $$("#pRows input[data-k=name]"); ins[ins.length - 1].focus(); };
+    $$("section input").forEach(i => { if (!i.dataset.k) i.addEventListener("input", () => dirty = true); });
+    $("#t_save").onclick = async () => {
+      const t = { name: $("#t_name").value.trim(), category: $("#t_cat").value.trim(), price: +$("#t_price").value || 0, code: $("#t_code").value.trim(), sample: $("#t_sample").value.trim(), method: $("#t_method").value.trim(),
+        params: tw.params.filter(p => String(p.name).trim()).map(p => ({ name: p.name.trim(), unit: (p.unit || "").trim(), low: String(p.low ?? "").trim(), high: String(p.high ?? "").trim(), lowF: String(p.lowF ?? "").trim(), highF: String(p.highF ?? "").trim(), ref: (p.ref || "").trim() })) };
+      if (!t.name) { toast("Enter a test name.", "err"); return; }
+      const bad = t.params.find(p => ["low","high","lowF","highF"].some(k => p[k] !== "" && num(p[k]) === null));
+      if (bad) { toast(`Low/High for “${bad.name}” must be numbers. Put text in Reference text.`, "err"); return; }
+      if (await put("tests/" + tw.id, t)) { dirty = false; toast("Test saved"); location.hash = "tests"; }
+    };
+    $("#t_del") && ($("#t_del").onclick = async () => {
+      if (!(await confirmBox(`Delete the test “${tw.name}”? Old patient reports keep their results.`))) return;
+      if (await del("tests/" + tw.id)) { dirty = false; toast("Test deleted"); location.hash = "tests"; }
+    });
+  }
+};
+
+/* ---------------- settings ---------------- */
+views.settings = {
+  html() {
+    const L = S.lab || {};
+    const f = (id, label, ph) => `<label for="s_${id}">${label}<input id="s_${id}" value="${esc(L[id])}" placeholder="${esc(ph || "")}"></label>`;
+    return `
+      <div class="top"><div><h1>Lab Settings</h1><div class="sub">These details print on every report and bill.</div></div></div>
+      <section class="card form" style="max-width:760px">
+        <h2>Letterhead</h2>
+        ${f("name", "Lab name *", "e.g. Shree Diagnostic & Pathology Lab")}
+        ${f("tagline", "Tagline", "e.g. Fully computerised pathology lab")}
+        <label for="s_address">Address<textarea id="s_address" placeholder="Shop no, street, city, PIN">${esc(L.address)}</textarea></label>
+        <div class="row">${f("phone", "Phone", "")}${f("email", "Email", "")}</div>
+        <h2 style="margin-top:8px">Signatures</h2>
+        <div class="row">${f("pathologist", "Pathologist name", "Dr. …")}${f("pathologistQual", "Pathologist qualification", "MBBS, MD (Pathology)")}</div>
+        <div class="row">${f("technician", "Technician name", "")}${f("technicianQual", "Technician qualification", "DMLT")}</div>
+        ${f("footer", "Footer note on reports", "This report is for the use of the referring doctor. Please correlate clinically.")}
+        <div><button class="btn" id="s_save" type="button">Save settings</button></div>
+      </section>`;
+  },
+  bind() {
+    $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => dirty = true));
+    $("#s_save").onclick = async () => {
+      const keys = ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer"];
+      const L = {}; keys.forEach(k => L[k] = $("#s_" + k).value.trim());
+      if (!L.name) { toast("Enter your lab name.", "err"); return; }
+      if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); }
+    };
+  }
+};
+
+/* ---------------- summary ---------------- */
+let sumQ = { preset: "month", from: "", to: "" }, sumData = null, sumSeq = 0;
+function sumRange() {
+  const n = new Date(); let f, t;
+  if (sumQ.preset === "today") f = t = today();
+  else if (sumQ.preset === "yesterday") { const d = new Date(n); d.setDate(d.getDate() - 1); f = t = ymd(d); }
+  else if (sumQ.preset === "month") { f = ymd(new Date(n.getFullYear(), n.getMonth(), 1)); t = today(); }
+  else if (sumQ.preset === "lastmonth") { f = ymd(new Date(n.getFullYear(), n.getMonth() - 1, 1)); t = ymd(new Date(n.getFullYear(), n.getMonth(), 0)); }
+  else { f = sumQ.from || today(); t = sumQ.to || today(); if (f > t) [f, t] = [t, f]; }
+  return { f, t };
+}
+async function fetchRange(f, t, depth = 0) {
+  const snap = await S.db.collection("cases").where("date", ">=", f).where("date", "<=", t).limit(1000).get();
+  if (snap.size < 1000 || f === t || depth > 8) return snap.docs.map(d => ({ ...d.data(), id: d.id }));
+  const a = new Date(f + "T00:00:00"), b = new Date(t + "T00:00:00");
+  const mid = new Date((a.getTime() + b.getTime()) / 2); const m1 = ymd(mid); const m2d = new Date(mid); m2d.setDate(m2d.getDate() + 1);
+  const [x, y] = await Promise.all([fetchRange(f, m1, depth + 1), fetchRange(ymd(m2d), t, depth + 1)]);
+  return x.concat(y);
+}
+views.summary = {
+  html() {
+    const { f, t } = sumRange();
+    return `
+      <div class="top"><div><h1>Summary</h1><div class="sub">${esc(fmtDate(f))}${f !== t ? " to " + esc(fmtDate(t)) : ""}</div></div>
+        <button class="btn ghost" id="s_csv" type="button">Download CSV</button></div>
+      <div class="actions" style="margin-bottom:16px">
+        <div class="seg" id="s_pre">${[["today","Today"],["yesterday","Yesterday"],["month","This month"],["lastmonth","Last month"],["custom","Custom"]].map(([k,l]) => `<button type="button" data-k="${k}" class="${sumQ.preset===k?"on":""}">${l}</button>`).join("")}</div>
+        ${sumQ.preset === "custom" ? `<input type="date" id="s_from" value="${esc(f)}" style="max-width:165px" aria-label="From date"><input type="date" id="s_to" value="${esc(t)}" style="max-width:165px" aria-label="To date">` : ""}
+      </div>
+      <div id="sumBox"><div class="card empty">Calculating…</div></div>`;
+  },
+  bind() {
+    $$("#s_pre button").forEach(b => b.onclick = () => { sumQ.preset = b.dataset.k; render(); });
+    $("#s_from") && ($("#s_from").onchange = e => { sumQ.from = e.target.value; render(); });
+    $("#s_to") && ($("#s_to").onchange = e => { sumQ.to = e.target.value; render(); });
+    $("#s_csv").onclick = () => sumCSV();
+    loadSummary();
+  }
+};
+async function loadSummary() {
+  const { f, t } = sumRange(); const seq = ++sumSeq;
+  let list;
+  const oldest = S.cases.length ? S.cases[S.cases.length - 1].date : "9999";
+  if (S.cases.length < LIVE_LIMIT || f >= oldest) list = S.cases.filter(c => c.date >= f && c.date <= t);
+  else if (S.db) { try { list = await fetchRange(f, t); } catch (e) { list = S.cases.filter(c => c.date >= f && c.date <= t); toast("Showing only recent records for this period.", "err"); } }
+  else list = [];
+  if (seq !== sumSeq || !$("#sumBox")) return;
+  // payments collected in range (from all loaded cases + range list)
+  const pool = new Map(); S.cases.concat(list).forEach(c => pool.set(c.id, c));
+  const modes = {}; let collected = 0; const dayColl = {};
+  pool.forEach(c => (c.payments || []).forEach(p => { const d = p.at ? ymd(p.at) : c.date; if (d >= f && d <= t) { collected += +p.amount || 0; modes[p.mode || "Other"] = (modes[p.mode || "Other"] || 0) + (+p.amount || 0); dayColl[d] = (dayColl[d] || 0) + (+p.amount || 0); } }));
+  let gross = 0, disc = 0, net = 0, dues = 0, testsCount = 0;
+  const tests = {}, docs = {}, days = {};
+  list.forEach(c => {
+    const m = money(c); gross += m.sub; disc += m.disc; net += m.net; dues += m.due;
+    (c.tests || []).forEach(x => { testsCount++; const k = x.name; tests[k] = tests[k] || { n: 0, amt: 0 }; tests[k].n++; tests[k].amt += +x.price || 0; });
+    const d = c.patient?.refDoctor || "Self"; docs[d] = docs[d] || { n: 0, amt: 0 }; docs[d].n++; docs[d].amt += m.net;
+    days[c.date] = days[c.date] || { n: 0, amt: 0 }; days[c.date].n++; days[c.date].amt += m.net;
+  });
+  sumData = { list, f, t };
+  const tbl = (head, rows) => rows.length ? `<div class="tbl-wrap"><table><thead><tr>${head.map((h, i) => `<th class="${i ? "num" : ""}">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((v, i) => `<td class="${i ? "num" : ""}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">No data for this period.</div>`;
+  const allDays = [...new Set(Object.keys(days).concat(Object.keys(dayColl)))].sort().reverse();
+  $("#sumBox").innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><span>Patients</span><b>${list.length}</b></div>
+      <div class="kpi"><span>Tests done</span><b>${testsCount}</b></div>
+      <div class="kpi"><span>Gross billing</span><b>${inr(gross)}</b></div>
+      <div class="kpi"><span>Discount given</span><b>${inr(disc)}</b></div>
+      <div class="kpi"><span>Net billing</span><b>${inr(net)}</b></div>
+      <div class="kpi"><span>Collected</span><b>${inr(collected)}</b></div>
+      <div class="kpi ${dues > 0 ? "alert" : ""}"><span>Dues pending</span><b>${inr(dues)}</b></div>
+    </div>
+    <div class="grid2">
+      <section class="card"><h2>Test-wise</h2>${tbl(["Test", "Count", "Amount"], Object.entries(tests).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => [esc(k), v.n, inr(v.amt)]))}</section>
+      <div class="stack">
+        <section class="card"><h2>Referring doctor-wise</h2>${tbl(["Doctor", "Patients", "Net billing"], Object.entries(docs).sort((a, b) => b[1].amt - a[1].amt).map(([k, v]) => [esc(k), v.n, inr(v.amt)]))}</section>
+        <section class="card"><h2>Collection by payment mode</h2>${tbl(["Mode", "Amount"], Object.entries(modes).sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), inr(v)]))}</section>
+      </div>
+    </div>
+    <section class="card" style="margin-top:16px"><h2>Day-wise</h2>${tbl(["Date", "Patients", "Net billing", "Collected"], allDays.map(d => [esc(fmtDate(d)), days[d]?.n || 0, inr(days[d]?.amt || 0), inr(dayColl[d] || 0)]))}</section>`;
+}
+function sumCSV() {
+  if (!sumData) return;
+  const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const rows = [["Reg No", "Date", "Patient", "Age", "Gender", "Mobile", "Referred By", "Tests", "Subtotal", "Discount", "Net", "Paid", "Due", "Status"]];
+  sumData.list.slice().sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || "")).forEach(c => {
+    const p = c.patient || {}, m = money(c);
+    rows.push([c.regNo, c.date, pname(p), (p.age || "") + " " + (p.ageUnit || ""), p.gender, p.mobile, p.refDoctor, (c.tests || []).map(t => t.name).join(" + "), m.sub, m.disc, m.net, m.paid, m.due, c.status === "completed" ? "Ready" : "Pending"]);
+  });
+  saveFile(`Lab_Summary_${sumData.f}_to_${sumData.t}.csv`, "﻿" + rows.map(r => r.map(q).join(",")).join("\n"));
+}
+
+/* ---------------- login ---------------- */
+const loginView = {
+  html() {
+    return `<div class="card login"><h1>${esc("Log in")}</h1><div class="sub">Use the email and password your lab owner created in Firebase.</div>
+      <form class="form" id="loginForm">
+        <label for="lg_email">Email<input id="lg_email" type="email" autocomplete="username" required></label>
+        <label for="lg_pass">Password<input id="lg_pass" type="password" autocomplete="current-password" required></label>
+        <div class="actions"><button class="btn" type="submit" id="lg_btn">Log in</button><button class="btn ghost sm" type="button" id="lg_reset">Forgot password?</button></div>
+      </form></div>`;
+  },
+  bind() {
+    $("#loginForm").onsubmit = async e => {
+      e.preventDefault(); $("#lg_btn").disabled = true;
+      try { await firebase.auth().signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); }
+      catch (err) {
+        $("#lg_btn").disabled = false;
+        const c = err && err.code || "";
+        toast(c.includes("invalid") || c.includes("wrong-password") || c.includes("user-not-found") ? "Email or password is wrong." : c.includes("too-many") ? "Too many tries. Wait a few minutes." : c.includes("network") ? "No internet connection." : "Login failed: " + (err.message || c), "err");
+      }
+    };
+    $("#lg_reset").onclick = async () => {
+      const em = $("#lg_email").value.trim(); if (!em) { toast("Type your email first.", "err"); return; }
+      try { await firebase.auth().sendPasswordResetEmail(em); toast("Password reset email sent to " + em); } catch (err) { toast("Could not send reset email: " + (err.message || err.code), "err"); }
+    };
+  }
+};
+
+/* ---------------- init ---------------- */
+render();
+(function init() {
+  const cfg = window.FIREBASE_CONFIG;
+  if (!window.firebase || !cfg || !cfg.apiKey || String(cfg.apiKey).indexOf("PASTE") >= 0) { S.status = "noconfig"; render(); return; }
+  firebase.initializeApp(cfg);
+  const auth = firebase.auth(), db = firebase.firestore();
+  S.db = db;
+  $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await auth.signOut(); };
+  let unsubs = [], timer = null;
+  auth.onAuthStateChanged(user => {
+    unsubs.forEach(u => u()); unsubs = []; clearTimeout(timer);
+    S.user = user; S.cases = []; S.tests = []; S.lab = {}; S.got = { cases: false, tests: false, lab: false };
+    if (!user) { S.status = "login"; render(); return; }
+    S.status = "loading"; render();
+    timer = setTimeout(() => { if (S.status === "loading") { S.status = "slow"; renderBanner(); } }, 10000);
+    const settle = (k, snap) => { if (!snap.metadata.fromCache) S.got[k] = true;
+      if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; } };
+    const fail = e => { clearTimeout(timer); S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
+    unsubs.push(db.collection("cases").orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
+    unsubs.push(db.collection("tests").onSnapshot(s => {
+      S.tests = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.category || "zz").localeCompare(b.category || "zz") || (a.name || "").localeCompare(b.name || ""));
+      settle("tests", s); onData();
+    }, fail));
+    unsubs.push(db.doc("config/lab").onSnapshot(s => { S.lab = s.exists ? s.data() : {}; settle("lab", s); onData(); }, fail));
+  });
+})();
+</script>
+</body>
+</html>

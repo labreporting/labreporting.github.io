@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only these logged-in emails can read or change lab data.
+    // Add each staff member's email (the same one you create under Authentication > Users).
+    function isStaff() {
+      return request.auth != null && request.auth.token.email in [
+        'owner@example.com'
+      ];
+    }
+    match /{document=**} {
+      allow read, write: if isStaff();
+    }
+  }
+}
