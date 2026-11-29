@@ -717,7 +717,7 @@ function pdfPatientBox(doc, c, W, M, y, rightRows) {
 }
 function pdfLayout(L) {
   const lh = L.letterhead !== false; // default: print on pre-printed letterhead
-  const top = lh ? (num(L.lhTop) ?? 58) : 30;
+  const top = lh ? (num(L.lhTop) ?? 70) : 30;
   const bottom = lh ? (num(L.lhBottom) ?? 40) : 38;
   return { lh, top, bottom };
 }
@@ -727,6 +727,7 @@ function makeReportPDF(c) {
   const W = 210, H = 297, M = 14, L = S.lab || {}, g = c.patient?.gender;
   const rightRows = [["Reg. No", c.regNo], ["Registered", fmtDT(c.createdAt)], ["Collected", fmtDT(c.sampleAt || c.createdAt)], ["Reported", fmtDT(c.completedAt || new Date().toISOString())]];
   const { lh, top: TOP, bottom: BOT } = pdfLayout(L), Y0 = TOP + 28;
+  if (lh) return makeReportClassic(c, doc, L, TOP, BOT);
   const drawn = new Set();
   const pageTop = () => { const n = doc.internal.getCurrentPageInfo().pageNumber; if (drawn.has(n)) return; drawn.add(n); if (!lh) pdfHeader(doc, L, W, M); pdfPatientBox(doc, c, W, M, TOP, rightRows); };
   pageTop();
@@ -779,6 +780,76 @@ function makeReportPDF(c) {
   }
   const fname = ("Report_" + c.regNo + "_" + (c.patient?.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf";
   saveFile(fname, doc.output("blob"));
+}
+
+
+/* Classic report for pre-printed letterhead: typewriter font, boxed patient block,
+   department heading, "Test : Result Units Ref.Ranges" table (matches the lab's old reports). */
+function makeReportClassic(c, doc, L, TOP, BOT) {
+  const W = 210, H = 297, M = 16, F = "courier", p = c.patient || {}, g = p.gender;
+  const dmy = s => { const d = new Date(s); return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear(); };
+  const cut = (s, n) => { s = String(s || "-"); return s.length > n ? s.slice(0, n - 1) + "." : s; };
+  const filled = (c.tests || []).map(t => ({ t, rows: (t.params || []).filter(x => String(x.value ?? "").trim() !== "") })).filter(x => x.rows.length);
+  if (!filled.length) { toast("Enter at least one result before downloading the report.", "err"); return; }
+  const invest = filled.map(x => x.t.name.replace(/\s*\(.*?\)\s*/g, " ").trim()).join(", ");
+  const BOXH = 27, Y0 = TOP + BOXH + 6;
+  const drawn = new Set();
+  const pageTop = () => {
+    const n = doc.internal.getCurrentPageInfo().pageNumber; if (drawn.has(n)) return; drawn.add(n);
+    doc.setDrawColor(60); doc.setLineWidth(0.3); doc.rect(M, TOP, W - 2 * M, BOXH);
+    doc.setFontSize(10); doc.setTextColor(20);
+    const left = [["Patient Name", pname(p)], ["Age/Sex", (p.age ? p.age + " " + (p.ageUnit || "Years") : "") + (p.gender ? "/ " + p.gender : "")], ["Refd.By", p.refDoctor || "Self"], ["Investigation", invest], ["Sample Coll.", "At Lab"]];
+    left.forEach((r, i) => { const yy = TOP + 5.2 + i * 4.8; doc.setFont(F, "normal"); doc.text(r[0], M + 3, yy); doc.setFont(F, i === 0 || i === 2 ? "bold" : "normal"); doc.text(": " + cut(r[1], 38), M + 33, yy); });
+    const right = [["Reg.No", c.regNo], ["Sample Dt", dmy(c.sampleAt || c.createdAt)], ["Report Dt", dmy(c.completedAt || new Date().toISOString())]];
+    right.forEach((r, i) => { const yy = TOP + 5.2 + i * 4.8; doc.setFont(F, "normal"); doc.text(r[0], W - M - 58, yy); doc.text(": " + r[1], W - M - 35, yy); });
+  };
+  pageTop();
+  let y = Y0, lastCat = null;
+  const room = need => { if (y + need > H - BOT) { doc.addPage(); pageTop(); y = Y0; } };
+  filled.forEach(({ t, rows }) => {
+    const cat = (t.category || "").toUpperCase();
+    if (cat && cat !== lastCat) {
+      room(22);
+      doc.setFont(F, "bolditalic"); doc.setFontSize(11.5); doc.setTextColor(20);
+      const tw = doc.getTextWidth(cat); doc.text(cat, W / 2, y + 2, { align: "center" });
+      doc.setLineWidth(0.3); doc.line(W / 2 - tw / 2, y + 3, W / 2 + tw / 2, y + 3);
+      y += 8; lastCat = cat;
+    }
+    room(16);
+    doc.setFont(F, "bold"); doc.setFontSize(10); doc.text(t.name.toUpperCase() + (t.method ? "  (Method: " + t.method + ")" : ""), M, y + 2);
+    y += 4;
+    const flags = rows.map(x => flagOf(x, g, x.value));
+    const refCell = x => {
+      if (x.ref && String(x.ref).trim()) return String(x.ref);
+      const hasF = num(x.lowF) !== null || num(x.highF) !== null;
+      if (!hasF) return refText(x, "Male");
+      const fmt = (lo, hi) => (num(lo) !== null && num(hi) !== null) ? lo + " - " + hi : (num(lo) !== null ? "> " + lo : "< " + hi);
+      return "M: " + fmt(x.low, x.high) + "\nF: " + fmt(num(x.lowF) !== null ? x.lowF : x.low, num(x.highF) !== null ? x.highF : x.high);
+    };
+    doc.autoTable({
+      startY: y, margin: { top: Y0, left: M, right: M, bottom: BOT }, theme: "plain", showHead: "everyPage",
+      head: [["Test", ": Result", "Units", "Ref.Ranges"]],
+      body: rows.map((x, i) => [x.name, ": " + String(x.value) + (flags[i] ? " " + flags[i] : ""), x.unit || "", refCell(x)]),
+      styles: { font: F, fontSize: 10.5, textColor: 20, cellPadding: { top: 1.9, bottom: 1.9, left: 2, right: 2 }, valign: "top" },
+      headStyles: { font: F, fontStyle: "normal", fontSize: 10.5, lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: 60 },
+      columnStyles: { 0: { cellWidth: 68, fontStyle: "bold" }, 1: { cellWidth: 32 }, 2: { cellWidth: 30 } },
+      didParseCell: d => { if (d.section === "body" && d.column.index === 1 && flags[d.row.index]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[d.row.index] === "H" ? [180, 35, 24] : [29, 78, 216]; } },
+      willDrawPage: () => pageTop(), didDrawPage: () => pageTop()
+    });
+    y = doc.lastAutoTable.finalY + 6;
+  });
+  if (c.remarks && c.remarks.trim()) {
+    doc.setFontSize(10); const lines = doc.splitTextToSize(c.remarks.trim(), W - 2 * M);
+    room(8 + lines.length * 4.6);
+    doc.setFont(F, "bold"); doc.text("Remarks:", M, y);
+    doc.setFont(F, "normal"); doc.text(lines, M, y + 5); y += 7 + lines.length * 4.6;
+  }
+  room(8);
+  doc.setFont(F, "italic"); doc.setFontSize(9.5); doc.setTextColor(60);
+  doc.text("*** End of Report ***", W / 2, y + 3, { align: "center" });
+  const pages = doc.internal.getNumberOfPages();
+  if (pages > 1) for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFont(F, "normal"); doc.setFontSize(8.5); doc.setTextColor(80); doc.text("Page " + i + " of " + pages, W - M, H - BOT + 4, { align: "right" }); }
+  saveFile(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc.output("blob"));
 }
 
 /* ---------------- PDF: bill ---------------- */
@@ -914,7 +985,7 @@ views.settings = {
         <h2 style="margin-top:8px">Printing</h2>
         <label for="s_letterhead" style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14px"><input id="s_letterhead" type="checkbox" style="width:auto" ${L.letterhead !== false ? "checked" : ""}> I print on my own pre-printed letterhead (leave the header and signatures blank)</label>
         <div class="row">
-          <label for="s_lhTop">Blank space at top (mm)<input id="s_lhTop" type="number" min="10" max="120" value="${esc(L.lhTop ?? 58)}"></label>
+          <label for="s_lhTop">Blank space at top (mm)<input id="s_lhTop" type="number" min="10" max="120" value="${esc(L.lhTop ?? 70)}"></label>
           <label for="s_lhBottom">Blank space at bottom (mm)<input id="s_lhBottom" type="number" min="10" max="120" value="${esc(L.lhBottom ?? 40)}"></label>
         </div>
         <p class="small muted" style="margin:0">If the report overlaps your letterhead's header, increase the top space. If it touches the signatures, increase the bottom space. Print at 100% scale (not "Fit to page").</p>
@@ -927,7 +998,7 @@ views.settings = {
       const keys = ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer"];
       const L = {}; keys.forEach(k => L[k] = $("#s_" + k).value.trim());
       L.letterhead = $("#s_letterhead").checked;
-      L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 58));
+      L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 70));
       L.lhBottom = Math.min(120, Math.max(10, num($("#s_lhBottom").value) ?? 40));
       if (!L.name) { toast("Enter your lab name.", "err"); return; }
       if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); }
