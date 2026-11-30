@@ -77,4 +77,24 @@
     t("dengue", "Dengue NS1 Antigen", "Serology", 600, "NS1", "Serum", "Rapid card", [p("Dengue NS1 Antigen", "", "", "", "", "", "Negative")]),
     t("malaria", "Malaria Antigen (Pv/Pf)", "Serology", 300, "MP", "EDTA Blood", "Rapid card", [p("P. vivax", "", "", "", "", "", "Negative"), p("P. falciparum", "", "", "", "", "", "Negative")])
   ];
+  // Auto-calculated values ({Param Name} = another value in the same test) and dropdown choices
+  const set = (id, name, k, v) => { const x = window.DEFAULT_TESTS.find(t => t.id === id); const q = x && x.params.find(r => r.name === name); if (q) q[k] = v; };
+  set("lft", "Bilirubin Indirect", "formula", "{Bilirubin Total} - {Bilirubin Direct}");
+  set("lft", "Globulin", "formula", "{Total Protein} - {Albumin}");
+  set("lft", "A/G Ratio", "formula", "{Albumin} / {Globulin}");
+  set("lipid", "VLDL Cholesterol", "formula", "{Triglycerides} / 5");
+  set("lipid", "LDL Cholesterol", "formula", "{Total Cholesterol} - {HDL Cholesterol} - {Triglycerides} / 5");
+  set("lipid", "Total Cholesterol / HDL Ratio", "formula", "{Total Cholesterol} / {HDL Cholesterol}");
+  set("kft", "BUN", "formula", "{Blood Urea} / 2.14");
+  const grade = "Nil, Trace, +, ++, +++", cells = "0-1, 1-2, 2-4, 4-6, 6-8, 10-15, Plenty", titre = "1:20, 1:40, 1:80, 1:160, 1:320", pn = "Negative, Positive";
+  set("bgroup", "ABO Group", "options", "A, B, AB, O");
+  set("bgroup", "Rh Factor", "options", "Positive, Negative");
+  set("urine", "Colour", "options", "Pale Yellow, Yellow, Dark Yellow, Straw, Reddish");
+  set("urine", "Appearance", "options", "Clear, Slightly Turbid, Turbid");
+  ["Protein", "Glucose", "Ketone Bodies"].forEach(n => set("urine", n, "options", grade));
+  ["Pus Cells", "Epithelial Cells"].forEach(n => set("urine", n, "options", cells));
+  set("urine", "RBCs", "options", "Nil, 1-2, 2-4, 4-6, Plenty");
+  (window.DEFAULT_TESTS.find(t => t.id === "widal") || { params: [] }).params.forEach(q => q.options = titre);
+  set("dengue", "Dengue NS1 Antigen", "options", pn);
+  set("malaria", "P. vivax", "options", pn); set("malaria", "P. falciparum", "options", pn);
 })();

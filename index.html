@@ -113,7 +113,11 @@ tr.click:hover td{background:var(--accent-soft)}
 .res tr.H td.val input{border-color:var(--high);background:var(--high-soft);color:var(--high);font-weight:600}
 .res tr.L td.val input{border-color:var(--low);background:var(--low-soft);color:var(--low);font-weight:600}
 .flag{font-weight:800;font-size:12px;width:26px;text-align:center}
-tr.H .flag{color:var(--high)} tr.L .flag{color:var(--low)}
+tr.H .flag,tr.A .flag{color:var(--high)} tr.L .flag{color:var(--low)}
+.res tr.A td.val input{border-color:var(--high);background:var(--high-soft);color:var(--high);font-weight:600}
+.res input.calc{border-style:dashed;background:transparent}
+.res input.calc::placeholder{font-size:11px;letter-spacing:0}
+.prev{font-family:var(--font-num);font-size:12px;color:var(--muted);white-space:nowrap}
 .testhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 6px}
 .testhead:first-child{margin-top:0}
 .testhead h3{margin:0;font-size:14.5px}
@@ -207,6 +211,8 @@ body.auth #banner{display:none}
       <a href="#cases" data-r="cases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Reports</span></a>
       <a href="#summary" data-r="summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary</span></a>
       <a href="#tests" data-r="tests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7 15h10"/></svg><span>Tests &amp; Rates</span></a>
+      <a href="#doctors" data-r="doctors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></svg><span>Doctors</span></a>
+      <a href="#expenses" data-r="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Expenses</span></a>
       <a href="#activate" data-r="activate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Plan &amp; Activation</span></a>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Lab Settings</span></a>
     </nav>
@@ -255,7 +261,7 @@ function confirmBox(msg, ok = "Delete") {
 }
 
 /* ---------------- state ---------------- */
-const S = { app:{}, db:null, dl:null, user:null, isAdmin:false, license:null, licState:"loading", profile:{}, adm:null, cases:[], tests:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
+const S = { app:{}, db:null, dl:null, user:null, isAdmin:false, license:null, licState:"loading", profile:{}, adm:null, cases:[], tests:[], packages:[], doctors:[], expenses:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
 let dirty = false;
 const lp = path => "labs/" + S.user.uid + "/" + path; // every lab keeps its own data
 const LIVE_LIMIT = 300; // keeps Firebase free-plan reads low
@@ -291,7 +297,7 @@ function saveFile(filename, data) {
 
 /* ---------------- domain ---------------- */
 function money(c) {
-  const sub = (c.tests || []).reduce((a, t) => a + (+t.price || 0), 0);
+  const sub = (c.tests || []).reduce((a, t) => a + (+t.price || 0), 0) + (c.packages || []).reduce((a, k) => a + (+k.price || 0), 0);
   const disc = Math.min(sub, Math.max(0, +c.discount || 0));
   const net = sub - disc;
   const paid = (c.payments || []).reduce((a, p) => a + (+p.amount || 0), 0);
@@ -310,13 +316,37 @@ function refText(p, g) {
   if (hi !== null) return "< " + hi;
   return "";
 }
+const NORMAL_TEXT = /^(negative|nil|absent|non[- ]?reactive|not detected|normal)$/i;
 function flagOf(p, g, v) {
-  const n = num(v); if (n === null) return "";
+  const s = String(v ?? "").trim(); if (!s) return "";
+  const n = num(s);
+  if (n === null) { const r = String(p.ref || "").trim(); return NORMAL_TEXT.test(r) && !NORMAL_TEXT.test(s) ? "A" : ""; } // abnormal text result
   const { lo, hi } = rangeOf(p, g);
   if (lo !== null && n < lo) return "L";
   if (hi !== null && n > hi) return "H";
   return "";
 }
+// Formula like "{Bilirubin Total} - {Bilirubin Direct}" using other parameters of the same test.
+function evalFormula(f, params) {
+  let ok = true;
+  const expr = String(f || "").replace(/\{([^}]+)\}/g, (m, name) => {
+    const q = params.find(x => String(x.name).trim().toLowerCase() === name.trim().toLowerCase());
+    const n = q ? num(q.value) : null; if (n === null) ok = false; return "(" + n + ")";
+  });
+  if (!ok || !expr.trim() || !/^[\d\s.+\-*/()e]*$/.test(expr)) return null;
+  try { const v = Function('"use strict";return (' + expr + ')')(); return isFinite(v) ? Math.round(v * 100) / 100 : null; } catch (e) { return null; }
+}
+function applyFormulas(params) {
+  const changed = [];
+  for (let pass = 0; pass < 2; pass++) params.forEach((pr, i) => {
+    if (!pr.formula) return;
+    const v = evalFormula(pr.formula, params); const s = v === null ? "" : String(v);
+    if (String(pr.value ?? "") !== s) { pr.value = s; if (!changed.includes(i)) changed.push(i); }
+  });
+  return changed;
+}
+const caseTest = (t, price, pkg) => ({ testId: t.id, name: t.name, code: t.code || "", category: t.category || "", price, method: t.method || "", note: t.note || "", ...(pkg ? { pkg } : {}),
+  params: (t.params || []).map(p => ({ ...p, value: "" })) });
 function nextRegNo() {
   const d = today(); const prefix = d.slice(2).replace(/-/g, "");
   let max = 0;
@@ -337,7 +367,7 @@ function render() {
   const r = cur();
   if (r.name === "admin") { location.replace("admin.html"); return; }
   const fn = views[r.name] || views.dashboard;
-  const navKey = { case: "cases", test: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
+  const navKey = { case: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
   const L = S.lab || {};
   const labName = L.name || S.profile.labName || "Lab Reporting";
@@ -369,7 +399,7 @@ function renderBanner() {
 }
 function onData() {
   const r = cur();
-  if (dirty && ["register", "case", "test", "settings", "admin", "activate"].includes(r.name)) { renderBanner(); return; }
+  if (dirty && ["register", "case", "test", "package", "settings", "activate", "doctors", "expenses"].includes(r.name)) { renderBanner(); return; }
   if (r.name === "cases" && $("#caseRows")) { renderCaseRows(); renderBanner(); return; }
   if (r.name === "summary") { renderBanner(); return; }
   render();
@@ -426,8 +456,8 @@ function bindCaseClicks() {
 let reg = null;
 views.register = {
   html() {
-    reg = { sel: [], q: "", discType: "amt" };
-    const doctors = [...new Set(S.cases.map(c => c.patient?.refDoctor).filter(Boolean))];
+    reg = { sel: [], pkgs: [], q: "", discType: "amt" };
+    const doctors = [...new Set(S.doctors.map(d => d.name).concat(S.cases.map(c => c.patient?.refDoctor)).filter(Boolean))];
     return `
       <div class="top"><div><h1>New Patient</h1><div class="sub">Reg No will be <b class="num">${esc(nextRegNo())}</b></div></div></div>
       <form id="regForm" class="grid-reg" autocomplete="off">
@@ -509,12 +539,15 @@ function renderPick() {
   if (!S.tests.length) { $("#pickList").innerHTML = `<div class="empty">No tests yet. <a href="#tests">Add tests</a></div>`; return; }
   if (!list.length) { $("#pickList").innerHTML = `<div class="empty">No test matches “${esc(reg.q)}”.</div>`; return; }
   let html = "", lastCat = null;
+  const pks = S.packages.filter(k => !q || k.name.toLowerCase().includes(q));
+  if (pks.length) { html += `<div class="cat">Packages</div>`; pks.forEach(k => { html += `<label><input type="checkbox" data-kid="${esc(k.id)}" ${reg.pkgs.includes(k.id) ? "checked" : ""}> <b>${esc(k.name)}</b><span class="price">${inr(k.price)}</span></label>`; }); }
   list.forEach(t => {
     const cat = t.category || "Other";
     if (cat !== lastCat) { html += `<div class="cat">${esc(cat)}</div>`; lastCat = cat; }
     html += `<label><input type="checkbox" data-tid="${esc(t.id)}" ${reg.sel.includes(t.id) ? "checked" : ""}> ${esc(t.name)}<span class="price">${inr(t.price)}</span></label>`;
   });
   $("#pickList").innerHTML = html;
+  $$("#pickList input[data-kid]").forEach(cb => cb.onchange = () => { dirty = true; const id = cb.dataset.kid; reg.pkgs = cb.checked ? [...reg.pkgs, id] : reg.pkgs.filter(x => x !== id); renderBill(); });
   $$("#pickList input[data-tid]").forEach(cb => cb.onchange = () => {
     dirty = true;
     const id = cb.dataset.tid;
@@ -523,17 +556,20 @@ function renderPick() {
   });
 }
 function calcReg() {
-  const tests = reg.sel.map(id => S.tests.find(t => t.id === id)).filter(Boolean);
-  const sub = tests.reduce((a, t) => a + (+t.price || 0), 0);
+  const pkgs = reg.pkgs.map(id => S.packages.find(k => k.id === id)).filter(Boolean);
+  const inPkg = new Map(); pkgs.forEach(k => (k.testIds || []).forEach(id => { if (!inPkg.has(id)) inPkg.set(id, k.id); }));
+  const tests = reg.sel.filter(id => !inPkg.has(id)).map(id => S.tests.find(t => t.id === id)).filter(Boolean);
+  const pkgTests = [...inPkg.keys()].map(id => S.tests.find(t => t.id === id)).filter(Boolean).map(t => ({ t, pkg: inPkg.get(t.id) }));
+  const sub = tests.reduce((a, t) => a + (+t.price || 0), 0) + pkgs.reduce((a, k) => a + (+k.price || 0), 0);
   const dv = Math.max(0, +($("#r_disc")?.value) || 0);
   const disc = r2(Math.min(sub, $("#r_dtype")?.value === "pct" ? sub * Math.min(dv, 100) / 100 : dv));
   const net = r2(sub - disc);
   const paid = Math.max(0, +($("#r_paid")?.value) || 0);
-  return { tests, sub, disc, net, paid, due: Math.max(0, r2(net - paid)) };
+  return { tests, pkgs, pkgTests, sub, disc, net, paid, due: Math.max(0, r2(net - paid)) };
 }
 function renderBill() {
   const b = calcReg();
-  $("#billBox").innerHTML = (b.tests.length ? b.tests.map(t => `<div><span>${esc(t.name)}</span><span class="v">${inr(t.price)}</span></div>`).join("") : `<div class="muted">No tests selected yet.</div>`) +
+  $("#billBox").innerHTML = (b.pkgs.length || b.tests.length ? b.pkgs.map(k => `<div><span><b>${esc(k.name)}</b> <span class="small muted">(${(k.testIds || []).length} tests)</span></span><span class="v">${inr(k.price)}</span></div>`).join("") + b.tests.map(t => `<div><span>${esc(t.name)}</span><span class="v">${inr(t.price)}</span></div>`).join("") : `<div class="muted">No tests selected yet.</div>`) +
     `<div style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px"><span>Subtotal</span><b>${inr(b.sub)}</b></div>
      <div><span>Discount</span><b>− ${inr(b.disc)}</b></div>
      <div class="tot"><span>Net amount</span><b>${inr(b.net)}</b></div>
@@ -543,7 +579,7 @@ async function saveReg(goResults) {
   const name = $("#r_name").value.trim(), age = $("#r_age").value.trim();
   if (!name || age === "") { toast("Enter the patient's name and age.", "err"); return; }
   const b = calcReg();
-  if (!b.tests.length) { toast("Select at least one test.", "err"); return; }
+  if (!b.tests.length && !b.pkgs.length) { toast("Select at least one test or package.", "err"); return; }
   if (b.paid > b.net) { toast("Paid amount is more than the net amount.", "err"); return; }
   const now = new Date(), iso = now.toISOString(), id = newId();
   const c = {
@@ -552,8 +588,8 @@ async function saveReg(goResults) {
     sampleAt: $("#r_sample").value ? new Date($("#r_sample").value).toISOString() : iso,
     patient: { title: $("#r_title").value, name, age, ageUnit: $("#r_unit").value, gender: $("#r_gender").value,
       mobile: $("#r_mobile").value.trim(), refDoctor: $("#r_doc").value.trim() || "Self", address: $("#r_addr").value.trim() },
-    tests: b.tests.map(t => ({ testId: t.id, name: t.name, category: t.category || "", price: +t.price || 0, method: t.method || "",
-      params: (t.params || []).map(p => ({ ...p, value: "" })) })),
+    packages: b.pkgs.map(k => ({ id: k.id, name: k.name, price: +k.price || 0 })),
+    tests: b.pkgTests.map(x => caseTest(x.t, 0, x.pkg)).concat(b.tests.map(t => caseTest(t, +t.price || 0))),
     discount: b.disc,
     payments: b.paid > 0 ? [{ amount: b.paid, mode: $("#r_mode").value, at: iso }] : [],
     status: "pending", remarks: ""
@@ -613,16 +649,18 @@ views.case = {
     cw = clone(c);
     const p = cw.patient || {}, m = money(cw);
     const g = p.gender;
+    const prevCases = patientHistory(cw);
+    const prevVal = (t, pr) => { for (const pc of prevCases) { const pt = (pc.tests || []).find(x => x.testId === t.testId || x.name === t.name); const pp = pt && (pt.params || []).find(x => x.name === pr.name); if (pp && String(pp.value ?? "").trim() !== "") return pp.value + " · " + fmtDate(pc.createdAt).replace(/ \d{4}$/, ""); } return ""; };
     const testsHtml = (cw.tests || []).map((t, ti) => `
-      <div class="testhead"><div><h3>${esc(t.name)}</h3><span class="cat">${esc(t.category)}${t.method ? " · " + esc(t.method) : ""}</span></div>
+      <div class="testhead"><div><h3>${esc(t.name)}</h3><span class="cat">${esc(t.category)}${t.method ? " · " + esc(t.method) : ""}${t.pkg ? " · in package" : ""}</span></div>
         <button type="button" class="btn danger sm" data-rm="${ti}" aria-label="Remove ${esc(t.name)}">Remove</button></div>
-      ${(t.params || []).length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Investigation</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th></tr></thead><tbody>
+      ${(t.params || []).length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Investigation</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th>${prevCases.length ? "<th>Previous</th>" : ""}</tr></thead><tbody>
         ${t.params.map((pr, pi) => { const f = flagOf(pr, g, pr.value); return `<tr class="${f}" id="row_${ti}_${pi}">
           <td>${esc(pr.name)}</td>
-          <td class="val"><input id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" value="${esc(pr.value)}" aria-label="${esc(pr.name)} result"></td>
+          <td class="val"><input id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" value="${esc(pr.value)}" aria-label="${esc(pr.name)} result"${pr.formula ? ` class="calc" readonly placeholder="auto" title="Calculated: ${esc(pr.formula)}"` : ""}${pr.options ? ` list="dl_${ti}_${pi}"` : ""}>${pr.options ? `<datalist id="dl_${ti}_${pi}">${String(pr.options).split(",").map(o => o.trim()).filter(Boolean).map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}</td>
           <td class="flag" id="f_${ti}_${pi}">${f}</td>
           <td class="small muted">${esc(pr.unit)}</td>
-          <td class="small">${esc(refText(pr, g))}</td></tr>`; }).join("")}
+          <td class="small">${esc(refText(pr, g))}</td>${prevCases.length ? `<td class="prev">${esc(prevVal(t, pr))}</td>` : ""}</tr>`; }).join("")}
       </tbody></table></div>` : `<p class="small muted">This test has no parameters. Add them under Tests &amp; Rates.</p>`}`).join("");
     const avail = S.tests.filter(t => !(cw.tests || []).some(x => x.testId === t.id));
     return `
@@ -677,9 +715,11 @@ views.case = {
               </div>
             </details>
           </section>
+          ${prevCases.length ? `<section class="card"><h2>Previous visits</h2><div class="tbl-wrap"><table><tbody>${prevCases.slice(0, 8).map(pc => `<tr class="click" data-id="${esc(pc.id)}" tabindex="0"><td class="small">${esc(fmtDate(pc.createdAt))}</td><td class="small">${esc((pc.tests || []).map(t => t.code || t.name).join(", "))}</td><td><span class="pill ${pc.status === "completed" ? "completed" : "pending"}">${pc.status === "completed" ? "Ready" : "Pending"}</span></td></tr>`).join("")}</tbody></table></div></section>` : ""}
           <section class="card">
             <h2>Payment</h2>
             <div class="bill">
+              ${(cw.packages || []).map(k => `<div><span>Package: ${esc(k.name)}</span><span class="v">${inr(k.price)}</span></div>`).join("")}
               <div><span>Subtotal</span><b>${inr(m.sub)}</b></div>
               <div><span>Discount</span><b>− ${inr(m.disc)}</b></div>
               <div class="tot"><span>Net amount</span><b>${inr(m.net)}</b></div>
@@ -702,15 +742,18 @@ views.case = {
   bind() {
     if (!cw) return;
     const g = () => cw.patient?.gender;
+    bindCaseClicks();
+    const showFlag = (ti, pi) => { const pr = cw.tests[ti].params[pi], f = flagOf(pr, g(), pr.value); $("#row_" + ti + "_" + pi).className = f; $("#f_" + ti + "_" + pi).textContent = f; };
+    const recalc = ti => applyFormulas(cw.tests[ti].params || []).forEach(pi => { $("#v_" + ti + "_" + pi).value = cw.tests[ti].params[pi].value; showFlag(ti, pi); });
+    (cw.tests || []).forEach((t, ti) => recalc(ti));
     $$("#resBox input[data-ti]").forEach(inp => inp.oninput = () => {
       dirty = true;
-      const ti = +inp.dataset.ti, pi = +inp.dataset.pi, pr = cw.tests[ti].params[pi];
-      pr.value = inp.value;
-      const f = flagOf(pr, g(), inp.value);
-      $("#row_" + ti + "_" + pi).className = f; $("#f_" + ti + "_" + pi).textContent = f;
+      const ti = +inp.dataset.ti, pi = +inp.dataset.pi;
+      cw.tests[ti].params[pi].value = inp.value;
+      showFlag(ti, pi); recalc(ti);
     });
     $$("#resBox input[data-ti]").forEach(inp => inp.onkeydown = e => {
-      if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox input[data-ti]"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); }
+      if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox input[data-ti]:not([readonly])"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); }
     });
     $("#c_rem").oninput = e => { dirty = true; cw.remarks = e.target.value; };
     const saveCase = async (msg) => { const ok = await put("cases/" + cw.id, stripId(cw)); if (ok) { dirty = false; if (msg) toast(msg); } return ok; };
@@ -728,7 +771,7 @@ views.case = {
     });
     $("#c_add") && ($("#c_add").onclick = async () => {
       const t = S.tests.find(x => x.id === $("#c_addSel").value); if (!t) return;
-      cw.tests.push({ testId: t.id, name: t.name, category: t.category || "", price: +t.price || 0, method: t.method || "", params: (t.params || []).map(p => ({ ...p, value: "" })) });
+      cw.tests.push(caseTest(t, +t.price || 0));
       if (cw.status === "completed") cw.status = "pending";
       if (await saveCase("Test added")) render();
     });
@@ -755,6 +798,12 @@ views.case = {
     };
   }
 };
+// Earlier visits of the same patient (same mobile, or same name when no mobile), newest first.
+function patientHistory(c) {
+  const p = c.patient || {}, mob = String(p.mobile || "").replace(/\D/g, ""), nm = String(p.name || "").trim().toLowerCase();
+  return S.cases.filter(x => x.id !== c.id && (x.createdAt || "") < (c.createdAt || "") && (mob.length >= 10 ? String(x.patient?.mobile || "").replace(/\D/g, "") === mob && String(x.patient?.name || "").trim().toLowerCase() === nm : false))
+    .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+}
 function stripId(o) { const c = clone(o); delete c.id; return c; }
 
 /* ---------------- PDF: report ---------------- */
@@ -813,10 +862,16 @@ function makeReportPDF(c) {
       styles: { fontSize: 9, cellPadding: { top: 1.6, bottom: 1.6, left: 2, right: 2 }, textColor: 30 },
       headStyles: { fontStyle: "bold", textColor: 80, fontSize: 8.5, lineWidth: { bottom: 0.2 }, lineColor: 180 },
       columnStyles: { 0: { cellWidth: 70 }, 1: { cellWidth: 32 }, 2: { cellWidth: 26 } },
-      didParseCell: d => { if (d.section === "body" && d.column.index === 1 && flags[d.row.index]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[d.row.index] === "H" ? [180, 35, 24] : [29, 78, 216]; } },
+      didParseCell: d => { if (d.section === "body" && d.column.index === 1 && flags[d.row.index]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[d.row.index] === "L" ? [29, 78, 216] : [180, 35, 24]; } },
       willDrawPage: () => pageTop(), didDrawPage: () => pageTop()
     });
     y = doc.lastAutoTable.finalY + 6;
+    if (t.note && t.note.trim()) {
+      doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(70);
+      const nl = doc.splitTextToSize(t.note.trim(), W - 2 * M);
+      if (y + nl.length * 3.8 > H - BOT) { doc.addPage(); pageTop(); y = Y0; }
+      doc.text(nl, M, y); y += nl.length * 3.8 + 4;
+    }
   });
   if (!any) { toast("Enter at least one result before downloading the report.", "err"); return; }
   if (c.remarks && c.remarks.trim()) {
@@ -876,6 +931,7 @@ function makeReportClassic(c, doc, L, TOP, BOT) {
   filled.forEach(({ t, rows }) => {
     const cat = (t.category || "").toUpperCase();
     if (cat && cat !== lastCat) {
+      if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
       room(22);
       doc.setFont(F, "bolditalic"); doc.setFontSize(11.5); doc.setTextColor(20);
       const tw = doc.getTextWidth(cat); doc.text(cat, W / 2, y + 2, { align: "center" });
@@ -900,10 +956,15 @@ function makeReportClassic(c, doc, L, TOP, BOT) {
       styles: { font: F, fontSize: 10.5, textColor: 20, cellPadding: { top: 1.9, bottom: 1.9, left: 2, right: 2 }, valign: "top" },
       headStyles: { font: F, fontStyle: "normal", fontSize: 10.5, lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: 60 },
       columnStyles: { 0: { cellWidth: 68, fontStyle: "bold" }, 1: { cellWidth: 32 }, 2: { cellWidth: 30 } },
-      didParseCell: d => { if (d.section === "body" && d.column.index === 1 && flags[d.row.index]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[d.row.index] === "H" ? [180, 35, 24] : [29, 78, 216]; } },
+      didParseCell: d => { if (d.section === "body" && d.column.index === 1 && flags[d.row.index]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[d.row.index] === "L" ? [29, 78, 216] : [180, 35, 24]; } },
       willDrawPage: () => pageTop(), didDrawPage: () => pageTop()
     });
     y = doc.lastAutoTable.finalY + 6;
+    if (t.note && t.note.trim()) {
+      doc.setFont(F, "italic"); doc.setFontSize(9); doc.setTextColor(50);
+      const nl = doc.splitTextToSize("Note: " + t.note.trim(), W - 2 * M);
+      room(nl.length * 4.2 + 2); doc.text(nl, M, y); y += nl.length * 4.2 + 4; doc.setTextColor(20);
+    }
   });
   if (c.remarks && c.remarks.trim()) {
     doc.setFontSize(10); const lines = doc.splitTextToSize(c.remarks.trim(), W - 2 * M);
@@ -932,7 +993,8 @@ function makeBillPDF(c) {
   doc.autoTable({
     startY: TOP + 36, margin: { top: TOP, left: M, right: M, bottom: BOT }, theme: "striped",
     head: [["#", "Test", "Amount"]],
-    body: (c.tests || []).map((t, i) => [i + 1, t.name, rsPdf(t.price)]),
+    body: (c.packages || []).map(k => ["", "Package: " + k.name + "\n(" + (c.tests || []).filter(t => t.pkg === k.id).map(t => t.code || t.name).join(", ") + ")", rsPdf(k.price)])
+      .concat((c.tests || []).filter(t => !t.pkg).map(t => ["", t.name, rsPdf(t.price)])).map((r, i) => { r[0] = i + 1; return r; }),
     styles: { fontSize: 9.5 }, headStyles: { fillColor: [11, 110, 120] },
     columnStyles: { 0: { cellWidth: 12 }, 2: { halign: "right", cellWidth: 40 } }
   });
@@ -958,8 +1020,13 @@ views.tests = {
       if (cat !== last) { if (last !== null) html += "</tbody>"; html += `<tbody><tr><th colspan="4" style="background:var(--bg)">${esc(cat)}</th></tr>`; last = cat; }
       html += `<tr class="click" data-tid="${esc(t.id)}" tabindex="0"><td><b>${esc(t.name)}</b>${t.code ? ` <span class="small muted">${esc(t.code)}</span>` : ""}</td><td class="small muted">${(t.params || []).length} parameters</td><td class="small muted">${esc(t.sample || "")}</td><td class="num">${inr(t.price)}</td></tr>`;
     });
-    return `<div class="top"><div><h1>Tests &amp; Rates</h1><div class="sub">${S.tests.length} tests. Click a test to change its rate, parameters or normal ranges.</div></div><a class="btn" href="#test-new">+ Add test</a></div>
-      <section class="card"><div class="tbl-wrap"><table>${html}</tbody></table></div></section>`;
+    const tName = id => (S.tests.find(t => t.id === id) || {}).code || (S.tests.find(t => t.id === id) || {}).name || "";
+    const pk = S.packages.map(k => { const full = (k.testIds || []).reduce((a, id) => a + (+(S.tests.find(t => t.id === id) || {}).price || 0), 0);
+      return `<tr class="click" data-pid="${esc(k.id)}" tabindex="0"><td><b>${esc(k.name)}</b><div class="small muted">${esc((k.testIds || []).map(tName).filter(Boolean).join(", "))}</div></td><td class="small muted">${(k.testIds || []).length} tests</td><td class="num small muted"><s>${inr(full)}</s></td><td class="num"><b>${inr(k.price)}</b></td></tr>`; }).join("");
+    return `<div class="top"><div><h1>Tests &amp; Rates</h1><div class="sub">${S.tests.length} tests, ${S.packages.length} packages. Click a row to change it.</div></div><div class="actions"><a class="btn ghost" href="#package-new">+ Add package</a><a class="btn" href="#test-new">+ Add test</a></div></div>
+      <section class="card" style="margin-bottom:16px"><h2>Packages / health checkups</h2>${pk ? `<div class="tbl-wrap"><table><tbody>${pk}</tbody></table></div>` : `<p class="small muted" style="margin:0">Group several tests at a special price, e.g. "Full Body Checkup" or "Fever Panel". <a href="#package-new">Add a package</a></p>`}</section>
+      <section class="card"><div class="tbl-wrap"><table>${html}</tbody></table></div>
+        <div class="actions" style="margin-top:14px"><button class="btn ghost sm" id="upStd" type="button">Add standard formulas &amp; dropdowns to my tests</button><span class="small muted">Auto-calculates Indirect Bilirubin, Globulin, A/G ratio, VLDL, LDL, BUN; adds result choices for Urine, Widal, Blood group etc.</span></div></section>`;
   },
   bind() {
     $("#loadDefaults") && ($("#loadDefaults").onclick = async () => {
@@ -968,7 +1035,56 @@ views.tests = {
       try { const b = S.db.batch(); list.forEach(t => { const { id, ...rest } = t; b.set(S.db.doc(lp("tests/" + id)), rest); }); await b.commit(); toast("Tests added. Check the rates before use."); }
       catch (e) { $("#loadDefaults").disabled = false; toast(errMsg(e), "err"); }
     });
-    $$("tr[data-tid]").forEach(tr => { const go = () => location.hash = "test-" + tr.dataset.tid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; }); }
+    $$("tr[data-tid]").forEach(tr => { const go = () => location.hash = "test-" + tr.dataset.tid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
+    $$("tr[data-pid]").forEach(tr => { const go = () => location.hash = "package-" + tr.dataset.pid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
+    $("#upStd") && ($("#upStd").onclick = async () => {
+      const defs = window.DEFAULT_TESTS || []; let n = 0; const b = S.db.batch();
+      defs.forEach(d => {
+        const t = S.tests.find(x => x.id === d.id); if (!t) return;
+        let changed = false; const params = clone(t.params || []);
+        d.params.forEach(dp => { if (!dp.formula && !dp.options) return; const tp = params.find(x => String(x.name).trim().toLowerCase() === dp.name.toLowerCase()); if (!tp) return;
+          if (dp.formula && !tp.formula) { tp.formula = dp.formula; changed = true; } if (dp.options && !tp.options) { tp.options = dp.options; changed = true; } });
+        if (changed) { const { id, ...rest } = t; b.set(S.db.doc(lp("tests/" + id)), clean({ ...rest, params })); n++; }
+      });
+      if (!n) { toast("Your tests already have the standard formulas and dropdowns."); return; }
+      try { await b.commit(); toast(n + " tests updated"); } catch (e) { toast(errMsg(e), "err"); }
+    });
+  }
+};
+
+/* ---------------- packages ---------------- */
+let pw = null;
+views.package = {
+  html(id) {
+    const isNew = id === "new", k = isNew ? null : S.packages.find(x => x.id === id);
+    if (!isNew && !k) return `<div class="card empty">${S.got.tests ? "Package not found. <a href=\"#tests\">Back</a>" : "Loading…"}</div>`;
+    pw = isNew ? { id: newId(), name: "", price: "", testIds: [] } : { ...clone(k), testIds: k.testIds || [] };
+    return `<div class="top"><div><h1>${isNew ? "Add package" : esc(pw.name)}</h1><div class="sub"><a href="#tests">← Tests &amp; Rates</a></div></div></div>
+      <div class="grid2">
+        <section class="card form">
+          <label for="k_name">Package name *<input id="k_name" value="${esc(pw.name)}" placeholder="e.g. Full Body Checkup"></label>
+          <label for="k_price">Package price (₹) *<input id="k_price" type="number" min="0" step="any" value="${esc(pw.price)}"></label>
+          <div id="k_sum" class="bill"></div>
+          <div class="actions"><button class="btn" id="k_save" type="button">Save package</button>${isNew ? "" : `<button class="btn danger" id="k_del" type="button">Delete</button>`}</div>
+        </section>
+        <section class="card form"><h2>Tests in this package</h2><div class="pick">${S.tests.map(t => `<label><input type="checkbox" data-kt="${esc(t.id)}" ${pw.testIds.includes(t.id) ? "checked" : ""}> ${esc(t.name)}<span class="price">${inr(t.price)}</span></label>`).join("")}</div></section>
+      </div>`;
+  },
+  bind() {
+    if (!pw) return;
+    const sum = () => { const full = pw.testIds.reduce((a, id) => a + (+(S.tests.find(t => t.id === id) || {}).price || 0), 0); const pr = +$("#k_price").value || 0;
+      $("#k_sum").innerHTML = `<div><span>${pw.testIds.length} tests, separate price</span><b>${inr(full)}</b></div><div><span>Patient saves</span><b style="color:var(--ok)">${inr(Math.max(0, full - pr))}</b></div>`; };
+    sum();
+    $$("[data-kt]").forEach(cb => cb.onchange = () => { dirty = true; const id = cb.dataset.kt; pw.testIds = cb.checked ? [...pw.testIds, id] : pw.testIds.filter(x => x !== id); sum(); });
+    ["k_name", "k_price"].forEach(i => $("#" + i).addEventListener("input", () => { dirty = true; sum(); }));
+    $("#k_save").onclick = async () => {
+      const k = { name: $("#k_name").value.trim(), price: +$("#k_price").value || 0, testIds: pw.testIds.filter(id => S.tests.some(t => t.id === id)) };
+      if (!k.name) { toast("Enter a package name.", "err"); return; }
+      if (k.testIds.length < 2) { toast("Select at least 2 tests.", "err"); return; }
+      if (await put("packages/" + pw.id, k)) { dirty = false; toast("Package saved"); location.hash = "tests"; }
+    };
+    $("#k_del") && ($("#k_del").onclick = async () => { if (!(await confirmBox("Delete package " + pw.name + "?"))) return; if (await del("packages/" + pw.id)) { dirty = false; toast("Package deleted"); location.hash = "tests"; } });
+  }
 };
 let tw = null;
 views.test = {
@@ -976,7 +1092,7 @@ views.test = {
     const isNew = id === "new";
     const t = isNew ? null : S.tests.find(x => x.id === id);
     if (!isNew && !t) return S.got.tests ? `<div class="card empty">Test not found. <a href="#tests">Back</a></div>` : `<div class="card empty">Loading…</div>`;
-    tw = isNew ? { id: newId(), name: "", category: "", price: "", sample: "", method: "", code: "", params: [{ name: "", unit: "", low: "", high: "", lowF: "", highF: "", ref: "" }] } : clone(t);
+    tw = isNew ? { id: newId(), name: "", category: "", price: "", sample: "", method: "", code: "", note: "", params: [{ name: "", unit: "", low: "", high: "", lowF: "", highF: "", ref: "", options: "", formula: "" }] } : clone(t);
     const cats = [...new Set(S.tests.map(x => x.category).filter(Boolean))];
     return `
       <div class="top"><div><h1>${isNew ? "Add test" : esc(tw.name)}</h1><div class="sub"><a href="#tests">← All tests</a></div></div></div>
@@ -993,9 +1109,11 @@ views.test = {
           <label for="t_method">Method (printed)<input id="t_method" value="${esc(tw.method)}" placeholder="optional"></label>
         </div>
         <h2 style="margin-top:8px">Parameters &amp; normal ranges</h2>
-        <p class="small muted" style="margin:-8px 0 0">Fill Low/High for numbers. Use the Female columns only if women have a different range. For text results (e.g. Negative, Nil) leave Low/High empty and write the reference text.</p>
-        <div class="tbl-wrap"><table class="ptable"><thead><tr><th>Parameter</th><th>Unit</th><th>Low</th><th>High</th><th>Low (F)</th><th>High (F)</th><th>Reference text</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div>
+        <p class="small muted" style="margin:-8px 0 0">Fill Low/High for numbers. Use the Female columns only if women have a different range. For text results (e.g. Negative, Nil) leave Low/High empty and write the reference text.<br>
+          <b>Dropdown options</b>: choices shown while typing the result, separated by commas (e.g. <span class="num">Nil, Trace, +, ++</span>). <b>Formula</b>: the value is calculated from other parameters, written in curly brackets (e.g. <span class="num">{Total Protein} - {Albumin}</span>).</p>
+        <div class="tbl-wrap"><table class="ptable"><thead><tr><th>Parameter</th><th>Unit</th><th>Low</th><th>High</th><th>Low (F)</th><th>High (F)</th><th>Reference text</th><th>Dropdown options</th><th>Formula</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div>
         <div><button type="button" class="btn ghost sm" id="t_addp">+ Add parameter</button></div>
+        <label for="t_note">Interpretation / note printed below this test (optional)<textarea id="t_note" placeholder="e.g. HbA1c reflects average blood sugar of the last 2-3 months.">${esc(tw.note || "")}</textarea></label>
         <div class="actions" style="margin-top:8px">
           <button class="btn" id="t_save" type="button">Save test</button>
           ${isNew ? "" : `<button class="btn danger" id="t_del" type="button">Delete test</button>`}
@@ -1010,25 +1128,108 @@ views.test = {
         <td><input data-i="${i}" data-k="unit" value="${esc(p.unit)}" style="min-width:80px" aria-label="Unit"></td>
         ${["low","high","lowF","highF"].map(k => `<td><input data-i="${i}" data-k="${k}" value="${esc(p[k] ?? "")}" inputmode="decimal" style="width:76px" aria-label="${k}"></td>`).join("")}
         <td><input data-i="${i}" data-k="ref" value="${esc(p.ref)}" style="min-width:130px" aria-label="Reference text"></td>
+        <td><input data-i="${i}" data-k="options" value="${esc(p.options || "")}" style="min-width:140px" aria-label="Dropdown options"></td>
+        <td><input data-i="${i}" data-k="formula" value="${esc(p.formula || "")}" style="min-width:180px" aria-label="Formula"></td>
         <td><button type="button" class="btn danger sm" data-del="${i}" aria-label="Remove parameter">✕</button></td></tr>`).join("");
       $$("#pRows input").forEach(inp => inp.oninput = () => { dirty = true; tw.params[+inp.dataset.i][inp.dataset.k] = inp.value; });
       $$("#pRows [data-del]").forEach(b => b.onclick = () => { dirty = true; tw.params.splice(+b.dataset.del, 1); drawRows(); });
     };
     drawRows();
-    $("#t_addp").onclick = () => { dirty = true; tw.params.push({ name: "", unit: "", low: "", high: "", lowF: "", highF: "", ref: "" }); drawRows(); const ins = $$("#pRows input[data-k=name]"); ins[ins.length - 1].focus(); };
-    $$("section input").forEach(i => { if (!i.dataset.k) i.addEventListener("input", () => dirty = true); });
+    $("#t_addp").onclick = () => { dirty = true; tw.params.push({ name: "", unit: "", low: "", high: "", lowF: "", highF: "", ref: "", options: "", formula: "" }); drawRows(); const ins = $$("#pRows input[data-k=name]"); ins[ins.length - 1].focus(); };
+    $$("section input, section textarea").forEach(i => { if (!i.dataset.k) i.addEventListener("input", () => dirty = true); });
     $("#t_save").onclick = async () => {
-      const t = { name: $("#t_name").value.trim(), category: $("#t_cat").value.trim(), price: +$("#t_price").value || 0, code: $("#t_code").value.trim(), sample: $("#t_sample").value.trim(), method: $("#t_method").value.trim(),
-        params: tw.params.filter(p => String(p.name).trim()).map(p => ({ name: p.name.trim(), unit: (p.unit || "").trim(), low: String(p.low ?? "").trim(), high: String(p.high ?? "").trim(), lowF: String(p.lowF ?? "").trim(), highF: String(p.highF ?? "").trim(), ref: (p.ref || "").trim() })) };
+      const t = { name: $("#t_name").value.trim(), category: $("#t_cat").value.trim(), price: +$("#t_price").value || 0, code: $("#t_code").value.trim(), sample: $("#t_sample").value.trim(), method: $("#t_method").value.trim(), note: $("#t_note").value.trim(),
+        params: tw.params.filter(p => String(p.name).trim()).map(p => ({ name: p.name.trim(), unit: (p.unit || "").trim(), low: String(p.low ?? "").trim(), high: String(p.high ?? "").trim(), lowF: String(p.lowF ?? "").trim(), highF: String(p.highF ?? "").trim(), ref: (p.ref || "").trim(), options: (p.options || "").trim(), formula: (p.formula || "").trim() })) };
       if (!t.name) { toast("Enter a test name.", "err"); return; }
       const bad = t.params.find(p => ["low","high","lowF","highF"].some(k => p[k] !== "" && num(p[k]) === null));
       if (bad) { toast(`Low/High for “${bad.name}” must be numbers. Put text in Reference text.`, "err"); return; }
+      const badF = t.params.find(p => p.formula && !/^[\d\s.+\-*/()]*$/.test(p.formula.replace(/\{[^}]+\}/g, "1")));
+      if (badF) { toast(`Formula for “${badF.name}” can use only {Parameter name}, numbers and + - * / ( ).`, "err"); return; }
       if (await put("tests/" + tw.id, t)) { dirty = false; toast("Test saved"); location.hash = "tests"; }
     };
     $("#t_del") && ($("#t_del").onclick = async () => {
       if (!(await confirmBox(`Delete the test “${tw.name}”? Old patient reports keep their results.`))) return;
       if (await del("tests/" + tw.id)) { dirty = false; toast("Test deleted"); location.hash = "tests"; }
     });
+  }
+};
+
+/* ---------------- doctors & commission ---------------- */
+const docKey = s => String(s || "").trim().toLowerCase().replace(/^dr\.?\s*/, "");
+const commissionPct = name => { const d = S.doctors.find(x => docKey(x.name) === docKey(name)); return d ? (+d.commission || 0) : 0; };
+let docEdit = null;
+views.doctors = {
+  html() {
+    const ms = ymd(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+    const month = S.cases.filter(c => c.date >= ms);
+    const stat = name => { const l = month.filter(c => docKey(c.patient?.refDoctor) === docKey(name)); const amt = l.reduce((a, c) => a + money(c).net, 0); return { n: l.length, amt }; };
+    const d = docEdit ? S.doctors.find(x => x.id === docEdit) || {} : {};
+    return `<div class="top"><div><h1>Referring Doctors</h1><div class="sub">Commission is worked out on the net bill of patients they refer</div></div></div>
+      <section class="card form" style="margin-bottom:16px">
+        <h2>${docEdit ? "Edit doctor" : "Add doctor"}</h2>
+        <div class="row">
+          <label for="dc_name">Doctor / hospital name *<input id="dc_name" value="${esc(d.name || "")}" placeholder="e.g. Dr. R.K. Singh"></label>
+          <label for="dc_mobile">Mobile<input id="dc_mobile" value="${esc(d.mobile || "")}" inputmode="numeric"></label>
+          <label for="dc_pct">Commission %<input id="dc_pct" type="number" min="0" max="100" step="any" value="${esc(d.commission ?? "")}" placeholder="e.g. 20"></label>
+        </div>
+        <div class="actions"><button class="btn" id="dc_save" type="button">${docEdit ? "Save changes" : "Add doctor"}</button>${docEdit ? `<button class="btn ghost" id="dc_cancel" type="button">Cancel</button>` : ""}</div>
+      </section>
+      <section class="card"><h2>This month</h2>
+        ${S.doctors.length ? `<div class="tbl-wrap"><table><thead><tr><th>Doctor</th><th>Mobile</th><th class="num">Commission</th><th class="num">Patients</th><th class="num">Business</th><th class="num">Commission due</th><th></th></tr></thead><tbody>
+        ${S.doctors.map(x => { const s = stat(x.name); return `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.mobile || "")}</td><td class="num">${+x.commission || 0}%</td><td class="num">${s.n}</td><td class="num">${inr(s.amt)}</td><td class="num"><b>${inr(Math.round(s.amt * (+x.commission || 0) / 100))}</b></td>
+          <td><div class="actions"><button class="btn ghost sm" data-ed="${esc(x.id)}">Edit</button><button class="btn danger sm" data-dd="${esc(x.id)}">Delete</button></div></td></tr>`; }).join("")}
+        </tbody></table></div>` : `<div class="empty">No doctors yet. Add the doctors who send you patients to track their business and commission.</div>`}
+        <p class="small muted">For any other period, open Summary and pick the dates.</p>
+      </section>`;
+  },
+  bind() {
+    $$("#view input").forEach(i => i.addEventListener("input", () => dirty = true));
+    $("#dc_save").onclick = async () => {
+      const d = { name: $("#dc_name").value.trim(), mobile: $("#dc_mobile").value.trim(), commission: Math.min(100, Math.max(0, +$("#dc_pct").value || 0)) };
+      if (!d.name) { toast("Enter the doctor's name.", "err"); return; }
+      if (!docEdit && S.doctors.some(x => docKey(x.name) === docKey(d.name))) { toast("This doctor is already added.", "err"); return; }
+      if (await put("doctors/" + (docEdit || newId()), d)) { dirty = false; docEdit = null; toast("Doctor saved"); render(); }
+    };
+    $("#dc_cancel") && ($("#dc_cancel").onclick = () => { dirty = false; docEdit = null; render(); });
+    $$("[data-ed]").forEach(b => b.onclick = () => { dirty = false; docEdit = b.dataset.ed; render(); window.scrollTo(0, 0); });
+    $$("[data-dd]").forEach(b => b.onclick = async () => { const x = S.doctors.find(d => d.id === b.dataset.dd); if (!(await confirmBox("Delete " + x.name + "? Old patient records keep the name."))) return; if (await del("doctors/" + x.id)) toast("Doctor deleted"); });
+  }
+};
+
+/* ---------------- expenses ---------------- */
+const EXP_CATS = ["Reagents / kits", "Salary", "Rent", "Electricity", "Doctor commission paid", "Machine maintenance", "Consumables", "Other"];
+views.expenses = {
+  html() {
+    const ms = ymd(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+    const month = S.expenses.filter(e => e.date >= ms);
+    const total = month.reduce((a, e) => a + (+e.amount || 0), 0);
+    const byCat = {}; month.forEach(e => byCat[e.category] = (byCat[e.category] || 0) + (+e.amount || 0));
+    return `<div class="top"><div><h1>Expenses</h1><div class="sub">This month: <b>${inr(total)}</b>. Profit is shown in Summary.</div></div></div>
+      <div class="grid-reg">
+        <section class="card form">
+          <h2>Add expense</h2>
+          <div class="row">
+            <label for="ex_date">Date<input id="ex_date" type="date" value="${today()}"></label>
+            <label for="ex_amt">Amount (₹) *<input id="ex_amt" type="number" min="0" step="any"></label>
+          </div>
+          <label for="ex_cat">Category<select id="ex_cat">${EXP_CATS.map(c => `<option>${esc(c)}</option>`).join("")}</select></label>
+          <label for="ex_note">Note<input id="ex_note" placeholder="e.g. CBC reagent from XYZ"></label>
+          <div><button class="btn" id="ex_save" type="button">Add expense</button></div>
+        </section>
+        <section class="card"><h2>This month by category</h2>${Object.keys(byCat).length ? `<div class="bill">${Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><span>${esc(k)}</span><b>${inr(v)}</b></div>`).join("")}<div class="tot"><span>Total</span><b>${inr(total)}</b></div></div>` : `<div class="empty">No expenses this month.</div>`}</section>
+      </div>
+      <section class="card" style="margin-top:16px"><h2>Recent expenses</h2>
+        ${S.expenses.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="num">Amount</th><th></th></tr></thead><tbody>${S.expenses.slice(0, 100).map(e => `<tr><td class="small">${esc(fmtDate(e.date))}</td><td>${esc(e.category)}</td><td class="small">${esc(e.note || "")}</td><td class="num">${inr(e.amount)}</td><td><button class="btn danger sm" data-xd="${esc(e.id)}">Delete</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No expenses added yet.</div>`}
+      </section>`;
+  },
+  bind() {
+    $$("#view input, #view select").forEach(i => i.addEventListener("input", () => dirty = true));
+    $("#ex_save").onclick = async () => {
+      const e = { date: $("#ex_date").value || today(), amount: r2(+$("#ex_amt").value || 0), category: $("#ex_cat").value, note: $("#ex_note").value.trim(), createdAt: new Date().toISOString() };
+      if (!(e.amount > 0)) { toast("Enter an amount above zero.", "err"); return; }
+      if (await put("expenses/" + newId(), e)) { dirty = false; toast("Expense of " + inr(e.amount) + " added"); render(); }
+    };
+    $$("[data-xd]").forEach(b => b.onclick = async () => { if (!(await confirmBox("Delete this expense?"))) return; if (await del("expenses/" + b.dataset.xd)) toast("Expense deleted"); });
   }
 };
 
@@ -1057,7 +1258,13 @@ views.settings = {
           <label for="s_lhBottom">Blank space at bottom (mm)<input id="s_lhBottom" type="number" min="10" max="120" value="${esc(L.lhBottom ?? 40)}"></label>
         </div>
         <p class="small muted" style="margin:0">If the report overlaps your letterhead's header, increase the top space. If it touches the signatures, increase the bottom space. Print at 100% scale (not "Fit to page").</p>
+        <label for="s_newPage" style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14px"><input id="s_newPage" type="checkbox" style="width:auto" ${L.newPagePerDept ? "checked" : ""}> Start each department (Haematology, Biochemistry…) on a new page</label>
         <div><button class="btn" id="s_save" type="button">Save settings</button></div>
+      </section>
+      <section class="card form" style="max-width:760px;margin-top:16px">
+        <h2>Backup</h2>
+        <p class="small muted" style="margin:-6px 0 0">Your data is saved online. Download a copy now and then to keep on your computer.</p>
+        <div class="actions"><button class="btn ghost" id="bk_csv" type="button">Download all patients (Excel / CSV)</button><button class="btn ghost" id="bk_json" type="button">Download full backup (JSON)</button></div>
       </section>`;
   },
   bind() {
@@ -1068,8 +1275,22 @@ views.settings = {
       L.letterhead = $("#s_letterhead").checked;
       L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 70));
       L.lhBottom = Math.min(120, Math.max(10, num($("#s_lhBottom").value) ?? 40));
+      L.newPagePerDept = $("#s_newPage").checked;
       if (!L.name) { toast("Enter your lab name.", "err"); return; }
       if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); }
+    };
+    const allCases = async () => (await S.db.collection(lp("cases")).get()).docs.map(d => ({ ...d.data(), id: d.id }));
+    $("#bk_csv").onclick = async () => {
+      try {
+        const list = (await allCases()).sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+        const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+        const rows = [["Reg No", "Date", "Patient", "Age", "Gender", "Mobile", "Referred By", "Tests", "Net", "Paid", "Due", "Status"]].concat(list.map(c => { const p = c.patient || {}, m = money(c); return [c.regNo, c.date, pname(p), (p.age || "") + " " + (p.ageUnit || ""), p.gender, p.mobile, p.refDoctor, (c.packages || []).map(k => k.name).concat((c.tests || []).filter(t => !t.pkg).map(t => t.name)).join(" + "), m.net, m.paid, m.due, c.status === "completed" ? "Ready" : "Pending"]; }));
+        saveFile("All_Patients_" + today() + ".csv", "\ufeff" + rows.map(r => r.map(q).join(",")).join("\n"));
+      } catch (e) { toast(errMsg(e), "err"); }
+    };
+    $("#bk_json").onclick = async () => {
+      try { saveFile("Lab_Backup_" + today() + ".json", JSON.stringify({ exportedAt: new Date().toISOString(), lab: S.lab, tests: S.tests, packages: S.packages, doctors: S.doctors, expenses: S.expenses, cases: await allCases() }, null, 1)); }
+      catch (e) { toast(errMsg(e), "err"); }
     };
   }
 };
@@ -1130,9 +1351,13 @@ async function loadSummary() {
   list.forEach(c => {
     const m = money(c); gross += m.sub; disc += m.disc; net += m.net; dues += m.due;
     (c.tests || []).forEach(x => { testsCount++; const k = x.name; tests[k] = tests[k] || { n: 0, amt: 0 }; tests[k].n++; tests[k].amt += +x.price || 0; });
+    (c.packages || []).forEach(x => { const k = "Package: " + x.name; tests[k] = tests[k] || { n: 0, amt: 0 }; tests[k].n++; tests[k].amt += +x.price || 0; });
     const d = c.patient?.refDoctor || "Self"; docs[d] = docs[d] || { n: 0, amt: 0 }; docs[d].n++; docs[d].amt += m.net;
     days[c.date] = days[c.date] || { n: 0, amt: 0 }; days[c.date].n++; days[c.date].amt += m.net;
   });
+  const exps = S.expenses.filter(e => e.date >= f && e.date <= t);
+  const expTotal = exps.reduce((a, e) => a + (+e.amount || 0), 0);
+  let commTotal = 0; Object.entries(docs).forEach(([k, v]) => { v.comm = Math.round(v.amt * commissionPct(k) / 100); commTotal += v.comm; });
   sumData = { list, f, t };
   const tbl = (head, rows) => rows.length ? `<div class="tbl-wrap"><table><thead><tr>${head.map((h, i) => `<th class="${i ? "num" : ""}">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((v, i) => `<td class="${i ? "num" : ""}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">No data for this period.</div>`;
   const allDays = [...new Set(Object.keys(days).concat(Object.keys(dayColl)))].sort().reverse();
@@ -1145,11 +1370,14 @@ async function loadSummary() {
       <div class="kpi"><span>Net billing</span><b>${inr(net)}</b></div>
       <div class="kpi"><span>Collected</span><b>${inr(collected)}</b></div>
       <div class="kpi ${dues > 0 ? "alert" : ""}"><span>Dues pending</span><b>${inr(dues)}</b></div>
+      <div class="kpi"><span>Doctor commission</span><b>${inr(commTotal)}</b></div>
+      <div class="kpi"><span>Expenses</span><b>${inr(expTotal)}</b></div>
+      <div class="kpi"><span>Profit (collected − expenses − commission)</span><b style="color:${collected - expTotal - commTotal >= 0 ? "var(--ok)" : "var(--high)"}">${inr(collected - expTotal - commTotal)}</b></div>
     </div>
     <div class="grid2">
       <section class="card"><h2>Test-wise</h2>${tbl(["Test", "Count", "Amount"], Object.entries(tests).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => [esc(k), v.n, inr(v.amt)]))}</section>
       <div class="stack">
-        <section class="card"><h2>Referring doctor-wise</h2>${tbl(["Doctor", "Patients", "Net billing"], Object.entries(docs).sort((a, b) => b[1].amt - a[1].amt).map(([k, v]) => [esc(k), v.n, inr(v.amt)]))}</section>
+        <section class="card"><h2>Referring doctor-wise</h2>${tbl(["Doctor", "Patients", "Net billing", "Commission"], Object.entries(docs).sort((a, b) => b[1].amt - a[1].amt).map(([k, v]) => [esc(k), v.n, inr(v.amt), v.comm ? inr(v.comm) + ` <span class="small muted">(${commissionPct(k)}%)</span>` : "—"]))}</section>
         <section class="card"><h2>Collection by payment mode</h2>${tbl(["Mode", "Amount"], Object.entries(modes).sort((a, b) => b[1] - a[1]).map(([k, v]) => [esc(k), inr(v)]))}</section>
       </div>
     </div>
@@ -1351,7 +1579,7 @@ render();
   let unsubs = [], timer = null;
   auth.onAuthStateChanged(user => {
     unsubs.forEach(u => u()); unsubs = []; clearTimeout(timer);
-    S.user = user; S.cases = []; S.tests = []; S.lab = {}; S.got = { cases: false, tests: false, lab: false };
+    S.user = user; S.cases = []; S.tests = []; S.packages = []; S.doctors = []; S.expenses = []; S.lab = {}; S.got = { cases: false, tests: false, lab: false };
     S.license = null; S.licState = "loading"; S.profile = {};
     S.isAdmin = !!(user && admins.includes(String(user.email || "").toLowerCase()));
     if (!user) { S.status = "login"; render(); return; }
@@ -1371,6 +1599,9 @@ render();
       S.tests = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.category || "zz").localeCompare(b.category || "zz") || (a.name || "").localeCompare(b.name || ""));
       settle("tests", s); onData();
     }, fail));
+    unsubs.push(db.collection(lp("packages")).onSnapshot(s => { S.packages = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.name.localeCompare(b.name)); onData(); }, () => {}));
+    unsubs.push(db.collection(lp("doctors")).onSnapshot(s => { S.doctors = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.name.localeCompare(b.name)); onData(); }, () => {}));
+    unsubs.push(db.collection(lp("expenses")).orderBy("date", "desc").limit(500).onSnapshot(s => { S.expenses = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
     unsubs.push(db.doc(lp("config/lab")).onSnapshot(s => { S.lab = s.exists ? s.data() : {}; settle("lab", s); onData(); }, fail));
   });
 })();
