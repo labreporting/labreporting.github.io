@@ -15,6 +15,7 @@
 <script src="firebase-config.js"></script>
 <script src="default-tests.js"></script>
 <script src="logo.js"></script>
+<script src="codes.js"></script>
 <style>
 /* Layout: fixed left rail (top strip on phones) + scrolling work area of cards. Clinical slate with a lab-teal accent. */
 :root{
@@ -311,6 +312,9 @@ td{padding:11px 12px}
 .logo-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .logo-box{width:84px;height:84px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;overflow:hidden;flex:none;color:#999;font-size:12px}
 .logo-box img{width:100%;height:100%;object-fit:contain}
+.sigup{display:flex;flex-direction:column;gap:6px}
+.sigbox{height:56px;border:1px dashed var(--line);border-radius:10px;background:#fff;display:grid;place-items:center;color:#999;font-size:12px;overflow:hidden}
+.sigbox img{max-height:52px;max-width:95%;object-fit:contain}
 .hello{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:2px}
 body.auth .topbar{display:none}
 body.auth #banner,body.auth #view{padding:0}
@@ -993,27 +997,54 @@ function stripId(o) { const c = clone(o); delete c.id; return c; }
 function pdfReady() { if (!window.jspdf || !window.jspdf.jsPDF) { toast("PDF tools didn't load. Check your internet and reload the page.", "err"); return false; } return true; }
 /* ---------- 4 built-in letterhead designs (for printing on plain A4 paper) ---------- */
 const LH_DESIGNS = {
+  ribbon:  { name: "Ribbon (24 Hours)", color: [16, 128, 110], h: 47 },
   classic: { name: "Classic Teal", color: [11, 110, 120], h: 40 },
   banner:  { name: "Royal Blue Banner", color: [23, 50, 110], h: 42 },
   elegant: { name: "Elegant Maroon", color: [128, 24, 40], h: 42 },
   modern:  { name: "Modern Green", color: [22, 128, 74], h: 40 }
 };
-const lhDesign = L => LH_DESIGNS[L.lhDesign] ? L.lhDesign : "classic";
+const lhDesign = L => LH_DESIGNS[L.lhDesign] ? L.lhDesign : "ribbon";
 // Logo: the lab's own upload, else the default logo; none if switched off.
 const labLogo = L => L.noLogo ? "" : (L.logo || window.DEFAULT_LOGO || "");
 const imgFmt = u => /^data:image\/png/i.test(u) ? "PNG" : "JPEG";
-function drawLetterhead(doc, L, key) {
+function drawLetterhead(doc, L, key, tabText) {
   const W = 210, M = 14, d = LH_DESIGNS[key], [r, g, b] = d.color;
   const name = L.name || "Your Lab Name", tag = L.tagline || "", ini = (name.trim().charAt(0) || "L").toUpperCase();
   const contact = [L.phone && "Ph: " + L.phone, L.email].filter(Boolean).join("   |   ");
-  const fit = (size, maxW, font, style) => { doc.setFont(font, style); let s = size; doc.setFontSize(s); while (doc.getTextWidth(name) > maxW && s > 11) { s -= 0.5; doc.setFontSize(s); } };
+  const fit = (size, maxW, font, style, txt) => { doc.setFont(font, style); let s = size; doc.setFontSize(s); while (doc.getTextWidth(txt || name) > maxW && s > 11) { s -= 0.5; doc.setFontSize(s); } };
   const img = labLogo(L);
   const logo = (cx, cy, rad, bg, fg, square) => {
     if (img) { try { doc.setFillColor(255, 255, 255); doc.roundedRect(cx - rad - 1.2, cy - rad - 1.2, rad * 2 + 2.4, rad * 2 + 2.4, 2.5, 2.5, "F"); doc.addImage(img, imgFmt(img), cx - rad, cy - rad, rad * 2, rad * 2); return; } catch (e) { /* bad image: fall back to the initial */ } }
     doc.setFillColor(...bg); square ? doc.roundedRect(cx - rad, cy - rad, rad * 2, rad * 2, 3, 3, "F") : doc.circle(cx, cy, rad, "F"); doc.setTextColor(...fg); doc.setFont("helvetica", "bold"); doc.setFontSize(rad * 1.9); doc.text(ini, cx, cy + 0.3, { align: "center", baseline: "middle" }); };
   const rightCol = (y0, color) => { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...color); const lines = (L.address ? doc.splitTextToSize(L.address, 68) : []).slice(0, 3); if (contact) lines.push(...doc.splitTextToSize(contact, 68).slice(0, 2)); lines.slice(0, 4).forEach((ln, i) => doc.text(ln, W - M, y0 + i * 4.3, { align: "right" })); };
   doc.setLineWidth(0.3);
-  if (key === "classic") {
+  if (key === "ribbon") {
+    logo(M + 11, 16, 11, [r, g, b], [255, 255, 255]);
+    const big = L.badge24 !== false;
+    const nmU = name.toUpperCase();
+    fit(25, big ? 120 : 140, "helvetica", "bolditalic", nmU); doc.setTextColor(12, 72, 66); doc.text(nmU, W / 2, tag ? 18 : 20, { align: "center" });
+    if (tag) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(70); doc.text(tag, W / 2, 24, { align: "center", maxWidth: 120 }); }
+    if (big) {
+      const cx = W - M - 11, cy = 16;
+      doc.setFillColor(36, 120, 200); doc.circle(cx, cy, 11, "F"); doc.setFillColor(255, 255, 255); doc.circle(cx, cy, 8.2, "F");
+      doc.setFillColor(120, 190, 240); doc.circle(cx, cy, 7.4, "F"); doc.setFillColor(255, 255, 255); doc.circle(cx, cy, 6.8, "F");
+      doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(4.6); doc.text("EMERGENCY", cx, cy - 8.9, { align: "center" }); doc.text("SERVICE", cx, cy + 10.4, { align: "center" });
+      doc.setTextColor(20, 80, 160); doc.setFont("helvetica", "bolditalic"); doc.setFontSize(17); doc.text("24", cx, cy + 1.6, { align: "center" });
+      doc.setFontSize(6.2); doc.text("HOUR", cx, cy + 4.9, { align: "center" });
+    }
+    // ribbon with address
+    doc.setFillColor(22, 140, 120); doc.roundedRect(M - 8, 33, W - 2 * M + 16, 6.5, 3.2, 3.2, "F");
+    doc.setFillColor(182, 233, 214); doc.rect(M + 12, 29, W - 2 * M - 24, 10, "F");
+    doc.triangle(M + 4, 29, M + 12, 29, M + 12, 39, "F"); doc.triangle(W - M - 4, 29, W - M - 12, 29, W - M - 12, 39, "F");
+    doc.setFillColor(150, 215, 192); doc.triangle(M + 4, 29, M + 12, 39, M + 1, 33, "F"); doc.triangle(W - M - 4, 29, W - M - 12, 39, W - M - 1, 33, "F");
+    const line = [String(L.address || "").replace(/\s*\n\s*/g, ", "), L.phone ? "MO: " + L.phone : ""].filter(Boolean).join("  ").toUpperCase();
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.2); doc.setTextColor(20, 30, 30);
+    let fs = 8.2; while (doc.getTextWidth(line) > W - 2 * M - 30 && fs > 6) { fs -= 0.3; doc.setFontSize(fs); }
+    doc.text(line, W / 2, 35.4, { align: "center" });
+    // REPORT tab
+    doc.setFillColor(110, 205, 170); doc.rect(W / 2 - 11, 39.5, 22, 5, "F"); doc.triangle(W / 2 - 14, 39.5, W / 2 - 11, 39.5, W / 2 - 11, 44.5, "F"); doc.triangle(W / 2 + 14, 39.5, W / 2 + 11, 39.5, W / 2 + 11, 44.5, "F");
+    doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.text(tabText || "REPORT", W / 2, 43.2, { align: "center" });
+  } else if (key === "classic") {
     doc.setFillColor(r, g, b); doc.rect(0, 0, W, 4, "F");
     logo(M + 9, 19, 9, [r, g, b], [255, 255, 255]);
     fit(20, 88, "helvetica", "bold"); doc.setTextColor(r, g, b); doc.text(name, M + 22, 18);
@@ -1097,9 +1128,134 @@ function makeReportPDF(c, withLH, Lx) {
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: "mm", format: "a4" });
   const L = Lx || S.lab || {};
   if (withLH === undefined) withLH = defaultWithLH(L);
-  if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportClassic(c, doc, L, top, bottom); }
   const key = lhDesign(L);
-  return makeReportClassic(c, doc, L, LH_DESIGNS[key].h + 4, 36, { deco: () => drawLetterhead(doc, L, key), foot: () => drawLetterFooter(doc, L, key, true) });
+  if (L.reportStyle === "classic") {
+    if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportClassic(c, doc, L, top, bottom); }
+    return makeReportClassic(c, doc, L, LH_DESIGNS[key].h + 4, 36, { deco: () => drawLetterhead(doc, L, key), foot: () => drawLetterFooter(doc, L, key, true) });
+  }
+  if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportModern(c, doc, L, top, bottom, { pre: true }); }
+  return makeReportModern(c, doc, L, LH_DESIGNS[key].h + 3, 47, { deco: () => drawLetterhead(doc, L, key), band: key === "ribbon" ? null : LH_DESIGNS[key].color });
+}
+
+/* Modern report (default): boxed patient block with QR code, boxed result table per department,
+   ▲/▼ for high/low, barcode, signatures and note at the bottom. */
+function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
+  const W = 210, H = 297, M = 12, p = c.patient || {}, g = p.gender;
+  const dt = s => { if (!s) return "-"; const d = new Date(s); return pad(d.getDate()) + "-" + pad(d.getMonth() + 1) + "-" + d.getFullYear() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+  const filled = (c.tests || []).map(t => ({ t, rows: (t.params || []).filter(x => String(x.value ?? "").trim() !== "") })).filter(x => x.rows.length);
+  if (!filled.length) { toast("Enter at least one result before downloading the report.", "err"); return; }
+  const FOOT = opt.pre ? 16 : 0;            // on pre-printed paper keep room for the barcode above the blank bottom
+  const LIMIT = H - BOT - FOOT;
+  const BOXH = 30, HEADY = TOP + BOXH + 3, Y0 = HEADY + 9;
+  const COLS = { 0: { cellWidth: 92 }, 1: { cellWidth: 30, halign: "center" }, 2: { cellWidth: 26, halign: "center" }, 3: { cellWidth: W - 2 * M - 148 } };
+  const ageTxt = (p.age ? p.age + " " + ({ Years: "Yrs", Y: "Yrs", Months: "Mths", M: "Mths", Days: "Days", D: "Days" }[p.ageUnit] || p.ageUnit || "Yrs") : "-") + (p.gender ? " | " + p.gender : "");
+  let qr = null;
+  try { if (window.makeQR) qr = window.makeQR([L.name || "Lab Report", "Reg No: " + c.regNo, "Patient: " + pname(p), "Age/Sex: " + ageTxt, "Date: " + dt(c.sampleAt || c.createdAt), "Tests: " + filled.map(x => x.t.code || x.t.name).join(", ")].join("\n")); } catch (e) { qr = null; }
+  const drawn = new Set();
+  const pageTop = () => {
+    const n = doc.internal.getCurrentPageInfo().pageNumber; if (drawn.has(n)) return; drawn.add(n);
+    if (opt.deco) opt.deco();
+    doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, TOP, W - 2 * M, BOXH);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.2); doc.setTextColor(20);
+    const left = [["Patient Name", pname(p)], ["Age & Sex", ageTxt], ["Address", p.address || "-"], ["Mobile No.", p.mobile || "-"], ["Referred By", (p.refDoctor || "Self").toUpperCase()]];
+    left.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.4; doc.text(r[0], M + 2.5, yy); doc.text(": " + String(r[1]).slice(0, 38), M + 30, yy); });
+    const right = [["Sl. No.", c.regNo], ["Collection Date", dt(c.sampleAt || c.createdAt)], ["Reporting Date", dt(c.completedAt || new Date().toISOString())], ["Collection Centre", c.sampleColl || "-"]];
+    right.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.6; doc.setFont("helvetica", "normal"); doc.text(r[0], 109, yy); doc.setFont("helvetica", i === 0 ? "bold" : "normal"); doc.text(": " + String(r[1]), 139, yy); });
+    if (qr) { const sz = 22, x0 = W - M - sz - 2, y0 = TOP + 3.5, u = sz / qr.n; doc.setFillColor(0, 0, 0); for (let r = 0; r < qr.n; r++) for (let k = 0; k < qr.n; k++) if (qr.isDark(r, k)) doc.rect(x0 + k * u, y0 + r * u, u + 0.02, u + 0.02, "F"); }
+    // column header
+    doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, HEADY, W - 2 * M, 7);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(20);
+    doc.text("Test Name", M + 2.5, HEADY + 4.8); doc.text("Results", M + 92 + 15, HEADY + 4.8, { align: "center" }); doc.text("Units", M + 122 + 13, HEADY + 4.8, { align: "center" }); doc.text("Reference Range", M + 150, HEADY + 4.8);
+  };
+  pageTop();
+  let y = Y0, lastCat = null;
+  const room = need => { if (y + need > LIMIT) { doc.addPage(); pageTop(); y = Y0; } };
+  const refCell = x => {
+    if (x.ref && String(x.ref).trim()) return String(x.ref);
+    const hasF = num(x.lowF) !== null || num(x.highF) !== null;
+    if (!hasF || g === "Male" || g === "Female") return refText(x, g || "Male");
+    const fmt = (lo, hi) => (num(lo) !== null && num(hi) !== null) ? lo + "-" + hi : (num(lo) !== null ? "> " + lo : "< " + hi);
+    return "M: " + fmt(x.low, x.high) + "\nF: " + fmt(num(x.lowF) !== null ? x.lowF : x.low, num(x.highF) !== null ? x.highF : x.high);
+  };
+  filled.forEach(({ t, rows }) => {
+    const cat = (t.category || "").toUpperCase();
+    if (cat && cat !== lastCat) {
+      if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
+      room(18);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(20); doc.text(cat, W / 2, y + 2.5, { align: "center" });
+      y += 5.5; lastCat = cat;
+    }
+    const flags = rows.map(x => flagOf(x, g, x.value));
+    const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
+    const body = [];
+    if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fontStyle: "bold", fontSize: 9, textColor: [12, 72, 66] } }]);
+    rows.forEach((x, i) => body.push([x.name, String(x.value), x.unit || "", refCell(x)]));
+    room(12);
+    doc.autoTable({
+      startY: y, margin: { top: Y0, left: M, right: M, bottom: H - LIMIT }, theme: "plain",
+      body, tableLineWidth: 0.3, tableLineColor: [40, 40, 40],
+      styles: { font: "helvetica", fontSize: 9.2, textColor: 20, cellPadding: { top: 1.4, bottom: 1.4, left: 2.5, right: 2 }, valign: "middle" },
+      columnStyles: COLS,
+      didParseCell: d => { const i = d.row.index - (titled ? 1 : 0); if (d.section === "body" && d.column.index === 1 && i >= 0 && flags[i]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[i] === "L" ? [29, 78, 216] : [220, 20, 20]; } },
+      didDrawCell: d => {
+        const i = d.row.index - (titled ? 1 : 0);
+        if (d.section !== "body" || d.column.index !== 1 || i < 0 || !flags[i] || flags[i] === "A") return;
+        doc.setFont("helvetica", "bold"); doc.setFontSize(9.2);
+        const tw = doc.getTextWidth(String(rows[i].value)), cx = d.cell.x + d.cell.width / 2 - tw / 2 - 3.2, cy = d.cell.y + d.cell.height / 2;
+        if (flags[i] === "L") { doc.setFillColor(29, 78, 216); doc.triangle(cx - 1.4, cy - 1.1, cx + 1.4, cy - 1.1, cx, cy + 1.2, "F"); }
+        else { doc.setFillColor(220, 20, 20); doc.triangle(cx - 1.4, cy + 1.1, cx + 1.4, cy + 1.1, cx, cy - 1.2, "F"); }
+      },
+      willDrawPage: () => pageTop(), didDrawPage: () => pageTop()
+    });
+    y = doc.lastAutoTable.finalY + 3;
+    if (t.note && t.note.trim()) {
+      doc.setFont("helvetica", "italic"); doc.setFontSize(8.2); doc.setTextColor(60);
+      const nl = doc.splitTextToSize("Note: " + t.note.trim(), W - 2 * M);
+      room(nl.length * 3.6 + 2); doc.text(nl, M, y + 2); y += nl.length * 3.6 + 3; doc.setTextColor(20);
+    }
+    y += 2;
+  });
+  if (c.remarks && c.remarks.trim()) {
+    doc.setFontSize(9); const lines = doc.splitTextToSize(c.remarks.trim(), W - 2 * M);
+    room(8 + lines.length * 4.2);
+    doc.setFont("helvetica", "bold"); doc.setTextColor(20); doc.text("Remarks:", M, y + 2);
+    doc.setFont("helvetica", "normal"); doc.text(lines, M, y + 6.5); y += 8 + lines.length * 4.2;
+  }
+  room(8);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(40);
+  doc.text("---------- End of report ----------", W / 2, y + 3, { align: "center" });
+  // footer on every page
+  const bars = (() => { try { return window.code128 ? window.code128(String(c.regNo || c.id || "")).widths : null; } catch (e) { return null; } })();
+  const drawBarcode = (cx, yTop, hgt) => {
+    if (!bars) return; const total = bars.reduce((a, b) => a + b, 0) + 20, mod = Math.min(0.42, 62 / total), w = total * mod;
+    let x = cx - w / 2 + 10 * mod; doc.setFillColor(0, 0, 0);
+    bars.forEach((b, i) => { if (i % 2 === 0) doc.rect(x, yTop, b * mod, hgt, "F"); x += b * mod; });
+  };
+  const sig = (img, x, yy, right) => { if (!img) return; try { const wd = 30, ht = 11; doc.addImage(img, imgFmt(img), right ? x - wd : x, yy, wd, ht); } catch (e) { } };
+  const note1 = L.footer || "Note: Pathological Test have technical limitations. For any disparity repeated examination are required.";
+  const note2 = L.footer ? "" : "No legal liability is accepted. Clinical correlation is also requested.";
+  const pages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    if (opt.pre) {
+      drawBarcode(W / 2, H - BOT - 13, 8);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(30); doc.text("Page " + i + " of " + pages, W - M, H - BOT - 3, { align: "right" });
+      continue;
+    }
+    drawBarcode(W / 2, H - 40, 9);
+    sig(L.sigPath, M + 1, H - 41); sig(L.sigTech, W - M - 1, H - 41, true);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(20);
+    doc.text("Lab Incharge", M + 1, H - 26); doc.text(L.pathologist || "", M + 1, H - 22);
+    if (L.pathologistQual) { doc.setFont("helvetica", "normal"); doc.setFontSize(7.8); doc.text(L.pathologistQual, M + 1, H - 18.5); }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
+    const rt = [L.technicianQual, L.technician ? "(" + L.technician.toUpperCase() + ")" : "", "Lab Technician"].filter(Boolean);
+    rt.forEach((s, k) => doc.text(s, W - M - 1, H - 26 + (k - rt.length + 3) * 4, { align: "right" }));
+    doc.setFont("helvetica", "bold"); doc.setFontSize(6.6); doc.setTextColor(30);
+    doc.text(doc.splitTextToSize(note1, 120).slice(0, 2), M + 1, H - 13.5); if (note2) doc.text(note2, M + 1, H - 10.3);
+    doc.setFontSize(7); doc.text("Page " + i + " of " + pages, W / 2, H - 4.5, { align: "center" });
+    if (opt.band) { doc.setFillColor(...opt.band); doc.rect(0, H - 2.2, W, 2.2, "F"); }
+  }
+  saveFile(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc.output("blob"));
 }
 
 /* Classic report for pre-printed letterhead: typewriter font, boxed patient block,
@@ -1185,7 +1341,7 @@ function makeBillPDF(c, withLH) {
   if (withLH === undefined) withLH = defaultWithLH(L);
   const key = lhDesign(L), pre = pdfLayout(L);
   const TOP = withLH ? LH_DESIGNS[key].h + 6 : pre.top, BOT = withLH ? 16 : pre.bottom;
-  if (withLH) drawLetterhead(doc, L, key);
+  if (withLH) drawLetterhead(doc, L, key, "BILL");
   doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(30);
   doc.text("BILL / RECEIPT", W / 2, TOP + 4, { align: "center" });
   pdfPatientBox(doc, c, W, M, TOP + 8, [["Bill No", c.regNo], ["Date", fmtDT(c.createdAt)], ["Status", m.due > 0 ? "Balance due" : "Paid"], ["", ""]]);
@@ -1437,7 +1593,8 @@ views.expenses = {
 function lhPreview(k, L) {
   const nm = esc(L.name || "Your Lab Name"), tg = esc(L.tagline || "Pathology & Diagnostic Centre"), lg = labLogo(L), ini = lg ? `<img src="${lg}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:50%;background:#fff">` : esc((L.name || "L").trim().charAt(0).toUpperCase());
   const body = `<div class="pv-body"><i style="width:70%"></i><i></i><i style="width:85%"></i><i style="width:60%"></i></div>`;
-  const c = { classic: "#0b6e78", banner: "#17326e", elegant: "#801828", modern: "#16804a" }[k];
+  const c = { ribbon: "#10806e", classic: "#0b6e78", banner: "#17326e", elegant: "#801828", modern: "#16804a" }[k];
+  if (k === "ribbon") return `<div class="lhprev"><div class="pv-row" style="padding:7px 8px 3px"><span class="pv-logo" style="background:${c}">${ini}</span><div class="pv-t" style="text-align:center"><div class="pv-name" style="color:#0c4842;font-style:italic;text-transform:uppercase">${nm}</div></div>${L.badge24 !== false ? `<span class="pv-logo" style="background:#fff;border:2.5px solid #2478c8;color:#14509f;font-size:7px;font-style:italic">24</span>` : ""}</div><div style="position:relative;height:10px;margin:2px 4px 0"><div style="position:absolute;left:0;right:0;top:4px;height:5px;background:#168c78;border-radius:4px"></div><div style="position:absolute;left:12%;right:12%;top:0;height:8px;background:#b6e9d6"></div></div><div style="margin:0 auto;width:26%;height:5px;background:#6ecdaa"></div>${body}<div class="pv-foot" style="background:transparent;display:flex;justify-content:center"><span style="width:30%;height:5px;background:repeating-linear-gradient(90deg,#222 0 1px,#fff 1px 2px,#222 2px 4px,#fff 4px 5px)"></span></div></div>`;
   if (k === "classic") return `<div class="lhprev"><div style="height:5px;background:${c}"></div><div class="pv-row"><span class="pv-logo" style="background:${c}">${ini}</span><div class="pv-t"><div class="pv-name" style="color:${c}">${nm}</div><div class="pv-tag">${tg}</div></div><div class="pv-addr"><i></i><i></i><i></i></div></div><div style="border-top:2px solid ${c};border-bottom:1px solid ${c};height:2px;margin:0 8px"></div>${body}<div class="pv-foot" style="background:${c}"></div></div>`;
   if (k === "banner") return `<div class="lhprev"><div class="pv-row" style="background:${c};padding:8px"><span class="pv-logo" style="background:#fff;color:${c}">${ini}</span><div class="pv-t" style="text-align:center"><div class="pv-name" style="color:#fff">${nm}</div><div class="pv-tag" style="color:#cdd8f0">${tg}</div></div></div><div style="background:#e8eefa;height:9px;border-bottom:2px solid #d9820f"></div>${body}<div class="pv-foot" style="background:${c};border-top:2px solid #d9820f"></div></div>`;
   if (k === "elegant") return `<div class="lhprev"><div style="text-align:center;padding:8px 6px 4px"><div class="pv-name" style="color:${c};font-family:Georgia,serif;font-size:11px">${nm}</div><div class="pv-tag" style="font-family:Georgia,serif;font-style:italic">${tg}</div><div class="pv-addr" style="align-items:center;margin-top:3px"><i style="width:60%"></i></div></div><div style="border-top:2px solid ${c};border-bottom:1px solid ${c};height:2px;margin:0 8px;position:relative"><span style="position:absolute;left:50%;top:-5px;width:7px;height:7px;background:${c};transform:translateX(-50%) rotate(45deg);outline:3px solid #fff"></span></div>${body}<div style="border-top:1px solid ${c};border-bottom:2px solid ${c};height:2px;margin:6px 8px 4px"></div></div>`;
@@ -1446,10 +1603,10 @@ function lhPreview(k, L) {
 // A dummy CBC report used for "Preview sample" in Lab Settings.
 function sampleCase() {
   const t = S.tests.find(x => x.id === "cbc") || (window.DEFAULT_TESTS || []).find(x => x.id === "cbc") || S.tests[0];
-  const val = p => num(p.low) !== null && num(p.high) !== null ? String(r2((+p.low + +p.high) / 2)) : (p.options ? String(p.options).split(",")[0].trim() : "Normal");
+  const val = (p, i) => num(p.low) !== null && num(p.high) !== null ? String(r2(i === 0 ? +p.high * 1.15 : i === 2 ? +p.low * 0.9 : (+p.low + +p.high) / 2)) : (p.options ? String(p.options).split(",")[0].trim() : "Normal");
   return { id: "sample", regNo: "SAMPLE-001", createdAt: new Date().toISOString(), date: today(), status: "completed",
-    patient: { title: "Mr.", name: "Sample Patient", age: "35", ageUnit: "Years", gender: "Male", mobile: "9999999999", refDoctor: "Dr. Self" },
-    tests: t ? [{ ...caseTest(t, 0), params: (t.params || []).map(p => ({ ...p, value: val(p) })) }] : [], remarks: "" };
+    patient: { title: "Mr.", name: "Sample Patient", age: "35", ageUnit: "Years", gender: "Male", mobile: "9999999999", refDoctor: "Self", address: "Main Road" }, sampleColl: "At Lab",
+    tests: t ? [{ ...caseTest(t, 0), params: (t.params || []).map((p, i) => ({ ...p, value: val(p, i) })) }] : [], remarks: "" };
 }
 
 /* ---------------- settings ---------------- */
@@ -1469,19 +1626,30 @@ views.settings = {
         <h2 style="margin-top:8px">Signatures</h2>
         <div class="row">${f("pathologist", "Pathologist name", "Dr. …")}${f("pathologistQual", "Pathologist qualification", "MBBS, MD (Pathology)")}</div>
         <div class="row">${f("technician", "Technician name", "")}${f("technicianQual", "Technician qualification", "DMLT")}</div>
-        ${f("footer", "Footer note on reports", "This report is for the use of the referring doctor. Please correlate clinically.")}
+        <div class="row">
+          <div class="sigup"><span class="small muted">Lab Incharge signature (optional)</span><div class="sigbox" id="sigPathBox">${L.sigPath ? `<img src="${L.sigPath}" alt="">` : "No signature"}</div><div class="actions"><label class="btn ghost sm" for="s_sigPath" style="cursor:pointer">Upload</label><input id="s_sigPath" type="file" accept="image/*" style="display:none"><button class="btn ghost sm" type="button" data-sigclr="sigPath">Remove</button></div></div>
+          <div class="sigup"><span class="small muted">Technician signature (optional)</span><div class="sigbox" id="sigTechBox">${L.sigTech ? `<img src="${L.sigTech}" alt="">` : "No signature"}</div><div class="actions"><label class="btn ghost sm" for="s_sigTech" style="cursor:pointer">Upload</label><input id="s_sigTech" type="file" accept="image/*" style="display:none"><button class="btn ghost sm" type="button" data-sigclr="sigTech">Remove</button></div></div>
+        </div>
+        <p class="small muted" style="margin:0">Sign on white paper with a dark pen, take a photo, crop it close and upload.</p>
+        ${f("footer", "Footer note on reports (leave empty for the standard note)", "Note: Pathological Test have technical limitations. For any disparity repeated examination are required.")}
         <h2 style="margin-top:8px">Logo</h2>
         <div class="logo-row">
           <div class="logo-box" id="logoBox">${labLogo(L) ? `<img src="${labLogo(L)}" alt="Logo">` : "No logo"}</div>
           <div class="stack" style="gap:8px">
             <div class="actions"><label class="btn ghost" for="s_logoFile" style="cursor:pointer">Upload your logo</label><input id="s_logoFile" type="file" accept="image/*" style="display:none"><button class="btn ghost" id="s_logoDef" type="button">Use default logo</button></div>
             <label for="s_noLogo" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="s_noLogo" type="checkbox" style="width:auto" ${L.noLogo ? "checked" : ""}> Don't print a logo</label>
-            <span class="small muted">A square or round logo works best (JPG or PNG). It prints on all 4 letterheads and shows in the menu.</span>
+            <span class="small muted">A square or round logo works best (JPG or PNG). It prints on every letterhead design and shows in the menu.</span>
           </div>
+        </div>
+        <h2 style="margin-top:8px">Report style</h2>
+        <div class="pmode">
+          <label class="lhopt"><input type="radio" name="rs" value="modern" ${L.reportStyle !== "classic" ? "checked" : ""}><div><b>Modern</b><small>Boxed table, QR code, barcode, ▲▼ for high/low, signatures at the bottom</small></div></label>
+          <label class="lhopt"><input type="radio" name="rs" value="classic" ${L.reportStyle === "classic" ? "checked" : ""}><div><b>Classic typewriter</b><small>Old style report with typewriter font</small></div></label>
         </div>
         <h2 style="margin-top:8px">Letterhead design</h2>
         <p class="small muted" style="margin:-6px 0 0">Used when you print on plain A4 paper. Pick one. Your lab name, tagline, address, phone, signatures and footer above are filled in automatically.</p>
         <div class="lhgrid" id="lhgrid">${Object.keys(LH_DESIGNS).map(k => `<label class="lhcard ${k === lhDesign(L) ? "on" : ""}"><input type="radio" name="lhd" value="${k}" ${k === lhDesign(L) ? "checked" : ""}>${lhPreview(k, L)}<b>${esc(LH_DESIGNS[k].name)}</b></label>`).join("")}</div>
+        <label for="s_badge" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="s_badge" type="checkbox" style="width:auto" ${L.badge24 !== false ? "checked" : ""}> Show "24 Hour Emergency Service" badge (Ribbon design)</label>
         <div class="actions"><button class="btn ghost" id="s_prevLH" type="button">Preview sample – with letterhead</button><button class="btn ghost" id="s_prevPlain" type="button">Preview sample – without letterhead</button></div>
         <h2 style="margin-top:8px">Printing</h2>
         <p class="small muted" style="margin:-6px 0 0">Every patient page has both report buttons (with and without letterhead). This choice is used for the bill.</p>
@@ -1508,6 +1676,23 @@ views.settings = {
     $$("input[name=lhd]").forEach(i => i.addEventListener("change", () => { dirty = true; $$(".lhcard").forEach(c => c.classList.toggle("on", c.contains(i) && i.checked)); }));
     $$("input[name=pm]").forEach(i => i.addEventListener("change", () => dirty = true));
     let logoDraft = S.lab.logo || "";
+    const sigDraft = { sigPath: S.lab.sigPath || "", sigTech: S.lab.sigTech || "" };
+    const showSig = k => { $("#" + k + "Box").innerHTML = sigDraft[k] ? `<img src="${sigDraft[k]}" alt="">` : "No signature"; };
+    ["sigPath", "sigTech"].forEach(k => {
+      $("#s_" + k).onchange = e => {
+        const f = e.target.files[0]; if (!f) return;
+        if (!/^image\//.test(f.type)) { toast("Choose an image file (JPG or PNG).", "err"); return; }
+        const rd = new FileReader();
+        rd.onload = () => { const im = new Image(); im.onload = () => {
+          const k2 = Math.min(1, 480 / im.width, 180 / im.height), w = Math.max(1, Math.round(im.width * k2)), hh = Math.max(1, Math.round(im.height * k2));
+          const cv = document.createElement("canvas"); cv.width = w; cv.height = hh; const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, hh); x.drawImage(im, 0, 0, w, hh);
+          sigDraft[k] = cv.toDataURL("image/jpeg", 0.9); dirty = true; showSig(k); toast("Signature added. Press Save settings.");
+        }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
+        rd.readAsDataURL(f);
+      };
+    });
+    $$("[data-sigclr]").forEach(b => b.onclick = () => { sigDraft[b.dataset.sigclr] = ""; dirty = true; showSig(b.dataset.sigclr); });
+    $$("input[name=rs]").forEach(i => i.addEventListener("change", () => dirty = true));
     const showLogo = () => { const u = $("#s_noLogo").checked ? "" : (logoDraft || window.DEFAULT_LOGO || ""); $("#logoBox").innerHTML = u ? `<img src="${u}" alt="Logo">` : "No logo"; };
     $("#s_noLogo").addEventListener("change", showLogo);
     $("#s_logoDef").onclick = () => { logoDraft = ""; $("#s_noLogo").checked = false; dirty = true; showLogo(); toast("Default logo selected. Press Save settings."); };
@@ -1523,7 +1708,7 @@ views.settings = {
       }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
       rd.readAsDataURL(f);
     };
-    const formLab = () => { const x = { ...S.lab }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "classic"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
+    const formLab = () => { const x = { ...S.lab }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "classic"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.sigPath = sigDraft.sigPath; x.sigTech = sigDraft.sigTech; x.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; x.badge24 = $("#s_badge").checked; x.newPagePerDept = $("#s_newPage").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
     $("#s_prevLH").onclick = () => makeReportPDF(sampleCase(), true, formLab());
     $("#s_prevPlain").onclick = () => makeReportPDF(sampleCase(), false, formLab());
     $("#s_save").onclick = async () => {
@@ -1532,6 +1717,8 @@ views.settings = {
       L.letterhead = ($("input[name=pm]:checked") || {}).value !== "plain";
       L.lhDesign = ($("input[name=lhd]:checked") || {}).value || "classic";
       L.logo = logoDraft; L.noLogo = $("#s_noLogo").checked;
+      L.sigPath = sigDraft.sigPath; L.sigTech = sigDraft.sigTech;
+      L.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; L.badge24 = $("#s_badge").checked;
       L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 70));
       L.lhBottom = Math.min(120, Math.max(10, num($("#s_lhBottom").value) ?? 40));
       L.newPagePerDept = $("#s_newPage").checked;
