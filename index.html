@@ -331,6 +331,9 @@ body.pub{background:var(--bg)}
 b.high{color:#d21414}b.low{color:#1d4ed8}
 .pub td,.pub th{padding:8px 6px}
 .pubgrid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.kitgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 12px;margin-top:8px;max-height:260px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:10px}
+.kitchk{flex-direction:row!important;align-items:center;gap:8px;color:var(--ink)!important;font-size:13.5px!important;font-weight:500!important}
+.kitchk input{width:auto}
 .hello{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:2px}
 body.auth .topbar{display:none}
 body.auth #banner,body.auth #view{padding:0}
@@ -364,6 +367,7 @@ body.auth #banner,body.auth #view{padding:0}
       <div class="navsec">Lab</div>
       <a href="#tests" data-r="tests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7 15h10"/></svg><span>Tests &amp; Rates</span></a>
       <a href="#doctors" data-r="doctors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></svg><span>Doctors</span></a>
+      <a href="#stock" data-r="stock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span>Stock / Kits</span></a>
       <div class="navsec">Business</div>
       <a href="#summary" data-r="summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary</span></a>
       <a href="#expenses" data-r="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Expenses</span></a>
@@ -420,7 +424,7 @@ function confirmBox(msg, ok = "Delete") {
 }
 
 /* ---------------- state ---------------- */
-const S = { app:{}, db:null, dl:null, user:null, isAdmin:false, license:null, licState:"loading", profile:{}, adm:null, cases:[], tests:[], packages:[], doctors:[], expenses:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
+const S = { app:{}, db:null, dl:null, user:null, isAdmin:false, license:null, licState:"loading", profile:{}, adm:null, cases:[], tests:[], packages:[], doctors:[], expenses:[], items:[], stockin:[], stocklog:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
 let dirty = false;
 const lp = path => "labs/" + S.user.uid + "/" + path; // every lab keeps its own data
 const LIVE_LIMIT = 300; // keeps Firebase free-plan reads low
@@ -561,7 +565,7 @@ function renderBanner() {
 }
 function onData() {
   const r = cur();
-  if (dirty && ["register", "case", "test", "package", "settings", "activate", "doctors", "expenses"].includes(r.name)) { renderBanner(); return; }
+  if (dirty && ["register", "case", "test", "package", "settings", "activate", "doctors", "expenses", "stock"].includes(r.name)) { renderBanner(); return; }
   if (r.name === "cases" && $("#caseRows")) { renderCaseRows(); renderBanner(); return; }
   if (r.name === "summary") { renderBanner(); return; }
   render();
@@ -618,6 +622,7 @@ views.dashboard = {
         ${kpiI("clock", "c4", "Reports pending", pending.length, pending.length ? "Results to enter" : "All done", pending.length ? "alert" : "")}
         ${kpiI("alert", "c5", "Total dues", inr(dues), dueN + " patient" + (dueN === 1 ? "" : "s"), dues > 0 ? "alert" : "")}
       </div>
+      ${(() => { const l = lowItems(); return l.length ? `<div class="banner" style="margin-bottom:14px">⚠️ <b>Low stock:</b> ${l.slice(0, 5).map(x => esc(x.name)).join(", ")}${l.length > 5 ? " +" + (l.length - 5) + " more" : ""} · <a href="#stock" style="color:inherit;font-weight:700">Open Stock</a></div>` : ""; })()}
       <div class="quick">
         <a href="#register">${ic("plus", "c1")}<div>New patient<small>Register &amp; bill</small></div></a>
         <a href="#cases">${ic("file", "c2")}<div>Enter results<small>${pending.length} pending</small></div></a>
@@ -962,7 +967,7 @@ views.case = {
     $("#c_rem").oninput = e => { dirty = true; cw.remarks = e.target.value; };
     const saveCase = async (msg) => { const ok = await put("cases/" + cw.id, stripId(cw)); if (ok) { dirty = false; if (msg) toast(msg); } return ok; };
     $("#c_save") && ($("#c_save").onclick = () => saveCase("Draft saved"));
-    $("#c_done").onclick = async () => { if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase("Report saved and marked ready")) render(); };
+    $("#c_done").onclick = async () => { if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase("Report saved and marked ready")) { await deductStock(cw); render(); } };
     $("#c_reopen") && ($("#c_reopen").onclick = async () => { cw.status = "pending"; if (await saveCase("Marked as pending")) render(); });
     const linkNow = async () => { if (dirty) { if (!(await saveCase())) return null; } const url = await publishReport(cw, saveCase); if (!url) toast("Online report link is off. Publish the latest Firestore rules (see README) to turn on QR links.", "err"); return url; };
     const pdfWith = async lh => { const url = await linkNow(); if (url === null) return; makeReportPDF(cw, lh, undefined, url); };
@@ -1647,6 +1652,185 @@ views.expenses = {
   }
 };
 
+/* ---------------- stock / kits ----------------
+   items/{id}:    { name, testsPerKit, perTest, testIds[], minKits, addedTests, usedTests }
+   stockin/{id}:  purchase { itemId, date, kits, tests, cost, supplier, batch, expiry }
+   stocklog/{id}: usage    { itemId, tests, date, type: report|waste, regNo, caseId, note }
+   Tests left = addedTests − usedTests (kept as counters so no history has to be read). */
+const inc = n => firebase.firestore.FieldValue.increment(n);
+const itemLeft = it => r2((+it.addedTests || 0) - (+it.usedTests || 0));
+const itemKits = it => (+it.testsPerKit > 0 ? itemLeft(it) / +it.testsPerKit : 0);
+function itemStats(it) {
+  const buys = S.stockin.filter(x => x.itemId === it.id), tests = buys.reduce((a, x) => a + (+x.tests || 0), 0), cost = buys.reduce((a, x) => a + (+x.cost || 0), 0);
+  const perTest = tests > 0 ? cost / tests : 0;
+  const since = ymd(new Date(Date.now() - 30 * 864e5));
+  const used30 = S.stocklog.filter(x => x.itemId === it.id && x.date >= since).reduce((a, x) => a + (+x.tests || 0), 0);
+  const left = itemLeft(it), kits = itemKits(it), days = used30 > 0 ? Math.floor(left / (used30 / 30)) : null;
+  const status = left <= 0 ? "out" : (kits < (+it.minKits || 0) || (days !== null && days < 7)) ? "low" : "ok";
+  const soon = ymd(new Date(Date.now() + 30 * 864e5));
+  const expiring = left > 0 ? buys.filter(x => x.expiry && x.expiry <= soon).sort((a, b) => a.expiry.localeCompare(b.expiry))[0] : null;
+  return { perTest, used30, left, kits, days, status, expiring, lastBuy: buys[0] };
+}
+const lowItems = () => S.items.filter(it => itemStats(it).status !== "ok");
+// Called once when a report is marked ready: takes the linked kits out of stock.
+async function deductStock(cw) {
+  try {
+    if (cw.stockDone || !S.items.length || !S.db) return;
+    const use = {};
+    (cw.tests || []).forEach(t => S.items.forEach(it => { if ((it.testIds || []).includes(t.testId)) use[it.id] = (use[it.id] || 0) + (+it.perTest || 1); }));
+    const ids = Object.keys(use); if (!ids.length) return;
+    const b = S.db.batch(), now = new Date().toISOString();
+    ids.forEach(id => { b.update(S.db.doc(lp("items/" + id)), { usedTests: inc(use[id]) }); b.set(S.db.doc(lp("stocklog/" + newId())), { itemId: id, tests: use[id], date: today(), type: "report", regNo: cw.regNo || "", caseId: cw.id, createdAt: now }); });
+    b.update(S.db.doc(lp("cases/" + cw.id)), { stockDone: true });
+    await b.commit(); cw.stockDone = true;
+    toast("Stock updated: " + ids.map(id => (S.items.find(x => x.id === id) || {}).name + " −" + use[id]).join(", "));
+    const low = ids.map(id => S.items.find(x => x.id === id)).filter(it => it && itemLeft(it) - use[it.id] <= 0);
+    if (low.length) setTimeout(() => toast("Out of stock: " + low.map(x => x.name).join(", "), "err"), 1800);
+  } catch (e) { console.warn("deductStock", e); toast("Report saved, but stock could not be updated: " + errMsg(e), "err"); }
+}
+let stockUI = { form: null, itemId: null, tab: "buy" };
+const WASTE_REASONS = ["Wastage / spilled", "Repeat test", "Quality control (QC)", "Expired", "Damaged", "Other"];
+views.stock = {
+  html() {
+    const st = S.items.map(it => ({ it, s: itemStats(it) }));
+    const ms = ymd(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+    const buyMonth = S.stockin.filter(x => x.date >= ms).reduce((a, x) => a + (+x.cost || 0), 0);
+    const value = st.reduce((a, x) => a + Math.max(0, x.s.left) * x.s.perTest, 0);
+    const low = st.filter(x => x.s.status !== "ok"), exp = st.filter(x => x.s.expiring);
+    const it = stockUI.itemId ? S.items.find(x => x.id === stockUI.itemId) : null;
+    const tName = id => { const t = S.tests.find(x => x.id === id) || {}; return t.code || t.name || id; };
+    const iName = id => (S.items.find(x => x.id === id) || {}).name || "(deleted kit)";
+    const pill = s => s === "out" ? `<span class="pill due">Out of stock</span>` : s === "low" ? `<span class="pill pending">Low</span>` : `<span class="pill completed">OK</span>`;
+    let form = "";
+    if (stockUI.form === "item") {
+      const x = it || { testsPerKit: "", perTest: 1, minKits: 1, testIds: [] };
+      form = `<section class="card form" style="margin-bottom:16px"><h2>${it ? "Edit kit" : "Add new kit / reagent"}</h2>
+        <div class="row">
+          <label for="k_name">Kit name *<input id="k_name" value="${esc(x.name || "")}" placeholder="e.g. Glucose kit (GOD-POD) 500 ml"></label>
+          <label for="k_tpk">Tests in one kit *<input id="k_tpk" type="number" min="1" step="any" value="${esc(x.testsPerKit)}" placeholder="e.g. 500"></label>
+        </div>
+        <div class="row">
+          <label for="k_per">Used per test<input id="k_per" type="number" min="0.01" step="any" value="${esc(x.perTest ?? 1)}"></label>
+          <label for="k_min">Warn when kits left below<input id="k_min" type="number" min="0" step="any" value="${esc(x.minKits ?? 1)}"></label>
+          ${it ? "" : `<label for="k_open">Stock you have now (kits)<input id="k_open" type="number" min="0" step="any" placeholder="e.g. 1.5"></label>`}
+        </div>
+        <div><span class="small muted">Which tests use this kit? Stock goes down by one test each time one of these reports is marked ready.</span>
+          <div class="kitgrid">${S.tests.map(t => `<label class="kitchk"><input type="checkbox" value="${esc(t.id)}" ${(x.testIds || []).includes(t.id) ? "checked" : ""}> ${esc(t.name)}</label>`).join("")}</div></div>
+        <div class="actions"><button class="btn" id="k_save" type="button">${it ? "Save changes" : "Add kit"}</button><button class="btn ghost" id="k_cancel" type="button">Cancel</button></div></section>`;
+    } else if (stockUI.form === "in") {
+      form = `<section class="card form" style="margin-bottom:16px"><h2>Add stock (kit purchase)</h2>
+        <div class="row">
+          <label for="b_item">Kit *<select id="b_item">${S.items.map(x => `<option value="${esc(x.id)}" ${x.id === stockUI.itemId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+          <label for="b_date">Date<input id="b_date" type="date" value="${today()}"></label>
+        </div>
+        <div class="row">
+          <label for="b_kits">Number of kits *<input id="b_kits" type="number" min="0" step="any" placeholder="e.g. 2"></label>
+          <label for="b_cost">Total price paid (₹)<input id="b_cost" type="number" min="0" step="any" placeholder="e.g. 1800"></label>
+          <label for="b_sup">Supplier<input id="b_sup" list="supList" placeholder="e.g. Sharma Medical Agency"></label>
+        </div>
+        <datalist id="supList">${[...new Set(S.stockin.map(x => x.supplier).filter(Boolean))].map(s => `<option value="${esc(s)}">`).join("")}</datalist>
+        <div class="row">
+          <label for="b_batch">Batch / Lot no.<input id="b_batch"></label>
+          <label for="b_exp">Expiry date<input id="b_exp" type="date"></label>
+        </div>
+        <div class="small muted" id="b_calc"></div>
+        <label for="b_expense" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="b_expense" type="checkbox" style="width:auto" checked> Also add this amount to Expenses (Reagents / kits)</label>
+        <div class="actions"><button class="btn" id="b_save" type="button">Add stock</button><button class="btn ghost" id="k_cancel" type="button">Cancel</button></div></section>`;
+    } else if (stockUI.form === "use") {
+      form = `<section class="card form" style="margin-bottom:16px"><h2>Take out stock (wastage, repeat, QC)</h2>
+        <p class="small muted" style="margin:-6px 0 0">Reports take stock out automatically. Use this only for extra use.</p>
+        <div class="row">
+          <label for="u_item">Kit<select id="u_item">${S.items.map(x => `<option value="${esc(x.id)}" ${x.id === stockUI.itemId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+          <label for="u_n">Number of tests *<input id="u_n" type="number" min="0" step="any" placeholder="e.g. 5"></label>
+          <label for="u_r">Reason<select id="u_r">${WASTE_REASONS.map(x => `<option>${esc(x)}</option>`).join("")}</select></label>
+        </div>
+        <label for="u_note">Note<input id="u_note"></label>
+        <div class="actions"><button class="btn" id="u_save" type="button">Take out</button><button class="btn ghost" id="k_cancel" type="button">Cancel</button></div></section>`;
+    }
+    const days = d => d === null ? "—" : d > 365 ? "1 yr+" : d + " days";
+    return `<div class="top"><div><h1>Stock / Kits</h1><div class="sub">Kits go down automatically when a report is marked ready</div></div>
+        <div class="actions">${S.items.length ? `<button class="btn ghost" id="s_use" type="button">Wastage / extra use</button><button class="btn ghost" id="s_in" type="button">+ Add stock</button>` : ""}<button class="btn" id="s_new" type="button">+ New kit</button></div></div>
+      ${low.length ? `<div class="banner" style="margin-bottom:14px">⚠️ <b>${low.length} kit${low.length > 1 ? "s" : ""} need ordering:</b> ${low.map(x => esc(x.it.name)).join(", ")}</div>` : ""}
+      <div class="kpis">
+        ${kpiI("flask", "c1", "Kits tracked", S.items.length, S.items.length ? "Linked to your tests" : "Add your first kit")}
+        ${kpiI("alert", "c5", "Low / out of stock", low.length, low.length ? "Order soon" : "All good", low.length ? "alert" : "")}
+        ${kpiI("clock", "c4", "Expiring in 30 days", exp.length, exp.length ? "Use these first" : "None", exp.length ? "alert" : "")}
+        ${kpiI("wallet", "c3", "Stock value", inr(Math.round(value)), "Tests left × cost per test")}
+        ${kpiI("bill", "c2", "Kits bought this month", inr(buyMonth), S.stockin.filter(x => x.date >= ms).length + " purchases")}
+      </div>
+      ${form}
+      <section class="card" style="margin-bottom:16px"><h2>Your kits</h2>
+        ${S.items.length ? `<div class="tbl-wrap"><table><thead><tr><th>Kit</th><th>Used for</th><th class="num">Tests left</th><th class="num">Kits left</th><th class="num">Cost / test</th><th class="num">Used (30 days)</th><th class="num">Will last</th><th>Status</th><th></th></tr></thead><tbody>
+        ${st.map(({ it, s }) => `<tr><td style="min-width:190px"><b>${esc(it.name)}</b><div class="small muted">${+it.testsPerKit || 0} tests per kit${s.expiring ? ` · <span style="color:var(--high,#b42318)">expires ${esc(fmtDate(s.expiring.expiry))}</span>` : ""}</div></td>
+          <td class="small">${(it.testIds || []).map(tName).map(esc).join(", ") || `<span class="muted">No test linked</span>`}</td>
+          <td class="num"><b>${s.left}</b></td><td class="num">${s.kits > 0 && s.kits < 0.1 ? "&lt;0.1" : s.kits.toFixed(1)}</td><td class="num">${s.perTest ? "₹" + s.perTest.toFixed(2) : "—"}</td><td class="num">${s.used30}</td><td class="num">${days(s.days)}</td><td>${pill(s.status)}</td>
+          <td><div class="actions" style="flex-wrap:nowrap"><button class="btn sm" data-in="${esc(it.id)}">+ Stock</button><button class="btn ghost sm" data-use="${esc(it.id)}">Use</button><button class="btn ghost sm" data-edit="${esc(it.id)}">Edit</button><button class="btn danger sm" data-del="${esc(it.id)}">Delete</button></div></td></tr>`).join("")}
+        </tbody></table></div>` : `<div class="empty">No kits yet. Click <b>+ New kit</b>, give its name (e.g. "Glucose kit"), how many tests one kit does (e.g. 500) and tick the tests that use it (FBS, PPBS, RBS). Then every time one of those reports is marked ready, stock goes down by itself.</div>`}
+      </section>
+      <section class="card">
+        <div class="top" style="margin-bottom:8px"><h2 style="margin:0">History</h2><div class="seg"><button data-tab="buy" class="${stockUI.tab === "buy" ? "on" : ""}">Purchases</button><button data-tab="use" class="${stockUI.tab === "use" ? "on" : ""}">Usage</button></div></div>
+        ${stockUI.tab === "buy" ? (S.stockin.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Kit</th><th class="num">Kits</th><th class="num">Price</th><th class="num">Per kit</th><th>Supplier</th><th>Batch</th><th>Expiry</th><th></th></tr></thead><tbody>${S.stockin.slice(0, 100).map(x => `<tr><td class="small">${esc(fmtDate(x.date))}</td><td>${esc(iName(x.itemId))}</td><td class="num">${+x.kits}</td><td class="num">${inr(x.cost || 0)}</td><td class="num">${x.kits > 0 && x.cost ? inr(Math.round(x.cost / x.kits)) : "—"}</td><td class="small">${esc(x.supplier || "")}</td><td class="small">${esc(x.batch || "")}</td><td class="small">${x.expiry ? esc(fmtDate(x.expiry)) : ""}</td><td><button class="btn danger sm" data-bdel="${esc(x.id)}">Delete</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No purchases added yet.</div>`)
+        : (S.stocklog.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Kit</th><th class="num">Tests</th><th>Reason</th><th></th></tr></thead><tbody>${S.stocklog.slice(0, 150).map(x => `<tr><td class="small">${esc(fmtDate(x.date))}</td><td>${esc(iName(x.itemId))}</td><td class="num">−${+x.tests}</td><td class="small">${x.type === "report" ? "Report " + esc(x.regNo || "") : esc(x.reason || "Wastage") + (x.note ? " · " + esc(x.note) : "")}</td><td><button class="btn ghost sm" data-ldel="${esc(x.id)}" title="Put these tests back into stock">Undo</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No usage yet. It appears here when reports are marked ready.</div>`)}
+      </section>`;
+  },
+  bind() {
+    const open = (form, id) => { dirty = false; stockUI.form = form; stockUI.itemId = id || null; render(); window.scrollTo(0, 0); };
+    $("#s_new").onclick = () => open("item");
+    $("#s_in") && ($("#s_in").onclick = () => open("in"));
+    $("#s_use") && ($("#s_use").onclick = () => open("use"));
+    $$("[data-in]").forEach(b => b.onclick = () => open("in", b.dataset.in));
+    $$("[data-use]").forEach(b => b.onclick = () => open("use", b.dataset.use));
+    $$("[data-edit]").forEach(b => b.onclick = () => open("item", b.dataset.edit));
+    $$("[data-tab]").forEach(b => b.onclick = () => { stockUI.tab = b.dataset.tab; render(); });
+    $("#k_cancel") && ($("#k_cancel").onclick = () => open(null));
+    $$("#view .form input, #view .form select").forEach(i => i.addEventListener("input", () => dirty = true));
+    const batchGo = async (fn, msg) => { try { const b = S.db.batch(); fn(b); await b.commit(); dirty = false; stockUI.form = null; toast(msg); render(); } catch (e) { toast(errMsg(e), "err"); } };
+    $("#k_save") && ($("#k_save").onclick = async () => {
+      const name = $("#k_name").value.trim(), tpk = +$("#k_tpk").value, per = +$("#k_per").value || 1, min = Math.max(0, +$("#k_min").value || 0);
+      const testIds = $$(".kitchk input:checked").map(x => x.value);
+      if (!name) { toast("Enter the kit name.", "err"); return; }
+      if (!(tpk > 0)) { toast("Enter how many tests one kit does.", "err"); return; }
+      if (stockUI.itemId) {
+        try { await S.db.doc(lp("items/" + stockUI.itemId)).set({ name, testsPerKit: tpk, perTest: per, minKits: min, testIds }, { merge: true }); dirty = false; stockUI.form = null; toast("Kit saved"); render(); } catch (e) { toast(errMsg(e), "err"); }
+        return;
+      }
+      if (S.items.some(x => x.name.toLowerCase() === name.toLowerCase())) { toast("A kit with this name already exists.", "err"); return; }
+      const open = Math.max(0, +($("#k_open") || {}).value || 0);
+      if (await put("items/" + newId(), { name, testsPerKit: tpk, perTest: per, minKits: min, testIds, addedTests: r2(open * tpk), usedTests: 0, createdAt: new Date().toISOString() })) { dirty = false; stockUI.form = null; toast("Kit added"); render(); }
+    });
+    const calc = () => { const x = S.items.find(i => i.id === $("#b_item").value), k = +$("#b_kits").value || 0, c = +$("#b_cost").value || 0; if (!x || !k) { $("#b_calc").textContent = ""; return; } const t = k * (+x.testsPerKit || 0); $("#b_calc").textContent = "Adds " + t + " tests" + (c ? " · ₹" + (c / k).toFixed(0) + " per kit · ₹" + (t ? (c / t).toFixed(2) : 0) + " per test" : ""); };
+    if ($("#b_item")) { ["#b_item", "#b_kits", "#b_cost"].forEach(s => $(s).addEventListener("input", calc)); }
+    $("#b_save") && ($("#b_save").onclick = () => {
+      const x = S.items.find(i => i.id === $("#b_item").value), kits = +$("#b_kits").value || 0, cost = r2(+$("#b_cost").value || 0);
+      if (!x) { toast("Choose a kit.", "err"); return; }
+      if (!(kits > 0)) { toast("Enter the number of kits.", "err"); return; }
+      const tests = r2(kits * (+x.testsPerKit || 0)), date = $("#b_date").value || today(), now = new Date().toISOString(), sup = $("#b_sup").value.trim();
+      batchGo(b => {
+        b.set(S.db.doc(lp("stockin/" + newId())), clean({ itemId: x.id, date, kits, tests, cost, supplier: sup, batch: $("#b_batch").value.trim(), expiry: $("#b_exp").value || "", createdAt: now }));
+        b.update(S.db.doc(lp("items/" + x.id)), { addedTests: inc(tests) });
+        if (cost > 0 && $("#b_expense").checked) b.set(S.db.doc(lp("expenses/" + newId())), { date, amount: cost, category: "Reagents / kits", note: x.name + " × " + kits + (sup ? " (" + sup + ")" : ""), createdAt: now });
+      }, "Stock added: " + x.name + " +" + kits + " kit" + (kits === 1 ? "" : "s"));
+    });
+    $("#u_save") && ($("#u_save").onclick = () => {
+      const x = S.items.find(i => i.id === $("#u_item").value), n = r2(+$("#u_n").value || 0);
+      if (!x || !(n > 0)) { toast("Enter the number of tests.", "err"); return; }
+      batchGo(b => {
+        b.set(S.db.doc(lp("stocklog/" + newId())), { itemId: x.id, tests: n, date: today(), type: "waste", reason: $("#u_r").value, note: $("#u_note").value.trim(), createdAt: new Date().toISOString() });
+        b.update(S.db.doc(lp("items/" + x.id)), { usedTests: inc(n) });
+      }, x.name + ": " + n + " tests taken out");
+    });
+    $$("[data-del]").forEach(b => b.onclick = async () => { const x = S.items.find(i => i.id === b.dataset.del); if (!(await confirmBox("Delete kit \"" + x.name + "\"? Its stock count will be removed. Purchase history stays."))) return; if (await del("items/" + x.id)) toast("Kit deleted"); });
+    $$("[data-bdel]").forEach(b => b.onclick = async () => {
+      const x = S.stockin.find(i => i.id === b.dataset.bdel); if (!(await confirmBox("Delete this purchase? Its " + x.tests + " tests will be removed from stock. (Any expense entry stays; delete it in Expenses if needed.)"))) return;
+      batchGo(bb => { bb.delete(S.db.doc(lp("stockin/" + x.id))); if (S.items.some(i => i.id === x.itemId)) bb.update(S.db.doc(lp("items/" + x.itemId)), { addedTests: inc(-(+x.tests || 0)) }); }, "Purchase deleted");
+    });
+    $$("[data-ldel]").forEach(b => b.onclick = async () => {
+      const x = S.stocklog.find(i => i.id === b.dataset.ldel); if (!(await confirmBox("Put " + x.tests + " tests back into stock?", "Put back"))) return;
+      batchGo(bb => { bb.delete(S.db.doc(lp("stocklog/" + x.id))); if (S.items.some(i => i.id === x.itemId)) bb.update(S.db.doc(lp("items/" + x.itemId)), { usedTests: inc(-(+x.tests || 0)) }); }, "Tests put back into stock");
+    });
+  }
+};
+
 /* ---------------- online report (opened by scanning the QR code) ---------------- */
 const reportUrl = id => location.origin + location.pathname.replace(/[^/]*$/, "") + "?r=" + id;
 const newToken = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join(""); };
@@ -2140,7 +2324,7 @@ render();
   let unsubs = [], timer = null;
   auth.onAuthStateChanged(user => {
     unsubs.forEach(u => u()); unsubs = []; clearTimeout(timer);
-    S.user = user; S.cases = []; S.tests = []; S.packages = []; S.doctors = []; S.expenses = []; S.lab = {}; S.got = { cases: false, tests: false, lab: false };
+    S.user = user; S.cases = []; S.tests = []; S.packages = []; S.doctors = []; S.expenses = []; S.items = []; S.stockin = []; S.stocklog = []; S.lab = {}; S.got = { cases: false, tests: false, lab: false };
     S.license = null; S.licState = "loading"; S.profile = {};
     S.isAdmin = !!(user && admins.includes(String(user.email || "").toLowerCase()));
     if (!user) { S.status = "login"; render(); return; }
@@ -2163,6 +2347,9 @@ render();
     unsubs.push(db.collection(lp("packages")).onSnapshot(s => { S.packages = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.name.localeCompare(b.name)); onData(); }, () => {}));
     unsubs.push(db.collection(lp("doctors")).onSnapshot(s => { S.doctors = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.name.localeCompare(b.name)); onData(); }, () => {}));
     unsubs.push(db.collection(lp("expenses")).orderBy("date", "desc").limit(500).onSnapshot(s => { S.expenses = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
+    unsubs.push(db.collection(lp("items")).onSnapshot(s => { S.items = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.name.localeCompare(b.name)); onData(); }, () => {}));
+    unsubs.push(db.collection(lp("stockin")).orderBy("date", "desc").limit(300).onSnapshot(s => { S.stockin = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
+    unsubs.push(db.collection(lp("stocklog")).orderBy("createdAt", "desc").limit(300).onSnapshot(s => { S.stocklog = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
     unsubs.push(db.doc(lp("config/lab")).onSnapshot(s => { S.lab = s.exists ? s.data() : {}; settle("lab", s); onData(); }, fail));
   });
 })();

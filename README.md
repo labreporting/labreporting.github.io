@@ -58,3 +58,11 @@ Free (Spark) plan mein roz 50,000 reads aur 20,000 writes milte hain, aur 1 GB s
 - Patient page par **Copy report link** aur **WhatsApp patient** (message mein report ka link) bhi hai.
 - Iske liye `firestore.rules` mein `reports` wala hissa zaroori hai: nayi poori `firestore.rules` Firebase mein paste karke **Publish** karo.
 - Barcode mein Reg No hota hai (lab ke scanner ke liye). Report kholne ke liye QR code scan karein.
+
+## Version 8: Stock / Kits
+
+- **Stock / Kits** page: kit banao (naam, ek kit mein kitne test, kaun se tests isse hote hain).
+- **+ Add stock**: kitne kit aaye, kitne ka pada, supplier, batch, expiry. Chaho to rakam Expenses mein bhi jud jaati hai.
+- Report **Mark ready** karte hi linked kit ka stock apne aap 1 test kam hota hai (ek report par ek hi baar).
+- Page par dikhta hai: kitne test/kit bache, cost per test, 30 din ka use, kitne din chalega, Low/Out alert, expiry alert. Dashboard par bhi Low stock ki warning.
+- Wastage/repeat/QC ke liye **Wastage / extra use**, aur galti ho to History mein **Undo**.
