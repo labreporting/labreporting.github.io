@@ -1027,32 +1027,45 @@ function pdfReady() { if (!window.jspdf || !window.jspdf.jsPDF) { toast("PDF too
 /* ---------- 4 built-in letterhead designs (for printing on plain A4 paper) ---------- */
 const LH_DESIGNS = {
   ribbon:  { name: "Ribbon (24 Hours)", color: [16, 128, 110], h: 47 },
-  classic: { name: "Classic Teal", color: [11, 110, 120], h: 40 },
-  banner:  { name: "Royal Blue Banner", color: [23, 50, 110], h: 42 },
-  elegant: { name: "Elegant Maroon", color: [128, 24, 40], h: 42 },
-  modern:  { name: "Modern Green", color: [22, 128, 74], h: 40 }
+  classic: { name: "Classic Teal", color: [11, 110, 120], h: 45 },
+  banner:  { name: "Royal Blue Banner", color: [23, 50, 110], h: 47 },
+  elegant: { name: "Elegant Maroon", color: [128, 24, 40], h: 47 },
+  modern:  { name: "Modern Green", color: [22, 128, 74], h: 44 }
 };
 const lhDesign = L => LH_DESIGNS[L.lhDesign] ? L.lhDesign : "ribbon";
 // Logo: the lab's own upload, else the default logo; none if switched off.
 const labLogo = L => L.noLogo ? "" : (L.logo || window.DEFAULT_LOGO || "");
+const DEFAULT_SERVICES = "Haematology | Biochemistry | Serology | Microbiology | Immunology | Hormones";
+const DEFAULT_TAGLINE = "Fully Computerised Pathology Laboratory";
+const labServices = L => String(L.services ?? DEFAULT_SERVICES).trim();
+const tint = (c, k = 0.9) => c.map(v => Math.round(v + (255 - v) * k));
+// Footer strip text: timings, home collection, phone.
+const footInfo = L => [L.timings ? "Timing: " + L.timings : "", L.homeCollection !== false ? "Home Collection Available" : "", L.phone ? "Ph: " + L.phone : "", L.email || ""].filter(Boolean).join("   |   ");
+// Large faded logo in the middle of the page.
+function drawWatermark(doc, L) {
+  const img = labLogo(L); if (!img || L.watermark === false) return;
+  try { doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.06 })); doc.addImage(img, imgFmt(img), 50, 95, 110, 110); doc.restoreGraphicsState(); } catch (e) { try { doc.restoreGraphicsState(); } catch (e2) { } }
+}
 const imgFmt = u => /^data:image\/png/i.test(u) ? "PNG" : "JPEG";
 function drawLetterhead(doc, L, key, tabText) {
   const W = 210, M = 14, d = LH_DESIGNS[key], [r, g, b] = d.color;
-  const name = L.name || "Your Lab Name", tag = L.tagline || "", ini = (name.trim().charAt(0) || "L").toUpperCase();
+  const name = L.name || "Your Lab Name", tag = L.tagline || DEFAULT_TAGLINE, svc = labServices(L).toUpperCase(), ini = (name.trim().charAt(0) || "L").toUpperCase();
   const contact = [L.phone && "Ph: " + L.phone, L.email].filter(Boolean).join("   |   ");
   const fit = (size, maxW, font, style, txt) => { doc.setFont(font, style); let s = size; doc.setFontSize(s); while (doc.getTextWidth(txt || name) > maxW && s > 11) { s -= 0.5; doc.setFontSize(s); } };
   const img = labLogo(L);
   const logo = (cx, cy, rad, bg, fg, square) => {
     if (img) { try { doc.setFillColor(255, 255, 255); doc.roundedRect(cx - rad - 1.2, cy - rad - 1.2, rad * 2 + 2.4, rad * 2 + 2.4, 2.5, 2.5, "F"); doc.addImage(img, imgFmt(img), cx - rad, cy - rad, rad * 2, rad * 2); return; } catch (e) { /* bad image: fall back to the initial */ } }
     doc.setFillColor(...bg); square ? doc.roundedRect(cx - rad, cy - rad, rad * 2, rad * 2, 3, 3, "F") : doc.circle(cx, cy, rad, "F"); doc.setTextColor(...fg); doc.setFont("helvetica", "bold"); doc.setFontSize(rad * 1.9); doc.text(ini, cx, cy + 0.3, { align: "center", baseline: "middle" }); };
-  const rightCol = (y0, color) => { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...color); const lines = (L.address ? doc.splitTextToSize(L.address, 68) : []).slice(0, 3); if (contact) lines.push(...doc.splitTextToSize(contact, 68).slice(0, 2)); lines.slice(0, 4).forEach((ln, i) => doc.text(ln, W - M, y0 + i * 4.3, { align: "right" })); };
+  const rightCol = (y0, color) => { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...color); const lines = (L.address ? doc.splitTextToSize(L.address, 68) : []).slice(0, L.phone && L.email ? 2 : 3); if (L.phone) lines.push("Ph: " + L.phone); if (L.email) lines.push(L.email); lines.slice(0, 4).forEach((ln, i) => doc.text(ln, W - M, y0 + i * 4.3, { align: "right" })); };
+  const services = (y, color, maxW, size) => { if (!svc) return; doc.setFont("helvetica", "bold"); let s = size || 7.6; doc.setFontSize(s); while (doc.getTextWidth(svc) > maxW && s > 5.5) { s -= 0.2; doc.setFontSize(s); } doc.setTextColor(...color); doc.text(svc, W / 2, y, { align: "center" }); };
   doc.setLineWidth(0.3);
   if (key === "ribbon") {
     logo(M + 11, 16, 11, [r, g, b], [255, 255, 255]);
     const big = L.badge24 !== false;
     const nmU = name.toUpperCase();
-    fit(25, big ? 120 : 140, "helvetica", "bolditalic", nmU); doc.setTextColor(12, 72, 66); doc.text(nmU, W / 2, tag ? 18 : 20, { align: "center" });
-    if (tag) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(70); doc.text(tag, W / 2, 24, { align: "center", maxWidth: 120 }); }
+    fit(25, big ? 120 : 140, "helvetica", "bolditalic", nmU); doc.setTextColor(12, 72, 66); doc.text(nmU, W / 2, 14.5, { align: "center" });
+    doc.setFont("helvetica", "italic"); doc.setFontSize(9); doc.setTextColor(60); doc.text(tag, W / 2, 20.3, { align: "center", maxWidth: 120 });
+    services(25.4, [r, g, b], big ? 122 : 140, 7);
     if (big) {
       const cx = W - M - 11, cy = 16;
       doc.setFillColor(36, 120, 200); doc.circle(cx, cy, 11, "F"); doc.setFillColor(255, 255, 255); doc.circle(cx, cy, 8.2, "F");
@@ -1077,38 +1090,44 @@ function drawLetterhead(doc, L, key, tabText) {
     doc.setFillColor(r, g, b); doc.rect(0, 0, W, 4, "F");
     logo(M + 9, 19, 9, [r, g, b], [255, 255, 255]);
     fit(20, 88, "helvetica", "bold"); doc.setTextColor(r, g, b); doc.text(name, M + 22, 18);
-    if (tag) { doc.setFont("helvetica", "italic"); doc.setFontSize(9); doc.setTextColor(90); doc.text(tag, M + 22, 24, { maxWidth: 88 }); }
+    doc.setFont("helvetica", "italic"); doc.setFontSize(9); doc.setTextColor(90); doc.text(tag, M + 22, 24, { maxWidth: 88 });
     rightCol(12, [60, 60, 60]);
-    doc.setDrawColor(r, g, b); doc.setLineWidth(0.9); doc.line(M, 33.5, W - M, 33.5); doc.setLineWidth(0.25); doc.line(M, 35.2, W - M, 35.2);
+    doc.setDrawColor(r, g, b); doc.setLineWidth(0.9); doc.line(M, 32.5, W - M, 32.5); doc.setLineWidth(0.25); doc.line(M, 34.2, W - M, 34.2);
+    if (svc) { doc.setFillColor(...tint(d.color, 0.88)); doc.rect(M, 35.6, W - 2 * M, 6, "F"); services(39.7, [r, g, b], W - 2 * M - 6); }
   } else if (key === "banner") {
     doc.setFillColor(r, g, b); doc.rect(0, 0, W, 27, "F");
+    doc.setFillColor(...tint(d.color, 0.15)); doc.triangle(W - 60, 0, W, 0, W, 27, "F");
     logo(M + 10, 13.5, 8.5, [255, 255, 255], [r, g, b]);
     fit(21, 140, "helvetica", "bold"); doc.setTextColor(255); doc.text(name, W / 2 + 6, 13, { align: "center" });
-    if (tag) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(215, 225, 245); doc.text(tag, W / 2 + 6, 20, { align: "center", maxWidth: 140 }); }
+    doc.setFont("helvetica", "italic"); doc.setFontSize(9); doc.setTextColor(215, 225, 245); doc.text(tag, W / 2 + 6, 19.5, { align: "center", maxWidth: 140 });
     doc.setFillColor(232, 238, 250); doc.rect(0, 27, W, 11, "F");
     doc.setFillColor(217, 130, 15); doc.rect(0, 38, W, 1.2, "F");
+    if (svc) services(43.6, [r, g, b], W - 2 * M);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(r, g, b);
     const addr = L.address ? doc.splitTextToSize(L.address.replace(/\s*\n\s*/g, ", "), W - 2 * M)[0] : "";
     if (addr && contact) { doc.text(addr, W / 2, 31.6, { align: "center" }); doc.text(contact, W / 2, 35.6, { align: "center" }); }
     else doc.text(addr || contact, W / 2, 33.6, { align: "center" });
   } else if (key === "elegant") {
-    fit(24, 175, "times", "bold"); doc.setTextColor(r, g, b); doc.text(name, W / 2, 15, { align: "center" });
+    fit(24, 140, "times", "bold"); doc.setTextColor(r, g, b); doc.text(name, W / 2, 15, { align: "center" });
     let y = 15;
-    if (tag) { doc.setFont("times", "italic"); doc.setFontSize(10.5); doc.setTextColor(80); y += 6.5; doc.text(tag, W / 2, y, { align: "center", maxWidth: 175 }); }
+    doc.setFont("times", "italic"); doc.setFontSize(10.5); doc.setTextColor(80); y += 6.5; doc.text(tag, W / 2, y, { align: "center", maxWidth: 140 });
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(60);
-    if (L.address) { y += 5.5; doc.text(doc.splitTextToSize(L.address.replace(/\s*\n\s*/g, ", "), 175)[0], W / 2, y, { align: "center" }); }
+    if (L.address) { y += 5.5; doc.text(doc.splitTextToSize(L.address.replace(/\s*\n\s*/g, ", "), 140)[0], W / 2, y, { align: "center" }); }
     if (contact) { y += 4.3; doc.text(contact, W / 2, y, { align: "center" }); }
     const ry = 36.5, cx = W / 2;
     doc.setDrawColor(r, g, b); doc.setLineWidth(0.8); doc.line(M, ry, W - M, ry); doc.setLineWidth(0.25); doc.line(M, ry + 1.5, W - M, ry + 1.5);
     doc.setFillColor(255, 255, 255); doc.rect(cx - 5, ry - 2.5, 10, 5.5, "F");
     doc.setFillColor(r, g, b); doc.triangle(cx - 2.6, ry + 0.75, cx, ry - 1.9, cx + 2.6, ry + 0.75, "F"); doc.triangle(cx - 2.6, ry + 0.75, cx, ry + 3.4, cx + 2.6, ry + 0.75, "F");
+    logo(M + 9, 17, 8.5, [r, g, b], [255, 255, 255]);
+    if (svc) services(43, [r, g, b], W - 2 * M);
   } else {
     doc.setFillColor(r, g, b); doc.rect(0, 0, 7, 297, "F"); doc.setFillColor(170, 220, 190); doc.rect(7, 0, 2, 297, "F");
     logo(M + 10, 17, 9, [r, g, b], [255, 255, 255], true);
     fit(20, 86, "helvetica", "bold"); doc.setTextColor(25, 45, 35); doc.text(name, M + 24, 16);
-    if (tag) { doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(r, g, b); doc.text(tag, M + 24, 22, { maxWidth: 86 }); }
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(r, g, b); doc.text(tag, M + 24, 22, { maxWidth: 86 });
     rightCol(11, [60, 60, 60]);
     doc.setFillColor(r, g, b); doc.rect(M, 32, W - 2 * M, 1.4, "F"); doc.setFillColor(170, 220, 190); doc.rect(M, 33.4, W - 2 * M, 0.8, "F");
+    if (svc) services(39, [r, g, b], W - 2 * M - 4);
   }
   doc.setTextColor(20); doc.setDrawColor(60); doc.setLineWidth(0.3);
 }
@@ -1163,7 +1182,7 @@ function makeReportPDF(c, withLH, Lx, url) {
     return makeReportClassic(c, doc, L, LH_DESIGNS[key].h + 4, 36, { deco: () => drawLetterhead(doc, L, key), foot: () => drawLetterFooter(doc, L, key, true) });
   }
   if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportModern(c, doc, L, top, bottom, { pre: true, url }); }
-  return makeReportModern(c, doc, L, LH_DESIGNS[key].h + 3, 47, { url, deco: () => drawLetterhead(doc, L, key), band: key === "ribbon" ? null : LH_DESIGNS[key].color });
+  return makeReportModern(c, doc, L, LH_DESIGNS[key].h + 3, 49, { url, deco: () => drawLetterhead(doc, L, key), band: LH_DESIGNS[key].color });
 }
 
 /* Modern report (default): boxed patient block with QR code, boxed result table per department,
@@ -1176,6 +1195,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
   const FOOT = opt.pre ? 16 : 0;            // on pre-printed paper keep room for the barcode above the blank bottom
   const LIMIT = H - BOT - FOOT;
   const BOXH = 30, HEADY = TOP + BOXH + 3, Y0 = HEADY + 9;
+  const BASE = opt.band || [90, 90, 90], SOFT = tint(BASE, 0.94), HEAD = tint(BASE, 0.82), HEADINK = BASE.map(v => Math.round(v * 0.7));
   const COLS = { 0: { cellWidth: 92 }, 1: { cellWidth: 30, halign: "center" }, 2: { cellWidth: 26, halign: "center" }, 3: { cellWidth: W - 2 * M - 148 } };
   const ageTxt = (p.age ? p.age + " " + ({ Years: "Yrs", Y: "Yrs", Months: "Mths", M: "Mths", Days: "Days", D: "Days" }[p.ageUnit] || p.ageUnit || "Yrs") : "-") + (p.gender ? " | " + p.gender : "");
   let qr = null;
@@ -1184,6 +1204,8 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
   const pageTop = () => {
     const n = doc.internal.getCurrentPageInfo().pageNumber; if (drawn.has(n)) return; drawn.add(n);
     if (opt.deco) opt.deco();
+    if (!opt.pre) drawWatermark(doc, L);
+    doc.setFillColor(...SOFT); doc.rect(M, TOP, W - 2 * M, BOXH, "F");
     doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, TOP, W - 2 * M, BOXH);
     doc.setFont("helvetica", "normal"); doc.setFontSize(9.2); doc.setTextColor(20);
     const left = [["Patient Name", pname(p)], ["Age & Sex", ageTxt], ["Address", p.address || "-"], ["Mobile No.", p.mobile || "-"], ["Referred By", (p.refDoctor || "Self").toUpperCase()]];
@@ -1192,8 +1214,9 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     right.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.6; doc.setFont("helvetica", "normal"); doc.text(r[0], 109, yy); doc.setFont("helvetica", i === 0 ? "bold" : "normal"); doc.text(": " + String(r[1]), 139, yy); });
     if (qr) { const sz = 22, x0 = W - M - sz - 2, y0 = TOP + 3.5, u = sz / qr.n; doc.setFillColor(0, 0, 0); for (let r = 0; r < qr.n; r++) for (let k = 0; k < qr.n; k++) if (qr.isDark(r, k)) doc.rect(x0 + k * u, y0 + r * u, u + 0.02, u + 0.02, "F"); }
     // column header
+    doc.setFillColor(...HEAD); doc.rect(M, HEADY, W - 2 * M, 7, "F");
     doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, HEADY, W - 2 * M, 7);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(20);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...HEADINK);
     doc.text("Test Name", M + 2.5, HEADY + 4.8); doc.text("Results", M + 92 + 15, HEADY + 4.8, { align: "center" }); doc.text("Units", M + 122 + 13, HEADY + 4.8, { align: "center" }); doc.text("Reference Range", M + 150, HEADY + 4.8);
   };
   pageTop();
@@ -1211,8 +1234,9 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     if (cat && cat !== lastCat) {
       if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
       room(18);
-      doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(20); doc.text(cat, W / 2, y + 2.5, { align: "center" });
-      y += 5.5; lastCat = cat;
+      doc.setFillColor(...tint(BASE, 0.9)); doc.rect(M + 40, y - 1.6, W - 2 * M - 80, 6, "F");
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...HEADINK); doc.text(cat, W / 2, y + 2.6, { align: "center" });
+      y += 7; lastCat = cat;
     }
     const flags = rows.map(x => flagOf(x, g, x.value));
     const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
@@ -1271,18 +1295,23 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
       doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(30); doc.text("Page " + i + " of " + pages, W - M, H - BOT - 3, { align: "right" });
       continue;
     }
-    drawBarcode(W / 2, H - 40, 9);
-    sig(L.sigPath, M + 1, H - 41); sig(L.sigTech, W - M - 1, H - 41, true);
+    drawBarcode(W / 2, H - 44, 9);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(6.5); doc.setTextColor(90); doc.text(String(c.regNo || ""), W / 2, H - 32.5, { align: "center" });
+    sig(L.sigPath, M + 1, H - 45); sig(L.sigTech, W - M - 1, H - 45, true);
     doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(20);
-    doc.text("Lab Incharge", M + 1, H - 26); doc.text(L.pathologist || "", M + 1, H - 22);
-    if (L.pathologistQual) { doc.setFont("helvetica", "normal"); doc.setFontSize(7.8); doc.text(L.pathologistQual, M + 1, H - 18.5); }
+    doc.text("Lab Incharge", M + 1, H - 30); doc.text(L.pathologist || "", M + 1, H - 26);
+    if (L.pathologistQual) { doc.setFont("helvetica", "normal"); doc.setFontSize(7.8); doc.text(L.pathologistQual, M + 1, H - 22.5); }
     doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
     const rt = [L.technicianQual, L.technician ? "(" + L.technician.toUpperCase() + ")" : "", "Lab Technician"].filter(Boolean);
-    rt.forEach((s, k) => doc.text(s, W - M - 1, H - 26 + (k - rt.length + 3) * 4, { align: "right" }));
+    rt.forEach((s, k) => doc.text(s, W - M - 1, H - 30 + (k - rt.length + 3) * 4, { align: "right" }));
+    doc.setDrawColor(...BASE); doc.setLineWidth(0.3); doc.line(M, H - 18.5, W - M, H - 18.5);
     doc.setFont("helvetica", "bold"); doc.setFontSize(6.6); doc.setTextColor(30);
-    doc.text(doc.splitTextToSize(note1, 120).slice(0, 2), M + 1, H - 13.5); if (note2) doc.text(note2, M + 1, H - 10.3);
-    doc.setFontSize(7); doc.text("Page " + i + " of " + pages, W / 2, H - 4.5, { align: "center" });
-    if (opt.band) { doc.setFillColor(...opt.band); doc.rect(0, H - 2.2, W, 2.2, "F"); }
+    doc.text(doc.splitTextToSize(note1, W - 2 * M - 30).slice(0, 2), M + 1, H - 15); if (note2) doc.text(note2, M + 1, H - 11.8);
+    doc.setFont("helvetica", "normal"); doc.text("Page " + i + " of " + pages, W - M - 1, H - 11.8, { align: "right" });
+    // coloured info strip at the bottom
+    doc.setFillColor(...BASE); doc.rect(0, H - 8.5, W, 8.5, "F");
+    doc.setFillColor(...tint(BASE, 0.55)); doc.rect(0, H - 9.4, W, 0.9, "F");
+    const fi = footInfo(L); if (fi) { doc.setFont("helvetica", "bold"); let s = 8; doc.setFontSize(s); while (doc.getTextWidth(fi) > W - 2 * M && s > 5.5) { s -= 0.2; doc.setFontSize(s); } doc.setTextColor(255); doc.text(fi, W / 2, H - 3.4, { align: "center" }); }
   }
   saveFile(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc.output("blob"));
 }
@@ -1621,7 +1650,7 @@ views.expenses = {
 /* ---------------- online report (opened by scanning the QR code) ---------------- */
 const reportUrl = id => location.origin + location.pathname.replace(/[^/]*$/, "") + "?r=" + id;
 const newToken = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join(""); };
-const PUB_KEYS = ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept"];
+const PUB_KEYS = ["services","timings","homeCollection","watermark","name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept"];
 // Saves a read-only copy of the report at reports/{shareId}; returns its link ("" if it couldn't be saved).
 async function publishReport(cw, saveCase) {
   try {
@@ -1698,9 +1727,15 @@ views.settings = {
       <section class="card form" style="max-width:760px">
         <h2>Letterhead</h2>
         ${f("name", "Lab name *", "e.g. Shree Diagnostic & Pathology Lab")}
-        ${f("tagline", "Tagline", "e.g. Fully computerised pathology lab")}
+        ${f("tagline", "Tagline (empty = Fully Computerised Pathology Laboratory)", "e.g. Fully computerised pathology lab")}
         <label for="s_address">Address<textarea id="s_address" placeholder="Shop no, street, city, PIN">${esc(L.address)}</textarea></label>
         <div class="row">${f("phone", "Phone", "")}${f("email", "Email", "")}</div>
+        <label for="s_services">Services line on letterhead (empty = none)<input id="s_services" value="${esc(L.services ?? DEFAULT_SERVICES)}"></label>
+        <div class="row">${f("timings", "Timing (shown at the bottom)", "e.g. 7:00 AM - 9:00 PM, Sunday open")}
+          <div class="stack" style="gap:8px;justify-content:flex-end;padding-bottom:6px">
+            <label for="s_home" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="s_home" type="checkbox" style="width:auto" ${L.homeCollection !== false ? "checked" : ""}> Show "Home Collection Available"</label>
+            <label for="s_wm" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="s_wm" type="checkbox" style="width:auto" ${L.watermark !== false ? "checked" : ""}> Faded logo watermark behind results</label>
+          </div></div>
         <h2 style="margin-top:8px">Signatures</h2>
         <div class="row">${f("pathologist", "Pathologist name", "Dr. …")}${f("pathologistQual", "Pathologist qualification", "MBBS, MD (Pathology)")}</div>
         <div class="row">${f("technician", "Technician name", "")}${f("technicianQual", "Technician qualification", "DMLT")}</div>
@@ -1786,14 +1821,15 @@ views.settings = {
       }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
       rd.readAsDataURL(f);
     };
-    const formLab = () => { const x = { ...S.lab }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "classic"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.sigPath = sigDraft.sigPath; x.sigTech = sigDraft.sigTech; x.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; x.badge24 = $("#s_badge").checked; x.newPagePerDept = $("#s_newPage").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
+    const formLab = () => { const x = { ...S.lab }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.homeCollection = $("#s_home").checked; x.watermark = $("#s_wm").checked; x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.sigPath = sigDraft.sigPath; x.sigTech = sigDraft.sigTech; x.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; x.badge24 = $("#s_badge").checked; x.newPagePerDept = $("#s_newPage").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
     $("#s_prevLH").onclick = () => makeReportPDF(sampleCase(), true, formLab());
     $("#s_prevPlain").onclick = () => makeReportPDF(sampleCase(), false, formLab());
     $("#s_save").onclick = async () => {
-      const keys = ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer"];
+      const keys = ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings"];
       const L = {}; keys.forEach(k => L[k] = $("#s_" + k).value.trim());
+      L.homeCollection = $("#s_home").checked; L.watermark = $("#s_wm").checked;
       L.letterhead = ($("input[name=pm]:checked") || {}).value !== "plain";
-      L.lhDesign = ($("input[name=lhd]:checked") || {}).value || "classic";
+      L.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon";
       L.logo = logoDraft; L.noLogo = $("#s_noLogo").checked;
       L.sigPath = sigDraft.sigPath; L.sigTech = sigDraft.sigTech;
       L.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; L.badge24 = $("#s_badge").checked;
