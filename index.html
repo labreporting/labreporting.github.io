@@ -199,6 +199,107 @@ body.auth #banner{display:none}
   .auth-side{padding:32px 18px;place-items:start center}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ===== Professional theme (v6): dark sidebar, top bar, elevated cards ===== */
+:root{--side:#0a3a40;--side2:#072a2f;--side-ink:#d6eef0;--side-muted:#8fb9be;--side-on:rgba(255,255,255,.12);--shadow:0 1px 2px rgba(16,40,48,.06),0 4px 14px rgba(16,40,48,.06);--radius:14px}
+body{background:var(--bg);font-size:14.5px}
+.side{background:linear-gradient(180deg,var(--side) 0%,var(--side2) 100%);border-right:0;color:var(--side-ink);padding:20px 12px;gap:14px;width:240px}
+.app{grid-template-columns:240px 1fr}
+.brand{padding:4px 8px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand .mark{background:#fff;color:var(--side);width:38px;height:38px;border-radius:11px;font-size:17px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+.brand b{color:#fff;font-size:14.5px}
+.brand small{color:var(--side-muted)}
+nav{gap:1px;overflow-y:auto}
+.navsec{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--side-muted);padding:14px 12px 6px;opacity:.85}
+.navsec:first-child{padding-top:4px}
+nav a{color:var(--side-ink);font-weight:600;font-size:13.5px;padding:9px 12px;border-radius:9px;position:relative;transition:background .15s}
+nav a svg{opacity:.85;width:17px;height:17px}
+nav a:hover{background:rgba(255,255,255,.07)}
+nav a.on{background:var(--side-on);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+nav a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#5fd4de}
+nav a.on svg{opacity:1}
+.side .foot{color:var(--side-muted);border-top:1px solid rgba(255,255,255,.08);padding:14px 8px 0}
+.side .foot #whoami{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side .foot .btn.ghost{color:#fff;border-color:rgba(255,255,255,.25)}
+.side .foot .btn.ghost:hover{background:rgba(255,255,255,.08)}
+#planBox>div{border-radius:10px!important}
+main{padding:0 0 60px}
+#banner,#view{padding:0 28px}
+#banner{padding-top:18px}
+#banner:empty{padding-top:0}
+#view{padding-top:20px}
+.topbar{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:14px;padding:12px 28px;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.tb-search{flex:1;max-width:460px;position:relative}
+.tb-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--muted)}
+.tb-search input{padding:9px 12px 9px 36px;border-radius:10px;background:var(--bg);border-color:transparent}
+.tb-search input:focus{background:var(--card);border-color:var(--line)}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.tb-date{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+h1{font-size:23px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:15px;font-weight:800}
+.top{margin-bottom:20px}
+.card{border-radius:var(--radius);box-shadow:var(--shadow);border-color:color-mix(in srgb,var(--line) 70%,transparent);padding:20px}
+.kpis{gap:14px;margin-bottom:18px}
+.kpi{border-radius:var(--radius);box-shadow:var(--shadow);border-color:color-mix(in srgb,var(--line) 70%,transparent);padding:16px 18px;position:relative;overflow:hidden}
+.kpi span{font-size:11.5px;letter-spacing:.06em}
+.kpi b{font-size:23px;margin-top:6px}
+.kpi.ik{display:flex;gap:14px;align-items:center}
+.kpis:has(.ik){grid-template-columns:repeat(auto-fit,minmax(205px,1fr))}
+.kpi.ik span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
+.kpi .ic svg{width:22px;height:22px}
+.kpi em{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:2px}
+.c1{background:#e3f1f2;color:#0b6e78}.c2{background:#e8eefc;color:#1d4ed8}.c3{background:#e5f4ec;color:#1f7a4a}.c4{background:#fdf1df;color:#a15c07}.c5{background:#fdecea;color:#b42318}.c6{background:#f1e9fd;color:#6d28d9}
+:root[data-theme="dark"] .c1,:root[data-theme="dark"] .c2,:root[data-theme="dark"] .c3,:root[data-theme="dark"] .c4,:root[data-theme="dark"] .c5,:root[data-theme="dark"] .c6{background:rgba(255,255,255,.07)}
+.btn{border-radius:9px;padding:9px 16px;box-shadow:0 1px 2px rgba(16,40,48,.12);transition:filter .15s,transform .05s}
+.btn:active{transform:translateY(1px)}
+.btn.ghost,.btn.danger{box-shadow:none}
+.btn.sm{padding:5px 11px;border-radius:8px}
+input,select,textarea{border-radius:9px;padding:9px 11px}
+th{background:color-mix(in srgb,var(--bg) 70%,var(--card));font-size:11px;letter-spacing:.06em;padding:10px 12px}
+th:first-child{border-top-left-radius:8px}th:last-child{border-top-right-radius:8px}
+td{padding:11px 12px}
+.pill{padding:3px 10px;font-size:11.5px}
+.seg{border-radius:10px;background:var(--card)}
+.seg button{padding:8px 14px}
+.banner{border-radius:12px}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.quick a{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);text-decoration:none;color:var(--ink);font-weight:700;font-size:14px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);transition:transform .15s,box-shadow .15s}
+.quick a:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(16,40,48,.1)}
+.quick a .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none}
+.quick a .ic svg{width:19px;height:19px}
+.quick a small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.chart{display:flex;align-items:flex-end;gap:10px;height:180px;padding-top:10px}
+.chart .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;min-width:0}
+.chart .bar i{display:block;width:100%;max-width:44px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#14a3b0,var(--accent));min-height:3px}
+.chart .bar.today i{background:linear-gradient(180deg,#f2a541,#d9820f)}
+.chart .bar b{font-family:var(--font-num);font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
+.chart .bar span{font-size:11.5px;color:var(--muted);font-weight:600}
+.grid3{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+.toplist{display:grid;gap:10px}
+.toplist div{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13.5px}
+.toplist div i{grid-column:1/-1;height:6px;border-radius:9px;background:var(--accent-soft);overflow:hidden;display:block}
+.toplist div i s{display:block;height:100%;background:var(--accent);border-radius:9px}
+.toplist b{font-family:var(--font-num);font-size:12.5px}
+.hello{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:2px}
+body.auth .topbar{display:none}
+body.auth #banner,body.auth #view{padding:0}
+@media (max-width:900px){
+  .app{grid-template-columns:1fr}
+  .side{width:auto;padding:8px 10px;gap:8px}
+  .brand{border-bottom:0;padding:0 4px}
+  .navsec{display:none}
+  nav a.on::before{display:none}
+  nav a{padding:8px 10px}
+  .topbar{padding:10px 14px;top:54px}
+  .tb-date{display:none}
+  #banner,#view{padding-left:14px;padding-right:14px}
+  .grid3{grid-template-columns:1fr}
+  .kpis:has(.ik){grid-template-columns:1fr 1fr}
+  .tb-right .btn{display:none}
+  .kpi.ik{flex-direction:column;align-items:flex-start;gap:8px}
+}
+@media print{.side,.topbar{display:none}}
 </style>
 </head>
 <body>
@@ -206,19 +307,27 @@ body.auth #banner{display:none}
   <aside class="side">
     <div class="brand"><div class="mark" id="brandMark">L</div><div><b id="brandName">Lab Reporting</b><small>Pathology</small></div></div>
     <nav id="nav">
+      <div class="navsec">Work</div>
       <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
       <a href="#register" data-r="register"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg><span>New Patient</span></a>
       <a href="#cases" data-r="cases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Reports</span></a>
-      <a href="#summary" data-r="summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary</span></a>
+      <div class="navsec">Lab</div>
       <a href="#tests" data-r="tests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7 15h10"/></svg><span>Tests &amp; Rates</span></a>
       <a href="#doctors" data-r="doctors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v6a4 4 0 0 0 8 0V3"/><path d="M10 13v3a5 5 0 0 0 10 0v-2"/><circle cx="20" cy="12" r="2"/></svg><span>Doctors</span></a>
+      <div class="navsec">Business</div>
+      <a href="#summary" data-r="summary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Summary</span></a>
       <a href="#expenses" data-r="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Expenses</span></a>
+      <div class="navsec">Account</div>
       <a href="#activate" data-r="activate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Plan &amp; Activation</span></a>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Lab Settings</span></a>
     </nav>
     <div class="foot"><div id="planBox" class="small"></div><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
   </aside>
   <main>
+    <header class="topbar">
+      <div class="tb-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gq" type="search" placeholder="Search patient by name, mobile or Reg No… (press Enter)" aria-label="Search patients"></div>
+      <div class="tb-right"><span class="tb-date" id="tbDate"></span><a class="btn sm" href="#register">+ New Patient</a><div class="avatar" id="tbAv" title="">L</div></div>
+    </header>
     <div id="banner"></div>
     <div id="view"></div>
   </main>
@@ -376,6 +485,8 @@ function render() {
   document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
+  $("#tbDate").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+  $("#tbAv").textContent = (S.user && S.user.email || "L").charAt(0).toUpperCase(); $("#tbAv").title = S.user ? S.user.email : "";
   renderPlanBox();
   $("#logoutBtn").style.display = S.user ? "" : "none";
   if (S.status === "login") { $("#view").innerHTML = loginView.html(); loginView.bind(); return; }
@@ -405,6 +516,27 @@ function onData() {
   render();
 }
 window.addEventListener("hashchange", () => { dirty = false; window.scrollTo(0, 0); render(); });
+document.addEventListener("keydown", e => {
+  if (e.target && e.target.id === "gq" && e.key === "Enter") { listQ.q = e.target.value; listQ.st = "all"; listQ.date = ""; e.target.value = ""; if (location.hash === "#cases") render(); else location.hash = "cases"; }
+});
+const ICONS = {
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 1 0 0-6M22 21c0-3-2-5-5-5.5"/>',
+  bill: '<path d="M6 4h12M6 9h12M14 20 7 13h3a4 4 0 0 0 0-9"/>',
+  wallet: '<rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20M16 15h2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  plus: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/>',
+  file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  flask: '<path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7 15h10"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l3 3M14 9l2 2"/>',
+  lab: '<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  x: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'
+};
+const ic = (k, c) => `<i class="ic ${c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[k] || ""}</svg></i>`;
+const kpiI = (k, c, label, val, sub, cls) => `<div class="kpi ik ${cls || ""}">${ic(k, c)}<div><span>${label}</span><b>${val}</b>${sub ? `<em>${sub}</em>` : ""}</div></div>`;
+const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 
 /* ---------------- dashboard ---------------- */
 views.dashboard = {
@@ -415,21 +547,40 @@ views.dashboard = {
     todays.forEach(c => net += money(c).net);
     S.cases.forEach(c => (c.payments || []).forEach(p => { if (p.at && ymd(p.at) === t) coll += +p.amount || 0; }));
     const pending = S.cases.filter(c => c.status !== "completed");
+    const ready = todays.filter(c => c.status === "completed").length;
     const dues = S.cases.reduce((a, c) => a + money(c).due, 0);
+    const dueN = S.cases.filter(c => money(c).due > 0).length;
     const recent = S.cases.slice(0, 8);
+    const days = [];
+    for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = ymd(d); const l = S.cases.filter(c => c.date === k); days.push({ k, n: l.length, amt: l.reduce((a, c) => a + money(c).net, 0), lab: i === 0 ? "Today" : d.toLocaleDateString("en-IN", { weekday: "short" }) }); }
+    const max = Math.max(1, ...days.map(d => d.amt));
+    const week = days.reduce((a, d) => a + d.amt, 0), weekN = days.reduce((a, d) => a + d.n, 0);
+    const tc = {}; S.cases.filter(c => c.date >= days[0].k).forEach(c => { (c.packages || []).forEach(k => tc["Package: " + k.name] = (tc["Package: " + k.name] || 0) + 1); (c.tests || []).filter(x => !x.pkg).forEach(x => tc[x.name] = (tc[x.name] || 0) + 1); });
+    const top = Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 6), tmax = Math.max(1, ...top.map(x => x[1]));
     return `
-      <div class="top"><div><h1>${esc(S.lab.name || "Dashboard")}</h1><div class="sub">${esc(fmtDate(t))}</div></div>
-        <div class="actions"><a class="btn" href="#register">+ New Patient</a><a class="btn ghost" href="#cases">All Reports</a></div></div>
+      <div class="top"><div><div class="hello">${hello()} 👋</div><h1>${esc(S.lab.name || S.profile.labName || "Dashboard")}</h1><div class="sub">Here's what's happening in your lab today</div></div>
+        <div class="actions"><a class="btn ghost" href="#summary">View summary</a><a class="btn" href="#register">+ New Patient</a></div></div>
       <div class="kpis">
-        <div class="kpi"><span>Patients today</span><b>${todays.length}</b></div>
-        <div class="kpi"><span>Billing today</span><b>${inr(net)}</b></div>
-        <div class="kpi"><span>Collected today</span><b>${inr(coll)}</b></div>
-        <div class="kpi ${pending.length ? "alert" : ""}"><span>Reports pending</span><b>${pending.length}</b></div>
-        <div class="kpi ${dues > 0 ? "alert" : ""}"><span>Total dues</span><b>${inr(dues)}</b></div>
+        ${kpiI("users", "c1", "Patients today", todays.length, ready + " report" + (ready === 1 ? "" : "s") + " ready")}
+        ${kpiI("bill", "c2", "Billing today", inr(net), "Net after discount")}
+        ${kpiI("wallet", "c3", "Collected today", inr(coll), "Cash, UPI & card")}
+        ${kpiI("clock", "c4", "Reports pending", pending.length, pending.length ? "Results to enter" : "All done", pending.length ? "alert" : "")}
+        ${kpiI("alert", "c5", "Total dues", inr(dues), dueN + " patient" + (dueN === 1 ? "" : "s"), dues > 0 ? "alert" : "")}
+      </div>
+      <div class="quick">
+        <a href="#register">${ic("plus", "c1")}<div>New patient<small>Register &amp; bill</small></div></a>
+        <a href="#cases">${ic("file", "c2")}<div>Enter results<small>${pending.length} pending</small></div></a>
+        <a href="#summary">${ic("chart", "c3")}<div>Reports &amp; profit<small>Daily / monthly</small></div></a>
+        <a href="#tests">${ic("flask", "c6")}<div>Tests &amp; packages<small>${S.tests.length} tests</small></div></a>
+      </div>
+      <div class="grid3">
+        <section class="card"><div class="top" style="margin-bottom:6px"><h2 style="margin:0">Last 7 days billing</h2><div class="small muted"><b>${inr(week)}</b> · ${weekN} patients</div></div>
+          <div class="chart">${days.map(d => `<div class="bar ${d.lab === "Today" ? "today" : ""}" title="${esc(fmtDate(d.k))}: ${d.n} patients, ${inr(d.amt)}"><b>${d.amt ? inr(d.amt) : ""}</b><i style="height:${Math.round(d.amt / max * 120)}px"></i><span>${d.lab}</span></div>`).join("")}</div></section>
+        <section class="card"><h2>Top tests this week</h2>${top.length ? `<div class="toplist">${top.map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}</b><i><s style="width:${Math.round(v / tmax * 100)}%"></s></i></div>`).join("")}</div>` : `<div class="empty">No tests this week yet.</div>`}</section>
       </div>
       <div class="grid2">
-        <section class="card"><h2>Recent patients</h2>${caseTable(recent, true)}</section>
-        <section class="card"><h2>Pending reports</h2>${pending.length ? caseTable(pending.slice(0, 10), true) : `<div class="empty">All reports are complete.</div>`}</section>
+        <section class="card"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">Recent patients</h2><a class="small" style="color:var(--accent);font-weight:700;text-decoration:none" href="#cases">View all →</a></div>${caseTable(recent, true)}</section>
+        <section class="card"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">Pending reports</h2><span class="pill pending">${pending.length}</span></div>${pending.length ? caseTable(pending.slice(0, 10), true) : `<div class="empty">All reports are complete. 🎉</div>`}</section>
       </div>`;
   },
   bind() { bindCaseClicks(); }
@@ -1401,7 +1552,7 @@ function renderPlanBox() {
   const end = licEnd(), left = end ? Math.ceil((new Date(end) - Date.now()) / DAY) : 0;
   const txt = { active: "Plan till " + fmtDate(end) + " · " + left + " day" + (left === 1 ? "" : "s") + " left", expired: "Plan expired on " + fmtDate(end), suspended: "Account paused", none: "Not activated" }[S.licState] || "";
   const warn = S.licState !== "active" || left <= 7;
-  el.innerHTML = `<a href="#activate" style="display:block;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-decoration:none;font-weight:600;background:${warn ? "var(--warn-soft)" : "var(--ok-soft)"};color:${warn ? "var(--warn)" : "var(--ok)"}">${esc(txt)}${warn && S.licState !== "suspended" ? "<br><u>Renew now</u>" : ""}</a>`;
+  el.innerHTML = `<a href="#activate" style="display:block;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-decoration:none;font-weight:600;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:${warn ? "#f7c46c" : "#8de3b4"}"><span style="display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--side-muted)">Your plan</span>${esc(txt)}${warn && S.licState !== "suspended" ? "<br><u>Renew now</u>" : ""}</a>`;
 }
 const DAY = 86400000;
 const tsMs = t => t ? (typeof t.toMillis === "function" ? t.toMillis() : +new Date(t)) : 0;
