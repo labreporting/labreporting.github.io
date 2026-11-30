@@ -14,6 +14,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="default-tests.js"></script>
+<script src="logo.js"></script>
 <style>
 /* Layout: fixed left rail (top strip on phones) + scrolling work area of cards. Clinical slate with a lab-teal accent. */
 :root{
@@ -304,6 +305,12 @@ td{padding:11px 12px}
 .lhopt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
 .lhopt:has(input:checked)::before{border:5px solid var(--accent)}
 .lhopt small{display:block;color:var(--muted);font-size:12.5px;font-weight:500;margin-top:2px}
+.brand .mark img,.auth-logo .mk img{width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block}
+.brand .mark:has(img),.auth-logo .mk:has(img){padding:2px;background:#fff}
+.auth-logo .mk:has(img){width:54px;height:54px;border-radius:50%}
+.logo-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo-box{width:84px;height:84px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;overflow:hidden;flex:none;color:#999;font-size:12px}
+.logo-box img{width:100%;height:100%;object-fit:contain}
 .hello{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:2px}
 body.auth .topbar{display:none}
 body.auth #banner,body.auth #view{padding:0}
@@ -504,7 +511,7 @@ function render() {
   const L = S.lab || {};
   const labName = L.name || S.profile.labName || "Lab Reporting";
   $("#brandName").textContent = labName;
-  $("#brandMark").textContent = labName.trim().charAt(0).toUpperCase() || "L";
+  { const lg = labLogo(S.lab || {}), bm = $("#brandMark"); if (lg) { if (bm.dataset.src !== lg) { bm.innerHTML = `<img src="${lg}" alt="">`; bm.dataset.src = lg; } } else { bm.textContent = labName.trim().charAt(0).toUpperCase() || "L"; bm.dataset.src = ""; } }
   document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
@@ -992,12 +999,18 @@ const LH_DESIGNS = {
   modern:  { name: "Modern Green", color: [22, 128, 74], h: 40 }
 };
 const lhDesign = L => LH_DESIGNS[L.lhDesign] ? L.lhDesign : "classic";
+// Logo: the lab's own upload, else the default logo; none if switched off.
+const labLogo = L => L.noLogo ? "" : (L.logo || window.DEFAULT_LOGO || "");
+const imgFmt = u => /^data:image\/png/i.test(u) ? "PNG" : "JPEG";
 function drawLetterhead(doc, L, key) {
   const W = 210, M = 14, d = LH_DESIGNS[key], [r, g, b] = d.color;
   const name = L.name || "Your Lab Name", tag = L.tagline || "", ini = (name.trim().charAt(0) || "L").toUpperCase();
   const contact = [L.phone && "Ph: " + L.phone, L.email].filter(Boolean).join("   |   ");
   const fit = (size, maxW, font, style) => { doc.setFont(font, style); let s = size; doc.setFontSize(s); while (doc.getTextWidth(name) > maxW && s > 11) { s -= 0.5; doc.setFontSize(s); } };
-  const logo = (cx, cy, rad, bg, fg, square) => { doc.setFillColor(...bg); square ? doc.roundedRect(cx - rad, cy - rad, rad * 2, rad * 2, 3, 3, "F") : doc.circle(cx, cy, rad, "F"); doc.setTextColor(...fg); doc.setFont("helvetica", "bold"); doc.setFontSize(rad * 1.9); doc.text(ini, cx, cy + 0.3, { align: "center", baseline: "middle" }); };
+  const img = labLogo(L);
+  const logo = (cx, cy, rad, bg, fg, square) => {
+    if (img) { try { doc.setFillColor(255, 255, 255); doc.roundedRect(cx - rad - 1.2, cy - rad - 1.2, rad * 2 + 2.4, rad * 2 + 2.4, 2.5, 2.5, "F"); doc.addImage(img, imgFmt(img), cx - rad, cy - rad, rad * 2, rad * 2); return; } catch (e) { /* bad image: fall back to the initial */ } }
+    doc.setFillColor(...bg); square ? doc.roundedRect(cx - rad, cy - rad, rad * 2, rad * 2, 3, 3, "F") : doc.circle(cx, cy, rad, "F"); doc.setTextColor(...fg); doc.setFont("helvetica", "bold"); doc.setFontSize(rad * 1.9); doc.text(ini, cx, cy + 0.3, { align: "center", baseline: "middle" }); };
   const rightCol = (y0, color) => { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...color); const lines = (L.address ? doc.splitTextToSize(L.address, 68) : []).slice(0, 3); if (contact) lines.push(...doc.splitTextToSize(contact, 68).slice(0, 2)); lines.slice(0, 4).forEach((ln, i) => doc.text(ln, W - M, y0 + i * 4.3, { align: "right" })); };
   doc.setLineWidth(0.3);
   if (key === "classic") {
@@ -1422,7 +1435,7 @@ views.expenses = {
 
 /* ---------------- letterhead previews ---------------- */
 function lhPreview(k, L) {
-  const nm = esc(L.name || "Your Lab Name"), tg = esc(L.tagline || "Pathology & Diagnostic Centre"), ini = esc((L.name || "L").trim().charAt(0).toUpperCase());
+  const nm = esc(L.name || "Your Lab Name"), tg = esc(L.tagline || "Pathology & Diagnostic Centre"), lg = labLogo(L), ini = lg ? `<img src="${lg}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:50%;background:#fff">` : esc((L.name || "L").trim().charAt(0).toUpperCase());
   const body = `<div class="pv-body"><i style="width:70%"></i><i></i><i style="width:85%"></i><i style="width:60%"></i></div>`;
   const c = { classic: "#0b6e78", banner: "#17326e", elegant: "#801828", modern: "#16804a" }[k];
   if (k === "classic") return `<div class="lhprev"><div style="height:5px;background:${c}"></div><div class="pv-row"><span class="pv-logo" style="background:${c}">${ini}</span><div class="pv-t"><div class="pv-name" style="color:${c}">${nm}</div><div class="pv-tag">${tg}</div></div><div class="pv-addr"><i></i><i></i><i></i></div></div><div style="border-top:2px solid ${c};border-bottom:1px solid ${c};height:2px;margin:0 8px"></div>${body}<div class="pv-foot" style="background:${c}"></div></div>`;
@@ -1457,6 +1470,15 @@ views.settings = {
         <div class="row">${f("pathologist", "Pathologist name", "Dr. …")}${f("pathologistQual", "Pathologist qualification", "MBBS, MD (Pathology)")}</div>
         <div class="row">${f("technician", "Technician name", "")}${f("technicianQual", "Technician qualification", "DMLT")}</div>
         ${f("footer", "Footer note on reports", "This report is for the use of the referring doctor. Please correlate clinically.")}
+        <h2 style="margin-top:8px">Logo</h2>
+        <div class="logo-row">
+          <div class="logo-box" id="logoBox">${labLogo(L) ? `<img src="${labLogo(L)}" alt="Logo">` : "No logo"}</div>
+          <div class="stack" style="gap:8px">
+            <div class="actions"><label class="btn ghost" for="s_logoFile" style="cursor:pointer">Upload your logo</label><input id="s_logoFile" type="file" accept="image/*" style="display:none"><button class="btn ghost" id="s_logoDef" type="button">Use default logo</button></div>
+            <label for="s_noLogo" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="s_noLogo" type="checkbox" style="width:auto" ${L.noLogo ? "checked" : ""}> Don't print a logo</label>
+            <span class="small muted">A square or round logo works best (JPG or PNG). It prints on all 4 letterheads and shows in the menu.</span>
+          </div>
+        </div>
         <h2 style="margin-top:8px">Letterhead design</h2>
         <p class="small muted" style="margin:-6px 0 0">Used when you print on plain A4 paper. Pick one. Your lab name, tagline, address, phone, signatures and footer above are filled in automatically.</p>
         <div class="lhgrid" id="lhgrid">${Object.keys(LH_DESIGNS).map(k => `<label class="lhcard ${k === lhDesign(L) ? "on" : ""}"><input type="radio" name="lhd" value="${k}" ${k === lhDesign(L) ? "checked" : ""}>${lhPreview(k, L)}<b>${esc(LH_DESIGNS[k].name)}</b></label>`).join("")}</div>
@@ -1485,7 +1507,23 @@ views.settings = {
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => dirty = true));
     $$("input[name=lhd]").forEach(i => i.addEventListener("change", () => { dirty = true; $$(".lhcard").forEach(c => c.classList.toggle("on", c.contains(i) && i.checked)); }));
     $$("input[name=pm]").forEach(i => i.addEventListener("change", () => dirty = true));
-    const formLab = () => { const x = { ...S.lab }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "classic"; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
+    let logoDraft = S.lab.logo || "";
+    const showLogo = () => { const u = $("#s_noLogo").checked ? "" : (logoDraft || window.DEFAULT_LOGO || ""); $("#logoBox").innerHTML = u ? `<img src="${u}" alt="Logo">` : "No logo"; };
+    $("#s_noLogo").addEventListener("change", showLogo);
+    $("#s_logoDef").onclick = () => { logoDraft = ""; $("#s_noLogo").checked = false; dirty = true; showLogo(); toast("Default logo selected. Press Save settings."); };
+    $("#s_logoFile").onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (!/^image\//.test(f.type)) { toast("Choose an image file (JPG or PNG).", "err"); return; }
+      const rd = new FileReader();
+      rd.onload = () => { const im = new Image(); im.onload = () => {
+        const s = 320, k = Math.min(1, s / Math.max(im.width, im.height)), w = Math.round(im.width * k), hh = Math.round(im.height * k), sq = Math.max(w, hh);
+        const cv = document.createElement("canvas"); cv.width = sq; cv.height = sq; const x = cv.getContext("2d");
+        x.fillStyle = "#fff"; x.fillRect(0, 0, sq, sq); x.drawImage(im, (sq - w) / 2, (sq - hh) / 2, w, hh);
+        logoDraft = cv.toDataURL("image/jpeg", 0.88); $("#s_noLogo").checked = false; dirty = true; showLogo(); toast("Logo added. Press Save settings.");
+      }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
+      rd.readAsDataURL(f);
+    };
+    const formLab = () => { const x = { ...S.lab }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "classic"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
     $("#s_prevLH").onclick = () => makeReportPDF(sampleCase(), true, formLab());
     $("#s_prevPlain").onclick = () => makeReportPDF(sampleCase(), false, formLab());
     $("#s_save").onclick = async () => {
@@ -1493,6 +1531,7 @@ views.settings = {
       const L = {}; keys.forEach(k => L[k] = $("#s_" + k).value.trim());
       L.letterhead = ($("input[name=pm]:checked") || {}).value !== "plain";
       L.lhDesign = ($("input[name=lhd]:checked") || {}).value || "classic";
+      L.logo = logoDraft; L.noLogo = $("#s_noLogo").checked;
       L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 70));
       L.lhBottom = Math.min(120, Math.max(10, num($("#s_lhBottom").value) ?? 40));
       L.newPagePerDept = $("#s_newPage").checked;
@@ -1649,7 +1688,7 @@ const loginView = {
     const sup = S.app.supportPhone || window.SUPPORT_PHONE;
     const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}</div>` : "";
     const brand = `<aside class="auth-brand">
-        <div class="auth-logo"><div class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg></div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
+        <div class="auth-logo"><div class="mk">${window.DEFAULT_LOGO ? `<img src="${window.DEFAULT_LOGO}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`}</div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
         <div class="auth-pitch">
           <h2>Patient reports, bills and records in one place</h2>
           <p>Made for pathology and diagnostic labs. Register a patient, enter results and print the report on your own letterhead in minutes.</p>

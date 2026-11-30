@@ -12,6 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="logo.js"></script>
 <style>
 /* Layout: fixed left rail (top strip on phones) + scrolling work area of cards. Clinical slate with a lab-teal accent. */
 :root{
@@ -295,13 +296,16 @@ body.auth #banner,body.auth #view{padding:0}
 }
 @media print{.side,.topbar{display:none}}
 .avatar{background:#1d2b4f;color:#fff}
+.brand .mark img,.auth-logo .mk img{width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block}
+.brand .mark:has(img),.auth-logo .mk:has(img){padding:2px;background:#fff}
+.auth-logo .mk:has(img){width:54px;height:54px;border-radius:50%}
 .chart .bar i{background:linear-gradient(180deg,#6b8af0,#1d2b4f)}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="mark" style="color:#17224a">A</div><div><b>Admin Console</b><small id="brandSub">Lab Reporting</small></div></div>
+    <div class="brand"><div class="mark" id="admMark" style="color:#17224a">A</div><div><b>Admin Console</b><small id="brandSub">Lab Reporting</small></div></div>
     <nav id="nav">
       <div class="navsec">Overview</div>
       <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
@@ -401,6 +405,7 @@ function render() {
   $("#whoami").textContent = S.user ? S.user.email : "";
   $("#logoutBtn").style.display = S.user ? "" : "none";
   $("#brandSub").textContent = appName();
+  if (window.DEFAULT_LOGO && !$("#admMark img")) $("#admMark").innerHTML = `<img src="${window.DEFAULT_LOGO}" alt="">`;
   $("#tbDate").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
   $("#tbAv").textContent = (S.user && S.user.email || "A").charAt(0).toUpperCase(); $("#tbAv").title = S.user ? S.user.email : "";
   $("#openLab").href = labUrl();
@@ -440,7 +445,7 @@ const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good mor
 /* ---------------- login ---------------- */
 function loginHtml() {
   return `<div class="auth-wrap"><aside class="auth-brand" style="background:radial-gradient(120% 90% at 0% 0%,#2b3f73 0%,#1d2b4f 45%,#111a33 100%)">
-      <div class="auth-logo"><div class="mk" style="color:#1d2b4f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div><div><b>Admin Console</b><small>${esc(appName())}</small></div></div>
+      <div class="auth-logo"><div class="mk" style="color:#1d2b4f">${window.DEFAULT_LOGO ? `<img src="${window.DEFAULT_LOGO}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>`}</div><div><b>Admin Console</b><small>${esc(appName())}</small></div></div>
       <div class="auth-pitch"><h2>Manage your software business</h2><p>Make activation codes, see every lab that uses your software, renew or pause plans, and track your sales.</p></div>
       <div class="auth-foot"><span>Only for the software owner</span></div>
     </aside><section class="auth-side"><div class="auth-card">
