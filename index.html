@@ -315,6 +315,22 @@ td{padding:11px 12px}
 .sigup{display:flex;flex-direction:column;gap:6px}
 .sigbox{height:56px;border:1px dashed var(--line);border-radius:10px;background:#fff;display:grid;place-items:center;color:#999;font-size:12px;overflow:hidden}
 .sigbox img{max-height:52px;max-width:95%;object-fit:contain}
+body.pub{background:var(--bg)}
+.pubwrap{max-width:860px;margin:0 auto;padding:18px 14px 40px;display:flex;flex-direction:column;gap:14px}
+.pubhead{display:flex;align-items:center;gap:14px}
+.pubhead img{width:58px;height:58px;object-fit:contain;border-radius:50%;background:#fff;flex:none}
+.pubhead h1{margin:0 0 2px;font-size:21px}
+.pubmsg{text-align:center;padding:40px 20px}
+.pubgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.pubgrid span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.pubgrid b{font-size:14.5px}
+.pubdept{text-align:center;font-size:14px;letter-spacing:.08em;margin:16px 0 8px}
+.pubdept:first-child{margin-top:0}
+.pubtest{margin-bottom:14px}
+.pubtname{font-weight:800;margin-bottom:6px}
+b.high{color:#d21414}b.low{color:#1d4ed8}
+.pub td,.pub th{padding:8px 6px}
+.pubgrid{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 .hello{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:2px}
 body.auth .topbar{display:none}
 body.auth #banner,body.auth #view{padding:0}
@@ -507,6 +523,7 @@ function cur() {
 }
 const views = {};
 function render() {
+  if (PUB) return renderPublic();
   const r = cur();
   if (r.name === "admin") { location.replace("admin.html"); return; }
   const fn = views[r.name] || views.dashboard;
@@ -856,7 +873,8 @@ views.case = {
           <button class="btn" id="c_pdf" title="Software prints your letterhead design on plain A4 paper">Report – with letterhead</button>
           <button class="btn ghost" id="c_pdf2" title="Top and bottom left blank for your pre-printed letterhead paper">Report – without letterhead</button>
           <button class="btn ghost" id="c_bill">Download bill</button>
-          ${p.mobile && String(p.mobile).replace(/\D/g, "").length >= 10 ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/${String(p.mobile).replace(/\D/g, "").length === 10 ? "91" : ""}${esc(String(p.mobile).replace(/\D/g, ""))}?text=${encodeURIComponent("Namaste " + pname(p) + ", " + (S.lab.name || "hamari lab") + " mein aapki jaanch (" + (cw.tests || []).map(t => t.code || t.name).join(", ") + ") ki report " + (cw.status === "completed" ? "taiyaar hai" : "jaldi taiyaar hogi") + ". Reg No: " + cw.regNo + "." + (money(cw).due > 0 ? " Baaki rashi: Rs. " + money(cw).due + "." : "") + (S.lab.phone ? " Sampark: " + S.lab.phone : ""))}">WhatsApp patient</a>` : ""}
+          ${p.mobile && String(p.mobile).replace(/\D/g, "").length >= 10 ? `<button class="btn ghost" id="c_wa" type="button">WhatsApp patient</button>` : ""}
+          <button class="btn ghost" id="c_link" type="button">Copy report link</button>
         </div>
       </div>
       <div class="grid-reg">
@@ -946,8 +964,19 @@ views.case = {
     $("#c_save") && ($("#c_save").onclick = () => saveCase("Draft saved"));
     $("#c_done").onclick = async () => { if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase("Report saved and marked ready")) render(); };
     $("#c_reopen") && ($("#c_reopen").onclick = async () => { cw.status = "pending"; if (await saveCase("Marked as pending")) render(); });
-    $("#c_pdf").onclick = async () => { if (dirty) { if (!(await saveCase())) return; } makeReportPDF(cw, true); };
-    $("#c_pdf2").onclick = async () => { if (dirty) { if (!(await saveCase())) return; } makeReportPDF(cw, false); };
+    const linkNow = async () => { if (dirty) { if (!(await saveCase())) return null; } const url = await publishReport(cw, saveCase); if (!url) toast("Online report link is off. Publish the latest Firestore rules (see README) to turn on QR links.", "err"); return url; };
+    const pdfWith = async lh => { const url = await linkNow(); if (url === null) return; makeReportPDF(cw, lh, undefined, url); };
+    $("#c_pdf").onclick = () => pdfWith(true);
+    $("#c_pdf2").onclick = () => pdfWith(false);
+    $("#c_link").onclick = async () => { const url = await linkNow(); if (!url) return; try { await navigator.clipboard.writeText(url); toast("Report link copied. Paste it in WhatsApp or SMS."); } catch (e) { prompt("Copy this report link:", url); } };
+    $("#c_wa") && ($("#c_wa").onclick = async () => {
+      const w = window.open("", "_blank");
+      const url = await linkNow();
+      const mob = String(p.mobile).replace(/\D/g, ""), m = money(cw);
+      const msg = "Namaste " + pname(p) + ", " + (S.lab.name || "hamari lab") + " mein aapki jaanch (" + (cw.tests || []).map(t => t.code || t.name).join(", ") + ") ki report " + (cw.status === "completed" ? "taiyaar hai" : "jaldi taiyaar hogi") + ". Reg No: " + cw.regNo + "." + (url ? "\nReport dekhein / download karein: " + url : "") + (m.due > 0 ? "\nBaaki rashi: Rs. " + m.due + "." : "") + (S.lab.phone ? "\nSampark: " + S.lab.phone : "");
+      const href = "https://wa.me/" + (mob.length === 10 ? "91" : "") + mob + "?text=" + encodeURIComponent(msg);
+      if (w) w.location.href = href; else location.href = href;
+    });
     $("#c_bill").onclick = () => makeBillPDF(cw);
     $$("[data-rm]").forEach(b => b.onclick = async () => {
       const t = cw.tests[+b.dataset.rm];
@@ -1123,7 +1152,7 @@ function pdfLayout(L) {
 // withLH: true = software prints the chosen letterhead on plain paper; false = leave blank for pre-printed paper.
 // Default comes from Lab Settings (L.letterhead === true means pre-printed paper).
 const defaultWithLH = L => L.letterhead === false;
-function makeReportPDF(c, withLH, Lx) {
+function makeReportPDF(c, withLH, Lx, url) {
   if (!pdfReady()) return;
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: "mm", format: "a4" });
   const L = Lx || S.lab || {};
@@ -1133,8 +1162,8 @@ function makeReportPDF(c, withLH, Lx) {
     if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportClassic(c, doc, L, top, bottom); }
     return makeReportClassic(c, doc, L, LH_DESIGNS[key].h + 4, 36, { deco: () => drawLetterhead(doc, L, key), foot: () => drawLetterFooter(doc, L, key, true) });
   }
-  if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportModern(c, doc, L, top, bottom, { pre: true }); }
-  return makeReportModern(c, doc, L, LH_DESIGNS[key].h + 3, 47, { deco: () => drawLetterhead(doc, L, key), band: key === "ribbon" ? null : LH_DESIGNS[key].color });
+  if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportModern(c, doc, L, top, bottom, { pre: true, url }); }
+  return makeReportModern(c, doc, L, LH_DESIGNS[key].h + 3, 47, { url, deco: () => drawLetterhead(doc, L, key), band: key === "ribbon" ? null : LH_DESIGNS[key].color });
 }
 
 /* Modern report (default): boxed patient block with QR code, boxed result table per department,
@@ -1150,7 +1179,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
   const COLS = { 0: { cellWidth: 92 }, 1: { cellWidth: 30, halign: "center" }, 2: { cellWidth: 26, halign: "center" }, 3: { cellWidth: W - 2 * M - 148 } };
   const ageTxt = (p.age ? p.age + " " + ({ Years: "Yrs", Y: "Yrs", Months: "Mths", M: "Mths", Days: "Days", D: "Days" }[p.ageUnit] || p.ageUnit || "Yrs") : "-") + (p.gender ? " | " + p.gender : "");
   let qr = null;
-  try { if (window.makeQR) qr = window.makeQR([L.name || "Lab Report", "Reg No: " + c.regNo, "Patient: " + pname(p), "Age/Sex: " + ageTxt, "Date: " + dt(c.sampleAt || c.createdAt), "Tests: " + filled.map(x => x.t.code || x.t.name).join(", ")].join("\n")); } catch (e) { qr = null; }
+  try { if (window.makeQR) qr = window.makeQR(opt.url ? opt.url : [L.name || "Lab Report", "Reg No: " + c.regNo, "Patient: " + pname(p), "Age/Sex: " + ageTxt, "Date: " + dt(c.sampleAt || c.createdAt), "Tests: " + filled.map(x => x.t.code || x.t.name).join(", ")].join("\n")); } catch (e) { qr = null; }
   const drawn = new Set();
   const pageTop = () => {
     const n = doc.internal.getCurrentPageInfo().pageNumber; if (drawn.has(n)) return; drawn.add(n);
@@ -1589,6 +1618,55 @@ views.expenses = {
   }
 };
 
+/* ---------------- online report (opened by scanning the QR code) ---------------- */
+const reportUrl = id => location.origin + location.pathname.replace(/[^/]*$/, "") + "?r=" + id;
+const newToken = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join(""); };
+const PUB_KEYS = ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept"];
+// Saves a read-only copy of the report at reports/{shareId}; returns its link ("" if it couldn't be saved).
+async function publishReport(cw, saveCase) {
+  try {
+    if (!S.user || !S.db) return "";
+    if (!cw.shareId) { cw.shareId = newToken(); if (!(await saveCase())) { delete cw.shareId; return ""; } }
+    const L = S.lab || {}, lab = {}; PUB_KEYS.forEach(k => { if (L[k] !== undefined) lab[k] = L[k]; });
+    const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: cw.patient || {}, remarks: cw.remarks || "",
+      tests: (cw.tests || []).map(t => ({ name: t.name, code: t.code || "", category: t.category || "", method: t.method || "", note: t.note || "", params: (t.params || []).filter(x => String(x.value ?? "").trim() !== "") })).filter(t => t.params.length) };
+    await S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() }));
+    return reportUrl(cw.shareId);
+  } catch (e) { console.warn("publishReport", e); return ""; }
+}
+const PUB_ID = (() => { try { return (new URLSearchParams(location.search).get("r") || "").replace(/[^a-z0-9]/gi, ""); } catch (e) { return ""; } })();
+let PUB = PUB_ID ? { status: "loading" } : null;
+function renderPublic() {
+  document.body.classList.add("auth", "pub");
+  const v = $("#view"); $("#banner").innerHTML = "";
+  if (PUB.status === "loading") { v.innerHTML = `<div class="pubwrap"><div class="card pubmsg">Loading report…</div></div>`; return; }
+  if (PUB.status !== "ok") { v.innerHTML = `<div class="pubwrap"><div class="card pubmsg"><h1>Report not found</h1><p class="muted">This link is wrong or the report was removed. Please contact the lab.</p></div></div>`; return; }
+  const L = PUB.data.lab || {}, c = PUB.data.case || {}, p = c.patient || {}, g = p.gender, lg = labLogo(L);
+  const dt = s => s ? fmtDT(s) : "-";
+  let cat = null;
+  const tests = (c.tests || []).map(t => {
+    const head = (t.category || "").toUpperCase() !== cat ? (cat = (t.category || "").toUpperCase(), cat ? `<h3 class="pubdept">${esc(cat)}</h3>` : "") : "";
+    return head + `<div class="pubtest"><div class="pubtname">${esc(t.name)}${t.method ? ` <span class="muted small">(Method: ${esc(t.method)})</span>` : ""}</div>
+      <div class="tbl-wrap"><table><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference range</th></tr></thead><tbody>${t.params.map(x => { const f = flagOf(x, g, x.value); return `<tr class="${f ? (f === "L" ? "L" : "A") : ""}"><td>${esc(x.name)}</td><td class="num"><b class="${f === "L" ? "low" : f ? "high" : ""}">${f === "L" ? "▼ " : f ? "▲ " : ""}${esc(x.value)}</b></td><td>${esc(x.unit || "")}</td><td class="small">${esc(x.ref && String(x.ref).trim() ? x.ref : refText(x, g || "Male"))}</td></tr>`; }).join("")}</tbody></table></div>
+      ${t.note ? `<p class="small muted" style="margin:6px 0 0">Note: ${esc(t.note)}</p>` : ""}</div>`;
+  }).join("");
+  v.innerHTML = `<div class="pubwrap">
+    <div class="card pubhead">${lg ? `<img src="${lg}" alt="">` : ""}<div><h1>${esc(L.name || "Lab Report")}</h1><div class="small muted">${esc([String(L.address || "").replace(/\s*\n\s*/g, ", "), L.phone ? "Ph: " + L.phone : ""].filter(Boolean).join("  ·  "))}</div></div></div>
+    <div class="card">
+      <div class="pubgrid">
+        <div><span>Patient</span><b>${esc(pname(p))}</b></div><div><span>Age / Sex</span><b>${esc(ageSex(p))}</b></div>
+        <div><span>Reg. No</span><b class="num">${esc(c.regNo || "")}</b></div><div><span>Referred by</span><b>${esc(p.refDoctor || "Self")}</b></div>
+        <div><span>Collected</span><b>${esc(dt(c.sampleAt || c.createdAt))}</b></div><div><span>Reported</span><b>${esc(c.status === "completed" ? dt(c.completedAt) : "Pending")}</b></div>
+      </div>
+      <div class="actions" style="margin-top:14px"><button class="btn" id="pubPdf" type="button">Download PDF report</button>${L.phone ? `<a class="btn ghost" href="tel:${esc(String(L.phone).split(/[,/]/)[0].replace(/[^\d+]/g, ""))}">Call lab</a>` : ""}</div>
+      ${c.status !== "completed" ? `<div class="banner" style="margin-top:12px">Some results may still be pending. Final report will be updated here.</div>` : ""}
+    </div>
+    <div class="card">${tests || `<div class="empty">Results are not ready yet.</div>`}${c.remarks ? `<p><b>Remarks:</b> ${esc(c.remarks)}</p>` : ""}</div>
+    <p class="small muted" style="text-align:center">This online report is shared by ${esc(L.name || "the lab")}. Please consult your doctor for advice.</p>
+  </div>`;
+  $("#pubPdf").onclick = () => makeReportPDF({ ...c, id: PUB_ID }, true, L, reportUrl(PUB_ID));
+}
+
 /* ---------------- letterhead previews ---------------- */
 function lhPreview(k, L) {
   const nm = esc(L.name || "Your Lab Name"), tg = esc(L.tagline || "Pathology & Diagnostic Centre"), lg = labLogo(L), ini = lg ? `<img src="${lg}" alt="" style="width:100%;height:100%;object-fit:contain;border-radius:50%;background:#fff">` : esc((L.name || "L").trim().charAt(0).toUpperCase());
@@ -2019,6 +2097,7 @@ render();
   firebase.initializeApp(cfg);
   const auth = firebase.auth(), db = firebase.firestore();
   S.db = db;
+  if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
   db.doc("app/settings").get().then(s => { S.app = s.exists ? s.data() : {}; if (!dirty) render(); }).catch(() => {});
   $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await auth.signOut(); };

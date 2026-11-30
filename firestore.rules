@@ -72,6 +72,15 @@ service cloud.firestore {
 
     // Activation codes. Only admin can make or list them; a lab owner can check one code
     // and mark it used by themselves while creating their licence.
+    // Online reports opened by the QR code: anyone with the exact link can read one report
+    // (no listing), only the lab that made it can write it, and only while its plan is active.
+    match /reports/{id} {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid && active(request.auth.uid);
+      allow update: if signedIn() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid && active(request.auth.uid);
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
+
     match /codes/{code} {
       allow get: if signedIn();
       allow update: if signedIn()

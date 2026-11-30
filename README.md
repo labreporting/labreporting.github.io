@@ -51,3 +51,10 @@ Free (Spark) plan mein roz 50,000 reads aur 20,000 writes milte hain, aur 1 GB s
 - `firebase-config.js`: aapki Firebase settings
 - `default-tests.js`: 18 common tests ki starter list
 - `firestore.rules`: kaun data dekh/badal sakta hai
+
+## Version 7: QR code se online report
+
+- Report PDF par jo **QR code** chhapta hai, use phone camera se scan karte hi patient ki report online khulti hai, aur wahin se PDF download ho sakti hai.
+- Patient page par **Copy report link** aur **WhatsApp patient** (message mein report ka link) bhi hai.
+- Iske liye `firestore.rules` mein `reports` wala hissa zaroori hai: nayi poori `firestore.rules` Firebase mein paste karke **Publish** karo.
+- Barcode mein Reg No hota hai (lab ke scanner ke liye). Report kholne ke liye QR code scan karein.
