@@ -126,9 +126,6 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent
 .seg button:last-child{border-right:0}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
 .banner{border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:14px;border:1px solid var(--line);background:var(--warn-soft);color:var(--warn)}
-#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:50;pointer-events:none}
-#toast div{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
-#toast div.err{background:var(--high);color:#fff}
 .mback{position:fixed;inset:0;background:rgba(10,20,24,.45);display:grid;place-items:center;z-index:40;padding:16px}
 .mbox{background:var(--card);border-radius:12px;padding:20px;max-width:380px;width:100%;border:1px solid var(--line)}
 .mbox p{margin:0 0 16px}
@@ -300,6 +297,52 @@ body.auth #banner,body.auth #view{padding:0}
 .brand .mark:has(img),.auth-logo .mk:has(img){padding:2px;background:#fff}
 .auth-logo .mk:has(img){width:54px;height:54px;border-radius:50%}
 .chart .bar i{background:linear-gradient(180deg,#6b8af0,#1d2b4f)}
+/* popups */
+#toast{position:fixed;top:16px;right:16px;left:auto;bottom:auto;transform:none;display:flex;flex-direction:column;gap:10px;z-index:80;width:min(380px,calc(100vw - 32px));pointer-events:none}
+#toast .tst{pointer-events:auto;position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:13px 10px 15px 13px;box-shadow:0 12px 32px rgba(10,30,40,.16),0 2px 6px rgba(10,30,40,.06);overflow:hidden;animation:tin .38s cubic-bezier(.2,.9,.3,1.15) both;font-size:14px}
+#toast .tst.out{animation:tout .26s ease forwards}
+.tic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
+.tic svg{width:19px;height:19px}
+.tst.ok .tic{background:#16a34a}.tst.err .tic{background:#dc2626}.tst.warn .tic{background:#d97706}.tst.info .tic{background:#2563eb}
+.tbody{display:flex;flex-direction:column;gap:2px;padding-top:1px;min-width:0}
+.tbody b{font-weight:700;font-size:14.5px;line-height:1.3}
+.tbody span{color:var(--muted);font-size:13px;line-height:1.4}
+.tx{background:none;border:0;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:0 4px;border-radius:6px}
+.tx:hover{color:var(--ink);background:var(--bg)}
+.tbar{position:absolute;left:0;bottom:0;height:3px;width:100%;transform-origin:left;animation:tbar linear forwards;opacity:.85}
+.tst.ok .tbar{background:#16a34a}.tst.err .tbar{background:#dc2626}.tst.warn .tbar{background:#d97706}.tst.info .tbar{background:#2563eb}
+#toast .tst:hover .tbar{animation-play-state:paused}
+@keyframes tin{from{opacity:0;transform:translateX(40px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes tout{to{opacity:0;transform:translateX(40px) scale(.96)}}
+@keyframes tbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.mback{position:fixed;inset:0;background:rgba(8,20,26,.5);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:70;padding:16px;animation:fadein .18s ease both}
+.mback.out{animation:fadeout .18s ease forwards}
+.mbox{background:var(--card);border-radius:18px;padding:22px;max-width:400px;width:100%;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.25);animation:popin .28s cubic-bezier(.2,.9,.3,1.2) both}
+.mbox p{margin:0 0 16px}
+.mbox.pop{text-align:center;position:relative;padding:26px 24px 22px}
+.mbox.pop h3{margin:12px 0 6px;font-size:19px;font-weight:800;letter-spacing:-.01em}
+.mbox.pop p{color:var(--muted);margin:0 0 18px;font-size:14.5px;line-height:1.5}
+.mbox.big{max-width:420px}
+.picon{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;margin:0 auto}
+.picon svg{width:28px;height:28px}
+.picon.lg{width:76px;height:76px}
+.picon.err{background:#fdecea;color:#dc2626}.picon.info{background:#e8eefc;color:#2563eb}.picon.warn{background:#fdf1df;color:#d97706}.picon.ok{background:#e5f6ec;color:#16a34a}
+.tick{width:76px!important;height:76px!important}
+.tick circle{stroke:#16a34a;stroke-width:3;stroke-dasharray:150;stroke-dashoffset:150;animation:draw .55s ease-out .05s forwards}
+.tick path{stroke:#16a34a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:draw .35s ease-out .5s forwards}
+.pact{display:flex;gap:10px;justify-content:center}
+.pact .btn{flex:1;justify-content:center}
+.pact.col{flex-direction:column}
+.btn.danger.solid{background:#dc2626;color:#fff;border-color:#dc2626}
+.btn.danger.solid:hover{filter:brightness(.95)}
+.mx{position:absolute;top:10px;right:10px}
+.pcodes{display:flex;flex-direction:column;gap:6px;margin:0 0 16px;max-height:220px;overflow:auto}
+.pcodes div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border:1px dashed var(--line);border-radius:10px;font-family:var(--font-num);font-weight:700;font-size:15px}
+@keyframes popin{from{opacity:0;transform:translateY(12px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes fadeout{to{opacity:0}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media (max-width:600px){#toast{top:10px;right:50%;transform:translateX(50%)}}
 </style>
 </head>
 <body>
@@ -345,15 +388,65 @@ const labUrl = () => location.origin + location.pathname.replace(/admin\.html$/,
 const phone91 = m => { const d = String(m || "").replace(/\D/g, ""); return d.length === 10 ? "91" + d : d; };
 const ymdIn = ms => { const d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
 
-function toast(msg, kind) { const el = document.createElement("div"); el.textContent = msg; if (kind) el.className = kind; $("#toast").appendChild(el); setTimeout(() => el.remove(), kind === "err" ? 5000 : 2600); }
-function modal(html) { $("#modal").innerHTML = `<div class="mback"><div class="mbox" role="dialog" aria-modal="true">${html}</div></div>`; }
-function closeModal() { $("#modal").innerHTML = ""; }
-function confirmBox(msg, ok = "Delete") {
+/* ---------------- popups: notifications, confirm dialog, success popup ---------------- */
+const POP_SVG = {
+  ok: '<path d="m6 12.5 4 4 8-9"/>',
+  err: '<path d="M12 7.5v5.5M12 16.6v.1"/>',
+  warn: '<path d="M12 8v4.6M12 16.2v.1"/>',
+  info: '<path d="M12 11v5.5M12 7.6v.1"/>',
+  del: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
+  ask: '<path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.5-1.5 1.1-1.5 2.1v.4M12 17.4v.1"/>'
+};
+const popIcon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${POP_SVG[k] || POP_SVG.info}</svg>`;
+// toast(message, kind?, title?) - kind: "ok" (default) | "err" | "warn" | "info"
+function toast(msg, kind, title) {
+  const k = ["err", "warn", "info"].includes(kind) ? kind : "ok";
+  let t = title, m = String(msg ?? "");
+  if (!t) { const i = m.search(/[.:!?](\s|$)/); if (i > 0 && i < 70 && i < m.length - 2) { t = m.slice(0, i + (m[i] === "!" || m[i] === "?" ? 1 : 0)); m = m.slice(i + 1).trim(); } else { t = m.replace(/\.$/, ""); m = ""; } }
+  const box = $("#toast"); if (!box) return;
+  while (box.children.length >= 4) box.firstElementChild.remove();
+  const el = document.createElement("div");
+  el.className = "tst " + k; el.setAttribute("role", k === "err" ? "alert" : "status");
+  const dur = { ok: 3.4, info: 4.5, warn: 5.5, err: 7 }[k];
+  el.innerHTML = `<div class="tic">${popIcon(k)}</div><div class="tbody"><b></b>${m ? "<span></span>" : ""}</div><button class="tx" type="button" aria-label="Close">&times;</button><i class="tbar" style="animation-duration:${dur}s"></i>`;
+  el.querySelector("b").textContent = t; if (m) el.querySelector("span").textContent = m;
+  const close = () => { if (el.classList.contains("out")) return; el.classList.add("out"); setTimeout(() => el.remove(), 260); };
+  el.querySelector(".tx").onclick = close; el.querySelector(".tbar").addEventListener("animationend", close);
+  box.appendChild(el);
+}
+// confirmBox(message, okLabel?, {title}?) -> Promise<boolean>
+function confirmBox(msg, ok = "Delete", opt = {}) {
   return new Promise(res => {
-    modal(`<p>${esc(msg)}</p><div class="actions" style="justify-content:flex-end"><button class="btn ghost" id="mNo">Cancel</button><button class="btn danger" id="mYes">${esc(ok)}</button></div>`);
-    $("#mNo").onclick = () => { closeModal(); res(false); }; $("#mYes").onclick = () => { closeModal(); res(true); };
+    const m = $("#modal"), danger = /delete|remove|log ?out|pause|discard/i.test(ok);
+    const title = opt.title || (danger ? (/log ?out/i.test(ok) ? "Log out?" : "Are you sure?") : "Please confirm");
+    m.innerHTML = `<div class="mback"><div class="mbox pop" role="alertdialog" aria-modal="true" aria-labelledby="mTitle"><div class="picon ${danger ? "err" : "info"}">${popIcon(danger ? "del" : "ask")}</div><h3 id="mTitle"></h3><p></p><div class="pact"><button class="btn ghost" data-a="0" id="mCancel" type="button">Cancel</button><button class="btn ${danger ? "danger solid" : ""}" data-a="1" id="mOk" type="button"></button></div></div></div>`;
+    m.querySelector("h3").textContent = title; m.querySelector("p").textContent = msg; $("#mOk").textContent = ok;
+    const done = v => { document.removeEventListener("keydown", key, true); const b = m.querySelector(".mback"); if (b) b.classList.add("out"); setTimeout(() => { m.innerHTML = ""; }, 180); m.onclick = null; res(v); };
+    const key = e => { if (e.key === "Escape") { e.preventDefault(); done(false); } else if (e.key === "Enter" && !danger) { e.preventDefault(); done(true); } };
+    document.addEventListener("keydown", key, true);
+    (danger ? $("#mCancel") : $("#mOk")).focus();
+    m.onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (a != null) done(a === "1"); else if (e.target.classList.contains("mback")) done(false); };
   });
 }
+// successPop({ title, msg, kind?, html?, actions: [{ label, primary?, fn? }] }) - big popup with an animated tick
+function successPop(o) {
+  const m = $("#modal"), k = o.kind || "ok";
+  const acts = (o.actions && o.actions.length ? o.actions : [{ label: "OK", primary: true }]);
+  const icon = k === "ok" ? `<svg class="tick" viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" fill="none"/><path fill="none" d="M15 27l7 7 15-16"/></svg>` : popIcon(k);
+  m.innerHTML = `<div class="mback"><div class="mbox pop big" role="dialog" aria-modal="true" aria-labelledby="mTitle"><button class="tx mx" type="button" aria-label="Close" data-x="1">&times;</button><div class="picon ${k} lg">${icon}</div><h3 id="mTitle"></h3>${o.msg ? "<p></p>" : ""}${o.html || ""}<div class="pact col">${acts.map((a, i) => `<button class="btn ${a.primary ? "" : "ghost"}" type="button" data-i="${i}">${esc(a.label)}</button>`).join("")}</div></div></div>`;
+  m.querySelector("h3").textContent = o.title || "Done"; if (o.msg) m.querySelector("p").textContent = o.msg;
+  const close = () => { document.removeEventListener("keydown", key, true); const b = m.querySelector(".mback"); if (b) b.classList.add("out"); setTimeout(() => { if (m.querySelector(".mback.out")) m.innerHTML = ""; }, 180); m.onclick = null; };
+  const key = e => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+  document.addEventListener("keydown", key, true);
+  m.onclick = e => {
+    const b = e.target.closest("button");
+    if (b && b.dataset.i != null) { const a = acts[+b.dataset.i]; close(); if (a.fn) a.fn(); return; }
+    if ((b && b.dataset.x) || e.target.classList.contains("mback")) close();
+  };
+  const first = m.querySelector(".pact .btn"); first && first.focus();
+}
+function modal(html) { $("#modal").innerHTML = `<div class="mback"><div class="mbox" role="dialog" aria-modal="true">${html}</div></div>`; }
+function closeModal() { $("#modal").innerHTML = ""; }
 function newCode() {
   const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = new Uint32Array(8); crypto.getRandomValues(r);
   const s = Array.from(r, x => A[x % A.length]).join(""); return "LAB-" + s.slice(0, 4) + "-" + s.slice(4);
@@ -559,7 +652,12 @@ views.codes = {
         const b = S.db.batch(), made = [];
         for (let i = 0; i < n; i++) { const code = newCode(); made.push(code); b.set(S.db.doc("codes/" + code), { days, price, used: false, note: $("#cg_note").value.trim(), createdAt: firebase.firestore.FieldValue.serverTimestamp() }); }
         await b.commit(); S.fresh = made; S.dirty = false; S.codeQ = { f: "all", q: "" };
-        toast(n === 1 ? "Code made: " + made[0] : n + " codes made"); render();
+        render();
+        const info = { days, price };
+        successPop({ title: n === 1 ? "Activation code ready" : n + " activation codes ready", msg: planLabel(days) + (price ? " · " + inr(price) + " each" : "") + ". Send a code to the lab owner.",
+          html: `<div class="pcodes">${made.map(c => `<div><span>${esc(c)}</span></div>`).join("")}</div>`,
+          actions: [{ label: n === 1 ? "Copy code with instructions" : "Copy all codes", primary: true, fn: async () => { try { await navigator.clipboard.writeText(made.map(c => codeMessage({ id: c, ...info })).join("\n\n----------\n\n")); toast("Copied. Paste it in WhatsApp or SMS."); } catch (e) { toast("Copy failed. Select the code and copy it by hand.", "err"); } } }]
+            .concat(n === 1 ? [{ label: "Send on WhatsApp", fn: () => window.open("https://wa.me/?text=" + encodeURIComponent(codeMessage({ id: made[0], ...info })), "_blank") }] : []).concat([{ label: "Close" }]) });
       } catch (e) { $("#cg_btn").disabled = false; toast(errMsg(e), "err"); }
     };
     $("#cq").oninput = e => { S.codeQ.q = e.target.value; const pos = e.target.selectionStart; render(); const i = $("#cq"); i.focus(); i.setSelectionRange(pos, pos); };
