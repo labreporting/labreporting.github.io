@@ -67,6 +67,10 @@ h2{font-size:16px;margin:0 0 12px;text-wrap:balance}
 .stack{display:flex;flex-direction:column;gap:16px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .grid-reg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.grid-reg .sticky-tests{position:sticky;top:84px}.grid-reg .sticky-tests .pick{max-height:calc(100vh - 330px);min-height:260px}
+.savebar{grid-column:1/-1;position:sticky;bottom:10px;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:12px 16px;box-shadow:0 -4px 24px rgba(15,40,50,.12)}
+.savebar .sb-sum{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;font-size:.92rem}.savebar .sb-sum b{font-size:1.1rem;font-family:var(--font-num)}
+@media(max-width:900px){.grid-reg .sticky-tests{position:static}.grid-reg .sticky-tests .pick{max-height:360px}.savebar .actions{width:100%}.savebar .actions .btn{flex:1}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .kpi span{display:block;color:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
@@ -807,6 +811,7 @@ views.register = {
     return `
       <div class="top"><div><h1>New Patient</h1><div class="sub">Reg No will be <b class="num">${esc(nextRegNo())}</b></div></div></div>
       <form id="regForm" class="grid-reg" autocomplete="off">
+        <div class="stack">
         <section class="card form">
           <h2>Patient details</h2>
           <div class="row" style="grid-template-columns:110px 1fr">
@@ -829,31 +834,33 @@ views.register = {
             <label for="r_coll">Sample collection<select id="r_coll"><option>At Lab</option><option>Home Collection</option><option>Out Lab</option></select></label>
           </div>
         </section>
-        <div class="stack">
-          <section class="card form">
-            <h2>Select tests</h2>
-            <input id="r_q" class="search" type="search" placeholder="Search tests…" aria-label="Search tests">
-            <div class="pick" id="pickList"></div>
-          </section>
-          <section class="card form">
+        <section class="card form">
             <h2>Billing</h2>
             <div id="billBox" class="bill"></div>
-            <div class="row">
+            <div class="row" style="grid-template-columns:repeat(4,minmax(0,1fr))">
               <label for="r_disc">Discount<input id="r_disc" type="number" min="0" step="any" value="0"></label>
               <label for="r_dtype">Type<select id="r_dtype"><option value="amt">₹ Amount</option><option value="pct">% Percent</option></select></label>
-            </div>
-            <div class="row">
               <label for="r_paid">Paid now (₹)<input id="r_paid" type="number" min="0" step="any" value="0"></label>
               <label for="r_mode">Payment mode<select id="r_mode"><option>Cash</option><option>UPI</option><option>Card</option><option>Other</option></select></label>
             </div>
             <div class="actions">
               <button type="button" class="btn ghost sm" id="r_full">Mark fully paid</button>
             </div>
-            <div class="actions" style="margin-top:6px">
-              <button type="submit" class="btn" id="r_save" data-go="results">Save &amp; enter results</button>
-              <button type="button" class="btn ghost" id="r_save2">Save only</button>
-            </div>
+        </section>
+        </div>
+        <div class="stack sticky-tests">
+          <section class="card form">
+            <h2>Select tests</h2>
+            <input id="r_q" class="search" type="search" placeholder="Search tests…" aria-label="Search tests">
+            <div class="pick" id="pickList"></div>
           </section>
+        </div>
+        <div class="savebar">
+          <div class="sb-sum" id="sb_sum">No tests selected</div>
+          <div class="actions" style="margin:0">
+            <button type="button" class="btn ghost" id="r_save2">Save only</button>
+            <button type="submit" class="btn" id="r_save" data-go="results">Save &amp; enter results</button>
+          </div>
         </div>
       </form>`;
   },
@@ -920,6 +927,8 @@ function renderBill() {
      <div><span>Discount</span><b>− ${inr(b.disc)}</b></div>
      <div class="tot"><span>Net amount</span><b>${inr(b.net)}</b></div>
      <div><span>Balance due</span><b style="color:${b.due > 0 ? "var(--high)" : "var(--ok)"}">${inr(b.due)}</b></div>`;
+  const sb = $("#sb_sum"), n = b.tests.length + b.pkgs.length;
+  if (sb) sb.innerHTML = n ? `<span>${n} selected</span><b>Net ${inr(b.net)}</b><span style="color:${b.due > 0 ? "var(--high)" : "var(--ok)"}">${b.due > 0 ? "Due " + inr(b.due) : "Fully paid"}</span>` : `<span class="muted">No tests selected yet</span>`;
 }
 async function saveReg(goResults) {
   const name = $("#r_name").value.trim(), age = $("#r_age").value.trim();
