@@ -1176,8 +1176,15 @@ views.case = {
       cw.discount = r2(d); if (await saveCase("Discount updated")) render();
     };
     $("#c_del").onclick = async () => {
-      if (!(await confirmBox(`Delete ${pname(cw.patient)} (${cw.regNo})? The report and bill will be removed permanently.`))) return;
-      if (await del("cases/" + cw.id)) { dirty = false; toast("Record deleted"); location.hash = "cases"; }
+      if (!(await confirmBox(`Delete ${pname(cw.patient)} (${cw.regNo})?\n\nThe report, the bill and the online report opened by its QR code will all be removed permanently.`, "Delete", { title: "Delete this patient record?" }))) return;
+      // Delete the record and its online (QR) copy together, so nothing of it stays in the database.
+      try {
+        const b = S.db.batch();
+        b.delete(S.db.doc(lp("cases/" + cw.id)));
+        if (cw.shareId) b.delete(S.db.doc("reports/" + cw.shareId));
+        await b.commit();
+        dirty = false; toast("Record deleted. Its online report link no longer works."); location.hash = "cases";
+      } catch (e) { toast(errMsg(e), "err"); }
     };
   }
 };
