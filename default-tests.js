@@ -2,7 +2,7 @@
 // Loaded automatically for a new lab, and by "Update standard tests" on the Tests & Rates page.
 // Rates are examples only — each lab sets its own rate; updating never changes a lab's rates.
 // Every lab should still check ranges against its own analyser / kit insert.
-window.STD_TESTS_VER = 2;   // raise when ranges/parameters change, so labs see "Update standard tests"
+window.STD_TESTS_VER = 3;   // raise when ranges/parameters change, so labs see "Update standard tests"
 (function () {
   // n = number result: (name, unit, low, high, lowFemale, highFemale, referenceText)
   const n = (name, unit = "", low = "", high = "", lowF = "", highF = "", ref = "") => ({ name, unit, low: String(low), high: String(high), lowF: String(lowF), highF: String(highF), ref });
@@ -11,6 +11,8 @@ window.STD_TESTS_VER = 2;   // raise when ranges/parameters change, so labs see 
   // h = sub-heading inside a test (printed only if a result below it is filled)
   const h = name => ({ name, head: true });
   const f = (param, formula) => ({ ...param, formula });
+  const sf = (param, formula) => ({ ...param, formula, soft: true });   // auto-filled, but the machine value can be typed over it
+  const EGFR = { ...n("eGFR (CKD-EPI 2021)", "mL/min/1.73m²", 90, "", "", "", ">= 90 (60 - 89 mildly reduced; < 60 reduced)"), calc: "egfr" };
   const t = (id, name, category, price, code, sample, method, params, note) => ({ id, name, category, price, code, sample, method, params, ...(note ? { note } : {}), std: window.STD_TESTS_VER });
 
   const PN = "Negative, Positive", NR = "Non-Reactive, Reactive", GRADE = "Nil, Trace, +, ++, +++, ++++", SEEN = "Not seen, Seen";
@@ -25,9 +27,9 @@ window.STD_TESTS_VER = 2;   // raise when ranges/parameters change, so labs see 
       n("Total RBC Count", "million/cumm", 4.5, 5.5, 3.8, 4.8),
       n("PCV / Haematocrit", "%", 40, 50, 36, 46),
       h("Red Cell Indices"),
-      n("MCV", "fL", 83, 101),
-      n("MCH", "pg", 27, 32),
-      n("MCHC", "g/dL", 31.5, 34.5),
+      sf(n("MCV", "fL", 83, 101), "{PCV / Haematocrit} / {Total RBC Count} * 10"),
+      sf(n("MCH", "pg", 27, 32), "{Haemoglobin} / {Total RBC Count} * 10"),
+      sf(n("MCHC", "g/dL", 31.5, 34.5), "{Haemoglobin} / {PCV / Haematocrit} * 100"),
       n("RDW-CV", "%", 11.6, "14.0"),
       h("Total Leucocyte Count"),
       n("Total WBC Count", "/cumm", 4000, 11000),
@@ -70,20 +72,20 @@ window.STD_TESTS_VER = 2;   // raise when ranges/parameters change, so labs see 
 
     /* ---------- BIOCHEMISTRY ---------- */
     t("fbs", "Blood Sugar Fasting", BIO, 60, "FBS", "Fluoride Plasma", "GOD-POD", [
-      n("Glucose Fasting", "mg/dL", 70, 100, "", "", "70 - 100 (Prediabetes 100 - 125; Diabetes ≥ 126)")]),
+      n("Glucose Fasting", "mg/dL", 70, 100, "", "", "70 - 100 (Prediabetes 100 - 125; Diabetes >= 126)")]),
     t("ppbs", "Blood Sugar PP (2 hrs)", BIO, 60, "PPBS", "Fluoride Plasma", "GOD-POD", [
-      n("Glucose Post Prandial", "mg/dL", 70, 140, "", "", "< 140 (Prediabetes 140 - 199; Diabetes ≥ 200)")]),
+      n("Glucose Post Prandial", "mg/dL", 70, 140, "", "", "< 140 (Prediabetes 140 - 199; Diabetes >= 200)")]),
     t("rbs", "Blood Sugar Random", BIO, 60, "RBS", "Fluoride Plasma", "GOD-POD", [
-      n("Glucose Random", "mg/dL", 70, 140, "", "", "70 - 140 (Diabetes ≥ 200)")]),
+      n("Glucose Random", "mg/dL", 70, 140, "", "", "70 - 140 (Diabetes >= 200)")]),
     t("hba1c", "HbA1c (Glycated Haemoglobin)", BIO, 450, "HBA1C", "EDTA Blood", "HPLC / Immunoturbidimetry", [
-      n("HbA1c", "%", "4.0", 5.6, "", "", "Normal < 5.7; Prediabetes 5.7 - 6.4; Diabetes ≥ 6.5"),
+      n("HbA1c", "%", "4.0", 5.6, "", "", "Normal < 5.7; Prediabetes 5.7 - 6.4; Diabetes >= 6.5"),
       f(n("Estimated Average Glucose (eAG)", "mg/dL", 68, 114), "28.7 * {HbA1c} - 46.7")],
       "HbA1c shows the average blood sugar of the last 2 - 3 months. Target for most diabetics: below 7%."),
     t("lipid", "Lipid Profile", BIO, 500, "LIPID", "Serum (12 hr fasting)", "Enzymatic", [
-      n("Total Cholesterol", "mg/dL", "", 200, "", "", "Desirable < 200; Borderline 200 - 239; High ≥ 240"),
+      n("Total Cholesterol", "mg/dL", "", 200, "", "", "Desirable < 200; Borderline 200 - 239; High >= 240"),
       n("Triglycerides", "mg/dL", "", 150, "", "", "Normal < 150; Borderline 150 - 199; High 200 - 499"),
       n("HDL Cholesterol", "mg/dL", 40, "", 50, ""),
-      f(n("LDL Cholesterol", "mg/dL", "", 100, "", "", "Optimal < 100; Near optimal 100 - 129; Borderline 130 - 159; High ≥ 160"), "{Total Cholesterol} - {HDL Cholesterol} - {Triglycerides} / 5"),
+      f(n("LDL Cholesterol", "mg/dL", "", 100, "", "", "Optimal < 100; Near optimal 100 - 129; Borderline 130 - 159; High >= 160"), "{Total Cholesterol} - {HDL Cholesterol} - {Triglycerides} / 5"),
       f(n("VLDL Cholesterol", "mg/dL", 5, 40), "{Triglycerides} / 5"),
       f(n("Total Cholesterol / HDL Ratio", "", "", "5.0", "", "", "< 5.0"), "{Total Cholesterol} / {HDL Cholesterol}"),
       f(n("LDL / HDL Ratio", "", "", 3.5, "", "", "< 3.5"), "{LDL Cholesterol} / {HDL Cholesterol}")]),
@@ -106,6 +108,7 @@ window.STD_TESTS_VER = 2;   // raise when ranges/parameters change, so labs see 
       n("Blood Urea", "mg/dL", 17, 43),
       f(n("Blood Urea Nitrogen (BUN)", "mg/dL", 8, 20), "{Blood Urea} / 2.14"),
       n("Serum Creatinine", "mg/dL", 0.7, 1.3, 0.6, 1.1),
+      EGFR,
       f(n("BUN / Creatinine Ratio", "", 10, 20), "{Blood Urea Nitrogen (BUN)} / {Serum Creatinine}"),
       n("Uric Acid", "mg/dL", 3.5, 7.2, 2.6, "6.0"),
       n("Calcium", "mg/dL", 8.6, 10.2),
@@ -115,7 +118,7 @@ window.STD_TESTS_VER = 2;   // raise when ranges/parameters change, so labs see 
       n("Potassium (K+)", "mmol/L", 3.5, 5.1),
       n("Chloride (Cl-)", "mmol/L", 98, 107)]),
     t("urea", "Blood Urea", BIO, 100, "UREA", "Serum", "Urease-GLDH", [n("Blood Urea", "mg/dL", 17, 43)]),
-    t("creat", "Serum Creatinine", BIO, 120, "CREAT", "Serum", "Jaffe kinetic", [n("Serum Creatinine", "mg/dL", 0.7, 1.3, 0.6, 1.1)]),
+    t("creat", "Serum Creatinine", BIO, 120, "CREAT", "Serum", "Jaffe kinetic", [n("Serum Creatinine", "mg/dL", 0.7, 1.3, 0.6, 1.1), EGFR]),
     t("uric", "Uric Acid", BIO, 120, "UA", "Serum", "Uricase-POD", [n("Uric Acid", "mg/dL", 3.5, 7.2, 2.6, "6.0")]),
     t("bili", "Serum Bilirubin (T, D, I)", BIO, 150, "BIL", "Serum", "Diazo", [
       n("Bilirubin Total", "mg/dL", 0.3, 1.2), n("Bilirubin Direct", "mg/dL", "0.0", 0.3),

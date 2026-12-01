@@ -73,3 +73,12 @@ Free (Spark) plan mein roz 50,000 reads aur 20,000 writes milte hain, aur 1 GB s
 - 61 standard tests (Haematology, Biochemistry, Hormones, Serology, Clinical Pathology).
 - Tests can have **sub-headings** (e.g. CBC: Red Cell Indices, Differential Leucocyte Count; Urine: Physical / Chemical / Microscopic). They show on the result screen, the PDF report and the online report. Add them in a test with "+ Add sub-heading"; reorder rows with ↑.
 - Existing labs: open **Tests & Rates** and press **Update now** (or "Update standard tests & normal ranges"). Your rates stay the same, your own tests are not changed and old reports are not changed.
+
+## Version 10: auto calculation and auto page arrangement
+
+- CBC: MCV, MCH, MCHC fill automatically from Hb, RBC and PCV. Typing the machine value replaces the auto value.
+- DLC total check: shows ✓ when Neutrophils + Lymphocytes + Eosinophils + Monocytes + Basophils = 100 %, otherwise a warning.
+- KFT / Creatinine: eGFR (CKD-EPI 2021) is calculated from creatinine, age and sex (adults).
+- Reports group tests by department (Haematology, Biochemistry, Hormones, Serology, Clinical Pathology) whatever order they were added in.
+- A test is not split across two pages when it fits on one page; the department heading moves with it.
+- Existing labs: Tests & Rates → Update now, to get the new auto calculations.
