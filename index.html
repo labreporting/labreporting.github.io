@@ -1309,7 +1309,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
   if (!filled.length) { toast("Enter at least one result before downloading the report.", "err"); return; }
   const FOOT = opt.pre ? 16 : 0;            // on pre-printed paper keep room for the barcode above the blank bottom
   const LIMIT = H - BOT - FOOT;
-  const BOXH = 30, HEADY = TOP + BOXH + 3, Y0 = HEADY + 9;
+  const BOXH = 30, Y0 = TOP + BOXH + 5, HDR = 15;
   const BASE = opt.band || [90, 90, 90], SOFT = tint(BASE, 0.94), HEAD = tint(BASE, 0.82), HEADINK = BASE.map(v => Math.round(v * 0.7));
   const COLS = { 0: { cellWidth: 92 }, 1: { cellWidth: 30, halign: "center" }, 2: { cellWidth: 26, halign: "center" }, 3: { cellWidth: W - 2 * M - 148 } };
   const ageTxt = (p.age ? p.age + " " + ({ Years: "Yrs", Y: "Yrs", Months: "Mths", M: "Mths", Days: "Days", D: "Days" }[p.ageUnit] || p.ageUnit || "Yrs") : "-") + (p.gender ? " | " + p.gender : "");
@@ -1328,15 +1328,26 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const right = [["Sl. No.", c.regNo], ["Collection Date", dt(c.sampleAt || c.createdAt)], ["Reporting Date", dt(c.completedAt || new Date().toISOString())], ["Collection Centre", c.sampleColl || "-"]];
     right.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.6; doc.setFont("helvetica", "normal"); doc.text(r[0], 109, yy); doc.setFont("helvetica", i === 0 ? "bold" : "normal"); doc.text(": " + String(r[1]), 139, yy); });
     if (qr) { const sz = 22, x0 = W - M - sz - 2, y0 = TOP + 3.5, u = sz / qr.n; doc.setFillColor(0, 0, 0); for (let r = 0; r < qr.n; r++) for (let k = 0; k < qr.n; k++) if (qr.isDark(r, k)) doc.rect(x0 + k * u, y0 + r * u, u + 0.02, u + 0.02, "F"); }
-    // column header
-    doc.setFillColor(...HEAD); doc.rect(M, HEADY, W - 2 * M, 7, "F");
-    doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, HEADY, W - 2 * M, 7);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...HEADINK);
-    doc.text("Test Name", M + 2.5, HEADY + 4.8); doc.text("Results", M + 92 + 15, HEADY + 4.8, { align: "center" }); doc.text("Units", M + 122 + 13, HEADY + 4.8, { align: "center" }); doc.text("Reference Range", M + 150, HEADY + 4.8);
   };
   pageTop();
   let y = Y0, lastCat = null;
-  const room = need => { if (y + need > LIMIT) { doc.addPage(); pageTop(); y = Y0; } };
+  const hdrPages = new Set();
+  // Department name first, then the "Test Name | Results | Units | Reference Range" bar under it.
+  const deptHead = (cat, contd) => {
+    hdrPages.add(doc.internal.getCurrentPageInfo().pageNumber);
+    if (cat) {
+      doc.setFillColor(...tint(BASE, 0.9)); doc.rect(M + 40, y - 0.4, W - 2 * M - 80, 6, "F");
+      doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...HEADINK);
+      doc.text(cat + (contd ? "  (contd.)" : ""), W / 2, y + 3.8, { align: "center" });
+      y += 7.5;
+    }
+    doc.setFillColor(...HEAD); doc.rect(M, y, W - 2 * M, 7, "F");
+    doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, y, W - 2 * M, 7);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...HEADINK);
+    doc.text("Test Name", M + 2.5, y + 4.8); doc.text("Results", M + 92 + 15, y + 4.8, { align: "center" }); doc.text("Units", M + 122 + 13, y + 4.8, { align: "center" }); doc.text("Reference Range", M + 150, y + 4.8);
+    y += 7;
+  };
+  const room = (need, head) => { if (y + need > LIMIT) { doc.addPage(); pageTop(); y = Y0; if (head) deptHead(lastCat, true); } };
   const refCell = x => {
     if (x.ref && String(x.ref).trim()) return String(x.ref);
     const hasF = num(x.lowF) !== null || num(x.highF) !== null;
@@ -1348,19 +1359,18 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const cat = (t.category || "").toUpperCase();
     if (cat && cat !== lastCat) {
       if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
-      room(18);
-      doc.setFillColor(...tint(BASE, 0.9)); doc.rect(M + 40, y - 1.6, W - 2 * M - 80, 6, "F");
-      doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...HEADINK); doc.text(cat, W / 2, y + 2.6, { align: "center" });
-      y += 7; lastCat = cat;
-    }
+      room(HDR + 14);
+      lastCat = cat; deptHead(cat, false);
+    } else if (lastCat === null) { room(HDR + 14); lastCat = ""; deptHead("", false); }
     const flags = rows.map(x => flagOf(x, g, x.value));
     const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
     const body = [];
     if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fontStyle: "bold", fontSize: 9, textColor: [12, 72, 66] } }]);
     rows.forEach((x, i) => body.push(isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: 4, styles: { fontStyle: "bold", fontSize: 8.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", refCell(x)]));
-    room(12);
+    room(12, true);
+    const contHead = () => { pageTop(); const n = doc.internal.getCurrentPageInfo().pageNumber; if (!hdrPages.has(n)) { const sy = y; y = Y0; deptHead(lastCat, true); y = sy; } };
     doc.autoTable({
-      startY: y, margin: { top: Y0, left: M, right: M, bottom: H - LIMIT }, theme: "plain",
+      startY: y, margin: { top: Y0 + (lastCat ? HDR : 7), left: M, right: M, bottom: H - LIMIT }, theme: "plain",
       body, tableLineWidth: 0.3, tableLineColor: [40, 40, 40],
       styles: { font: "helvetica", fontSize: 9.2, textColor: 20, cellPadding: { top: 1.4, bottom: 1.4, left: 2.5, right: 2 }, valign: "middle" },
       columnStyles: COLS,
@@ -1373,7 +1383,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
         if (flags[i] === "L") { doc.setFillColor(29, 78, 216); doc.triangle(cx - 1.4, cy - 1.1, cx + 1.4, cy - 1.1, cx, cy + 1.2, "F"); }
         else { doc.setFillColor(220, 20, 20); doc.triangle(cx - 1.4, cy + 1.1, cx + 1.4, cy + 1.1, cx, cy - 1.2, "F"); }
       },
-      willDrawPage: () => pageTop(), didDrawPage: () => pageTop()
+      willDrawPage: () => contHead(), didDrawPage: () => contHead()
     });
     y = doc.lastAutoTable.finalY + 3;
     if (t.note && t.note.trim()) {
