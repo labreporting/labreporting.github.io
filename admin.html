@@ -561,7 +561,7 @@ function bindLogin() {
   $("#pwT").onclick = () => { const i = $("#lg_pass"); const s = i.type === "password"; i.type = s ? "text" : "password"; $("#pwT").textContent = s ? "Hide" : "Show"; };
   $("#loginForm").onsubmit = async e => {
     e.preventDefault(); $("#lg_btn").disabled = true;
-    try { await firebase.auth().signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); }
+    try { await S.auth.signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); }
     catch (err) { $("#lg_btn").disabled = false; const c = err.code || ""; toast(c.includes("invalid") || c.includes("wrong") || c.includes("not-found") ? "Email or password is wrong." : "Login failed: " + (err.message || c), "err"); }
   };
 }
@@ -843,8 +843,10 @@ render();
 (function init() {
   const cfg = window.FIREBASE_CONFIG;
   if (!window.firebase || !cfg || !cfg.apiKey || String(cfg.apiKey).indexOf("PASTE") >= 0) { S.status = "noconfig"; render(); return; }
-  firebase.initializeApp(cfg);
-  const auth = firebase.auth(), db = firebase.firestore(); S.db = db;
+  // Separate Firebase app name = separate login session, so the admin console and the lab website
+  // (same address) don't log each other in or out.
+  const app = firebase.initializeApp(cfg, "admin-console");
+  const auth = app.auth(), db = app.firestore(); S.db = db; S.auth = auth;
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
   db.doc("app/settings").get().then(s => { S.app = s.exists ? s.data() : {}; onData(); }).catch(() => {});
   $("#logoutBtn").onclick = () => auth.signOut();

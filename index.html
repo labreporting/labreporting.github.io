@@ -2431,7 +2431,7 @@ const loginView = {
           const cred = await firebase.auth().createUserWithEmailAndPassword(prof.email, $("#sg_pass").value);
           await S.db.doc("users/" + cred.user.uid).set({ ...prof, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
           const wantDemo = loginMode === "demo"; loginMode = "login";
-          if (wantDemo) { try { await startTrial(cred.user); return; } catch (e) { toast("Account created, but the demo could not start: " + errMsg(e), "err"); } }
+          if (wantDemo) { try { await startTrial(cred.user); return; } catch (e) { toast("Account created, but the demo could not start" + (e && e.code === "permission-denied" ? " (this account already used its demo, or the server rules are old)." : ": " + (e.message || e.code)), "err"); } }
           location.hash = "activate";
         } catch (err) { $("#sg_btn").disabled = false; toast(authErr(err), "err"); }
       };
@@ -2462,7 +2462,7 @@ async function seedTests() {
 // One free demo per account: the rules allow creating a trial licence only when the account never had one.
 async function startTrial(user) {
   user = user || S.user;
-  const until = Date.now() + TRIAL_DAYS * DAY - 30 * 60000;
+  const until = Date.now() + TRIAL_DAYS * DAY - 6 * 3600000;   // a few hours of margin for a wrong phone/PC clock
   await S.db.doc("licenses/" + user.uid).set({ trial: true, days: TRIAL_DAYS, email: user.email, validUntil: firebase.firestore.Timestamp.fromMillis(until), activatedAt: firebase.firestore.FieldValue.serverTimestamp() });
   setTimeout(seedTests, 1500);
   location.hash = S.lab.name ? "dashboard" : "settings";
