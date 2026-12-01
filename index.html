@@ -2605,9 +2605,14 @@ render();
     const fail = e => { clearTimeout(timer); S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
     // Plan listener. If it fails once (e.g. the login token is still settling right after sign-up),
     // try again instead of leaving the lab stuck on "Not activated".
-    let licTries = 0;
+    let licTries = 0, autoTrialTried = false;
     const watchLic = () => unsubs.push(db.doc("licenses/" + user.uid).onSnapshot(s => {
       licTries = 0;
+      // A new lab account with no plan gets its 3-day free demo automatically (once per account).
+      if (!s.exists && !s.metadata.fromCache && !S.isAdmin && !autoTrialTried) {
+        autoTrialTried = true;
+        startTrial(user).catch(e => toast("The free demo could not start (" + (e.code || e.message || "error") + "). Please send a screenshot of this message to the software provider.", "err"));
+      }
       const wasT = isTrial(), wasEnd = S.license ? tsMs(S.license.validUntil) : 0;
       S.license = s.exists ? s.data() : null;
       const was = S.licState; S.licState = licStateOf(S.license);
