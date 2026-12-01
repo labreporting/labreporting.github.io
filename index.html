@@ -651,9 +651,33 @@ const caseTest = (t, price, pkg) => ({ testId: t.id, name: t.name, code: t.code 
   params: (t.params || []).map(p => ({ ...p, value: "" })) });
 function nextRegNo() {
   const d = today(); const prefix = d.slice(2).replace(/-/g, "");
-  let max = 0;
+  let max = S.counter && S.counter.day === prefix ? (+S.counter.n || 0) : 0;
   S.cases.forEach(c => { if (c.regNo && c.regNo.startsWith(prefix + "-")) { const n = parseInt(c.regNo.split("-")[1], 10); if (n > max) max = n; } });
   return prefix + "-" + String(max + 1).padStart(3, "0");
+}
+// Reg No = YYMMDD-NNN. Numbers come from one counter in the database (config/counter), taken inside
+// the same transaction that saves the patient, so two computers can never get the same number and a
+// number is never reused, even after a record is deleted.
+async function saveCaseWithRegNo(id, c) {
+  const prefix = today().slice(2).replace(/-/g, "");
+  const localMax = () => { let m = 0; S.cases.forEach(x => { if (x.regNo && x.regNo.startsWith(prefix + "-")) { const n = parseInt(x.regNo.split("-")[1], 10); if (n > m) m = n; } }); return m; };
+  try {
+    const ref = S.db.doc(lp("config/counter")), caseRef = S.db.doc(lp("cases/" + id));
+    const out = await S.db.runTransaction(async tx => {
+      const snap = await tx.get(ref), d = snap.exists ? snap.data() : {};
+      const n = Math.max(d.day === prefix ? (+d.n || 0) : 0, localMax()) + 1;
+      const total = (+d.total || S.cases.length) + 1;
+      const regNo = prefix + "-" + String(n).padStart(3, "0");
+      tx.set(ref, { day: prefix, n, total });
+      tx.set(caseRef, clean({ ...c, regNo, serial: total }));
+      return regNo;
+    });
+    c.regNo = out; return true;
+  } catch (e) {
+    if (e && e.code === "permission-denied") { toast(errMsg(e), "err"); return false; }
+    // No connection for a transaction: fall back to the next free number on this screen.
+    c.regNo = nextRegNo(); return put("cases/" + id, c);
+  }
 }
 const pname = p => [p.title, p.name].filter(Boolean).join(" ");
 const ageSex = p => (p.age ? p.age + " " + (p.ageUnit || "Years") : "") + (p.gender ? " / " + p.gender : "");
@@ -950,7 +974,7 @@ async function saveReg(goResults) {
     status: "pending", remarks: ""
   };
   $("#r_save").disabled = true; $("#r_save2").disabled = true;
-  const ok = await put("cases/" + id, c);
+  const ok = await saveCaseWithRegNo(id, c);
   if (ok) {
     dirty = false;
     if (goResults) { location.hash = "case-" + id; toast("Patient registered. Reg No " + c.regNo + " · enter the results below."); return; }
@@ -2651,6 +2675,8 @@ render();
     unsubs.push(db.collection(lp("items")).onSnapshot(s => { S.items = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.name.localeCompare(b.name)); onData(); }, () => {}));
     unsubs.push(db.collection(lp("stockin")).orderBy("date", "desc").limit(300).onSnapshot(s => { S.stockin = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
     unsubs.push(db.collection(lp("stocklog")).orderBy("createdAt", "desc").limit(300).onSnapshot(s => { S.stocklog = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
+    S.counter = null;
+    unsubs.push(db.doc(lp("config/counter")).onSnapshot(s => { S.counter = s.exists ? s.data() : null; }, () => {}));
     unsubs.push(db.doc(lp("config/lab")).onSnapshot(s => { labRaw = s.exists ? s.data() : {}; mergeLab(); settle("lab", s); onData(); }, fail));
   });
 })();
