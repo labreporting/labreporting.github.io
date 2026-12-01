@@ -708,7 +708,8 @@ function render() {
   renderPlanBox();
   $("#logoutBtn").style.display = S.user ? "" : "none";
   if (S.status === "login") { $("#view").innerHTML = loginView.html(); loginView.bind(); return; }
-  if (S.user && !S.isAdmin && S.licState === "none" && r.name !== "activate") { $("#view").innerHTML = views.activate.html(); views.activate.bind(); $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === "activate")); return; }
+  // No plan, or the free demo has ended: only the Plan & Activation page opens (the server rules block saving too).
+  if (S.user && !S.isAdmin && (S.licState === "none" || (S.licState === "expired" && isTrial())) && r.name !== "activate") { $("#view").innerHTML = views.activate.html(); views.activate.bind(); $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === "activate")); return; }
   if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
   $("#view").innerHTML = fn.html(r.arg);
   fn.bind && fn.bind(r.arg);
@@ -2558,7 +2559,7 @@ views.activate = {
       admin: `<span class="pill completed">Owner account</span><p>You are the software owner. Your lab always stays active.</p>`,
       loading: `<p class="muted">Checking your plan…</p>`,
       trial: `<span class="pill pending">Free demo</span><p>Your free demo is valid till <b>${esc(fmtDate(end))}</b> (${daysLeft} day${daysLeft === 1 ? "" : "s"} left). Choose a plan below so your lab keeps working after the demo; the paid days are added after the demo ends.</p>`,
-      trialEnded: `<span class="pill due">Demo ended</span><p>Your ${TRIAL_DAYS}-day free demo ended on <b>${esc(fmtDate(end))}</b>. Your patients and reports are safe. Choose a plan below to continue.</p>`,
+      trialEnded: `<span class="pill due">Demo ended</span><h2 style="margin:10px 0 4px">Your ${TRIAL_DAYS}-day free demo has ended</h2><p>The demo ended on <b>${esc(fmtDate(end))}</b>. To keep using the software, <b>subscribe to a plan below</b>. Your patients, reports and settings are safe and will be there as soon as you subscribe.</p>`,
       none: `<span class="pill pending">Not activated</span><p>Start the ${TRIAL_DAYS}-day free demo, buy a plan, or enter the activation code you received from your software provider to start using the software.${S.app.supportPhone ? " Don't have a code? Call <b>" + esc(S.app.supportPhone) + "</b>" + (S.app.priceText ? " (" + esc(S.app.priceText) + ")" : "") + "." : ""}</p>`,
       active: `<span class="pill completed">Active</span><p>Your plan is valid till <b>${esc(fmtDate(end))}</b> (${daysLeft} day${daysLeft === 1 ? "" : "s"} left). To renew early, enter a new code; the days are added to your current plan.</p>`,
       expired: `<span class="pill due">Expired</span><p>Your plan ended on <b>${esc(fmtDate(end))}</b>. Enter a new activation code to continue adding patients.</p>`,
@@ -2619,6 +2620,7 @@ views.activate = {
 
 /* ---------------- init ---------------- */
 render();
+setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.license); if (st !== S.licState) { S.licState = st; if (!dirty) render(); else renderBanner(); } }, 60000);
 (function init() {
   const cfg = window.FIREBASE_CONFIG;
   if (!window.firebase || !cfg || !cfg.apiKey || String(cfg.apiKey).indexOf("PASTE") >= 0) { S.status = "noconfig"; render(); return; }
