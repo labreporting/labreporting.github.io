@@ -2430,9 +2430,7 @@ const loginView = {
         try {
           const cred = await firebase.auth().createUserWithEmailAndPassword(prof.email, $("#sg_pass").value);
           await S.db.doc("users/" + cred.user.uid).set({ ...prof, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
-          const wantDemo = loginMode === "demo"; loginMode = "login";
-          if (wantDemo) { try { await startTrial(cred.user); return; } catch (e) { toast("Account created, but the demo could not start" + (e && e.code === "permission-denied" ? " (this account already used its demo, or the server rules are old)." : ": " + (e.message || e.code)), "err"); } }
-          location.hash = "activate";
+          loginMode = "login";   // the 3-day demo starts automatically for a new account (see the plan listener)
         } catch (err) { $("#sg_btn").disabled = false; toast(authErr(err), "err"); }
       };
       return;
