@@ -401,6 +401,14 @@ body.auth #banner,body.auth #view{padding:0}
 @media(max-width:640px){.stdnew{flex-direction:column;align-items:flex-start}}
 .mbox.pop p{white-space:pre-line}
 .res input.soft{background:#f4fbf9;border-style:dashed}.dlcchk{font-size:.82rem;font-weight:700;margin:6px 2px 0}.dlcchk.ok{color:#15803d}.dlcchk.bad{color:#b42318}
+.auth-or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.8rem;margin:16px 0 12px}.auth-or:before,.auth-or:after{content:"";flex:1;height:1px;background:var(--line)}
+.btn.demo{display:flex;flex-direction:column;gap:2px;height:auto;padding:11px 14px;background:linear-gradient(135deg,#fff7e6,#fff);color:#8a4b00;border:1.5px dashed #f0a532}.btn.demo:hover{background:#fff1d6}.btn.demo small{font-weight:500;font-size:.78rem;color:#9a6a2a}
+.demo-tag{display:inline-block;background:#fff1d6;color:#8a4b00;font-weight:800;font-size:.7rem;letter-spacing:.08em;padding:4px 10px;border-radius:99px;margin-bottom:10px}
+.banner.trialbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff7e6;color:#7a4300;border-color:#f6d39a}.banner.trialbar.end{background:#fdecea;color:#8f1d12;border-color:#f5c2bd}.banner.trialbar .btn{flex:none}
+.plangrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}.plancard{position:relative;border:1.5px solid var(--line);border-radius:14px;padding:18px 16px;display:flex;flex-direction:column;gap:4px;background:#fff}
+.plancard.best{border-color:#10806e;box-shadow:0 6px 20px rgba(16,128,110,.14)}.plancard .ptag{position:absolute;top:-10px;right:12px;background:#10806e;color:#fff;font-size:.68rem;font-weight:800;padding:3px 9px;border-radius:99px;letter-spacing:.04em}
+.plancard .pname{font-weight:700;color:#334}.plancard .pprice{font-size:1.9rem;font-weight:800;color:#0c4842;font-family:var(--font-num)}.plancard .pper{font-size:.8rem;color:var(--muted);margin-bottom:10px}
+.paynote{background:#e8f6ee;color:#15603a;border:1px solid #bfe3cc;border-radius:10px;padding:10px 12px;font-weight:600;font-size:.88rem;margin-bottom:12px}
 tr.phead td{background:#f1f7f6;color:#0c4842;font-weight:800;font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;padding-top:9px;padding-bottom:6px}
 </style>
 </head>
@@ -683,12 +691,16 @@ function renderBanner() {
   else if (S.status === "slow") msg = "Your data can't be reached yet. Check your internet connection; the page will update by itself once it connects.";
   else if (S.status === "login" || S.status === "noconfig") msg = "";
   else if (S.status === "denied") msg = "Your account can't open this data yet. Enter your activation code under Plan & Activation.";
+  else if (!S.isAdmin && S.licState === "expired" && isTrial()) msg = "TRIAL_ENDED";
   else if (!S.isAdmin && S.licState === "expired") msg = "Your plan ended on " + fmtDate(licEnd()) + ". You can still view old reports, but to add patients enter a new activation code under Plan & Activation.";
   else if (!S.isAdmin && S.licState === "suspended") msg = "This account has been paused by the software provider. Please contact them.";
   else if (S.status === "error") msg = "The connection to your data was lost. Reload the page to reconnect.";
   else if (S.got.tests && S.tests.length === 0) msg = "No tests are set up yet. Add your tests and rates under Tests & Rates before registering patients.";
   const notice = S.user && S.app.notice ? `<div class="banner" style="background:var(--accent-soft);color:var(--accent)">${esc(S.app.notice)}</div>` : "";
-  $("#banner").innerHTML = notice + (msg ? `<div class="banner">${esc(msg)}</div>` : "");
+  let trial = "";
+  if (!S.isAdmin && S.licState === "active" && isTrial() && S.status !== "loading") { const left = Math.max(1, Math.ceil((tsMs(S.license.validUntil) - Date.now()) / DAY)); trial = `<div class="banner trialbar"><span>🎁 <b>Free demo:</b> ${left} day${left === 1 ? "" : "s"} left. Subscribe now to keep using the software after the demo.</span><a class="btn sm" href="#activate">Subscribe</a></div>`; }
+  if (msg === "TRIAL_ENDED") { msg = ""; trial = `<div class="banner trialbar end"><span>⏰ <b>Your ${TRIAL_DAYS}-day free demo has ended.</b> Your data is safe. Choose a plan to continue adding patients.</span><a class="btn sm" href="#activate">Subscribe now</a></div>`; }
+  $("#banner").innerHTML = notice + trial + (msg ? `<div class="banner">${esc(msg)}</div>` : "");
 }
 function onData() {
   const r = cur();
@@ -2325,9 +2337,9 @@ function renderPlanBox() {
   const el = $("#planBox"); if (!el) return;
   if (!S.user || S.isAdmin || S.licState === "loading") { el.innerHTML = ""; return; }
   const end = licEnd(), left = end ? Math.ceil((new Date(end) - Date.now()) / DAY) : 0;
-  const txt = { active: "Plan till " + fmtDate(end) + " · " + left + " day" + (left === 1 ? "" : "s") + " left", expired: "Plan expired on " + fmtDate(end), suspended: "Account paused", none: "Not activated" }[S.licState] || "";
+  const txt = isTrial() ? { active: "Free demo · " + left + " day" + (left === 1 ? "" : "s") + " left", expired: "Free demo ended" }[S.licState] || "" : { active: "Plan till " + fmtDate(end) + " · " + left + " day" + (left === 1 ? "" : "s") + " left", expired: "Plan expired on " + fmtDate(end), suspended: "Account paused", none: "Not activated" }[S.licState] || "";
   const warn = S.licState !== "active" || left <= 7;
-  el.innerHTML = `<a href="#activate" style="display:block;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-decoration:none;font-weight:600;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:${warn ? "#f7c46c" : "#8de3b4"}"><span style="display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--side-muted)">Your plan</span>${esc(txt)}${warn && S.licState !== "suspended" ? "<br><u>Renew now</u>" : ""}</a>`;
+  el.innerHTML = `<a href="#activate" style="display:block;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-decoration:none;font-weight:600;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:${warn ? "#f7c46c" : "#8de3b4"}"><span style="display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--side-muted)">Your plan</span>${esc(txt)}${warn && S.licState !== "suspended" ? "<br><u>" + (isTrial() || S.licState === "none" ? "Subscribe now" : "Renew now") + "</u>" : ""}</a>`;
 }
 const DAY = 86400000;
 const tsMs = t => t ? (typeof t.toMillis === "function" ? t.toMillis() : +new Date(t)) : 0;
@@ -2369,8 +2381,9 @@ const loginView = {
         <div class="auth-foot"><span>Works on computer and mobile</span><span>Data saved securely online</span><span>Every lab's data kept separate</span></div>
       </aside>`;
     const pw = (id, ac) => `<div class="pw"><input id="${id}" type="password" autocomplete="${ac}" required minlength="6"><button type="button" data-pw="${id}" aria-label="Show password">Show</button></div>`;
-    if (loginMode === "signup") return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
-        <h1>Create your lab account</h1><div class="sub">After signing up, enter the activation code you received.</div>
+    const demo = loginMode === "demo";
+    if (loginMode === "signup" || demo) return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
+        ${demo ? `<div class="demo-tag">FREE DEMO · ${TRIAL_DAYS} DAYS</div><h1>Start your free demo</h1><div class="sub">Create your lab account. All features are free for ${TRIAL_DAYS} days, then choose a plan.</div>` : `<h1>Create your lab account</h1><div class="sub">After signing up, start the free demo or enter your activation code.</div>`}
         <form class="form" id="signForm">
           <label for="sg_lab">Lab name<input id="sg_lab" required placeholder="e.g. Lakshmi Pathology Centre"></label>
           <div class="row">
@@ -2379,7 +2392,7 @@ const loginView = {
           </div>
           <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
           <label for="sg_pass">Password (at least 6 characters)${pw("sg_pass", "new-password")}</label>
-          <button class="btn wide" type="submit" id="sg_btn">Create account</button>
+          <button class="btn wide" type="submit" id="sg_btn">${demo ? "Start free demo" : "Create account"}</button>
         </form>
         <div class="auth-alt">Already have an account? <a href="#" id="toLogin">Log in</a></div>${help}
       </div></section></div>`;
@@ -2391,6 +2404,8 @@ const loginView = {
           <div class="auth-row"><span></span><a href="#" id="lg_reset">Forgot password?</a></div>
           <button class="btn wide" type="submit" id="lg_btn">Log in</button>
         </form>
+        <div class="auth-or"><span>or</span></div>
+        <button class="btn demo wide" type="button" id="toDemo"><b>Start 3-day free demo</b><small>No payment needed. Try every feature for ${TRIAL_DAYS} days.</small></button>
         <div class="auth-alt">New lab? <a href="#" id="toSignup">Create an account</a></div>${help}
       </div></section></div>`;
   },
@@ -2407,7 +2422,7 @@ const loginView = {
       return "Failed: " + (err.message || c);
     };
     $$("[data-pw]").forEach(b => b.onclick = () => { const i = $("#" + b.dataset.pw); const show = i.type === "password"; i.type = show ? "text" : "password"; b.textContent = show ? "Hide" : "Show"; b.setAttribute("aria-label", show ? "Hide password" : "Show password"); });
-    if (loginMode === "signup") {
+    if (loginMode === "signup" || loginMode === "demo") {
       $("#toLogin").onclick = e => { e.preventDefault(); loginMode = "login"; render(); };
       $("#signForm").onsubmit = async e => {
         e.preventDefault(); $("#sg_btn").disabled = true;
@@ -2415,12 +2430,15 @@ const loginView = {
         try {
           const cred = await firebase.auth().createUserWithEmailAndPassword(prof.email, $("#sg_pass").value);
           await S.db.doc("users/" + cred.user.uid).set({ ...prof, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
-          loginMode = "login"; location.hash = "activate";
+          const wantDemo = loginMode === "demo"; loginMode = "login";
+          if (wantDemo) { try { await startTrial(cred.user); return; } catch (e) { toast("Account created, but the demo could not start: " + errMsg(e), "err"); } }
+          location.hash = "activate";
         } catch (err) { $("#sg_btn").disabled = false; toast(authErr(err), "err"); }
       };
       return;
     }
     $("#toSignup").onclick = e => { e.preventDefault(); loginMode = "signup"; render(); };
+    $("#toDemo").onclick = () => { loginMode = "demo"; render(); };
     $("#loginForm").onsubmit = async e => {
       e.preventDefault(); $("#lg_btn").disabled = true;
       try { await firebase.auth().signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); }
@@ -2434,16 +2452,76 @@ const loginView = {
   }
 };
 
+/* ---------------- free demo & online subscription ---------------- */
+const TRIAL_DAYS = 3;
+const isTrial = () => !!(S.license && S.license.trial);
+async function seedTests() {
+  if (S.tests.length || !(window.DEFAULT_TESTS || []).length) return;
+  try { const tb = S.db.batch(); window.DEFAULT_TESTS.forEach(t => { const { id, ...rest } = t; tb.set(S.db.doc(lp("tests/" + id)), rest); }); await tb.commit(); } catch (e) {}
+}
+// One free demo per account: the rules allow creating a trial licence only when the account never had one.
+async function startTrial(user) {
+  user = user || S.user;
+  const until = Date.now() + TRIAL_DAYS * DAY - 30 * 60000;
+  await S.db.doc("licenses/" + user.uid).set({ trial: true, days: TRIAL_DAYS, email: user.email, validUntil: firebase.firestore.Timestamp.fromMillis(until), activatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+  setTimeout(seedTests, 1500);
+  location.hash = S.lab.name ? "dashboard" : "settings";
+  successPop({ title: "Your free demo has started 🎉", msg: `Use every feature free for ${TRIAL_DAYS} days (till ${fmtDate(new Date(until).toISOString())}). First fill in your lab name, address and logo in Lab Settings.`, actions: [{ label: "Fill lab details", primary: true, fn: () => { location.hash = "settings"; } }, { label: "Go to dashboard", fn: () => { location.hash = "dashboard"; } }] });
+}
+const appPlans = () => (Array.isArray(S.app.plans) ? S.app.plans : []).filter(p => +p.days > 0 && +p.price > 0).sort((a, b) => a.days - b.days);
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve();
+  return new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = "https://checkout.razorpay.com/v1/checkout.js"; sc.onload = ok; sc.onerror = () => bad(new Error("Payment page could not load. Check your internet.")); document.head.appendChild(sc); });
+}
+async function payPlan(plan, btn) {
+  const key = String(S.app.razorpayKey || "").trim();
+  if (!key) { toast("Online payment is not set up yet. Please call " + (S.app.supportPhone || "the software provider") + " for an activation code.", "warn"); return; }
+  if (btn) btn.disabled = true;
+  try { await loadRazorpay(); } catch (e) { if (btn) btn.disabled = false; toast(e.message, "err"); return; }
+  const appName = S.app.appName || window.APP_NAME || "Lab Reporting", pr = S.profile || {};
+  const rzp = new window.Razorpay({
+    key, amount: Math.round(+plan.price * 100), currency: "INR", name: appName, description: planLabel(+plan.days) + " plan",
+    prefill: { name: pr.ownerName || "", email: S.user.email || "", contact: pr.mobile || "" },
+    notes: { uid: S.user.uid, days: String(plan.days), lab: pr.labName || S.lab.name || "" },
+    theme: { color: "#10806e" },
+    modal: { ondismiss: () => { if (btn) btn.disabled = false; } },
+    handler: async r => {
+      if (btn) btn.disabled = false;
+      const pid = r.razorpay_payment_id;
+      try {
+        await S.db.doc("payments/" + pid).set({ uid: S.user.uid, email: S.user.email, labName: pr.labName || S.lab.name || "", mobile: pr.mobile || "", days: +plan.days, amount: +plan.price, paymentId: pid, status: "pending", createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      } catch (e) {}
+      successPop({ title: "Payment successful ✓", msg: `₹${plan.price} received for the ${planLabel(+plan.days)} plan.\nPayment ID: ${pid}\n\nYour plan will be activated shortly. Keep this payment ID for reference.`, actions: [{ label: "OK", primary: true }] });
+    }
+  });
+  rzp.on("payment.failed", e => { if (btn) btn.disabled = false; toast("Payment failed: " + ((e.error && e.error.description) || "please try again"), "err"); });
+  rzp.open();
+}
+
 /* ---------------- plan & activation ---------------- */
 views.activate = {
   html() {
-    const st = S.isAdmin ? "admin" : S.licState;
+    const st0 = S.isAdmin ? "admin" : S.licState, st = isTrial() && st0 === "active" ? "trial" : isTrial() && st0 === "expired" ? "trialEnded" : st0;
+    const plans = appPlans(), canPay = !!String(S.app.razorpayKey || "").trim();
+    const best = plans.length ? plans.reduce((a, p) => (p.price / p.days < a.price / a.days ? p : a), plans[0]) : null;
+    const pend = (S.payments || []).filter(p => p.status === "pending");
+    const planHtml = st === "admin" || st === "suspended" ? "" : `
+      <section class="card" style="max-width:860px;margin-top:16px"><h2>${st === "active" ? "Renew / extend your plan" : "Choose a plan"}</h2>
+        ${pend.length ? `<div class="paynote">✓ Payment of ₹${esc(pend[0].amount)} received (ID ${esc(pend[0].paymentId)}). Your plan will be activated shortly.</div>` : ""}
+        ${plans.length ? `<div class="plangrid">${plans.map((p, i) => `<div class="plancard${p === best && plans.length > 1 ? " best" : ""}">${p === best && plans.length > 1 ? `<span class="ptag">Best value</span>` : ""}
+            <div class="pname">${esc(p.name || planLabel(+p.days))}</div><div class="pprice">₹${esc(p.price)}</div><div class="pper">₹${Math.round(p.price / (p.days / 30))} / month · ${esc(planLabel(+p.days))}</div>
+            <button class="btn wide" type="button" data-pay="${i}">${canPay ? "Subscribe & pay" : "Buy this plan"}</button></div>`).join("")}</div>
+          <p class="small muted" style="margin:10px 0 0">${canPay ? "Pay safely by UPI, card, net banking or wallet. Paid days are added to your current plan." : `To buy, call <b>${esc(S.app.supportPhone || "the software provider")}</b> and enter the activation code you receive below.`}</p>`
+        : `<p class="small muted" style="margin:0">To buy a plan, call <b>${esc(S.app.supportPhone || "the software provider")}</b>${S.app.priceText ? " (" + esc(S.app.priceText) + ")" : ""}. Then enter the activation code below.</p>`}
+      </section>`;
     const end = licEnd();
     const daysLeft = end ? Math.ceil((new Date(end) - Date.now()) / DAY) : 0;
     const status = {
       admin: `<span class="pill completed">Owner account</span><p>You are the software owner. Your lab always stays active.</p>`,
       loading: `<p class="muted">Checking your plan…</p>`,
-      none: `<span class="pill pending">Not activated</span><p>Enter the activation code you received from your software provider to start using the software.${S.app.supportPhone ? " Don't have a code? Call <b>" + esc(S.app.supportPhone) + "</b>" + (S.app.priceText ? " (" + esc(S.app.priceText) + ")" : "") + "." : ""}</p>`,
+      trial: `<span class="pill pending">Free demo</span><p>Your free demo is valid till <b>${esc(fmtDate(end))}</b> (${daysLeft} day${daysLeft === 1 ? "" : "s"} left). Choose a plan below so your lab keeps working after the demo; the paid days are added after the demo ends.</p>`,
+      trialEnded: `<span class="pill due">Demo ended</span><p>Your ${TRIAL_DAYS}-day free demo ended on <b>${esc(fmtDate(end))}</b>. Your patients and reports are safe. Choose a plan below to continue.</p>`,
+      none: `<span class="pill pending">Not activated</span><p>Start the ${TRIAL_DAYS}-day free demo, buy a plan, or enter the activation code you received from your software provider to start using the software.${S.app.supportPhone ? " Don't have a code? Call <b>" + esc(S.app.supportPhone) + "</b>" + (S.app.priceText ? " (" + esc(S.app.priceText) + ")" : "") + "." : ""}</p>`,
       active: `<span class="pill completed">Active</span><p>Your plan is valid till <b>${esc(fmtDate(end))}</b> (${daysLeft} day${daysLeft === 1 ? "" : "s"} left). To renew early, enter a new code; the days are added to your current plan.</p>`,
       expired: `<span class="pill due">Expired</span><p>Your plan ended on <b>${esc(fmtDate(end))}</b>. Enter a new activation code to continue adding patients.</p>`,
       suspended: `<span class="pill due">Paused</span><p>This account has been paused by the software provider. Please contact them.</p>`
@@ -2451,12 +2529,15 @@ views.activate = {
     return `<div class="top"><div><h1>Plan &amp; Activation</h1><div class="sub">${esc(S.profile.labName || S.lab.name || "")} ${S.user ? "· " + esc(S.user.email) : ""}</div></div></div>
       <section class="card form" style="max-width:560px">
         ${status}
+        ${st === "none" ? `<div class="actions"><button class="btn" id="ac_trial" type="button">🎁 Start ${TRIAL_DAYS}-day free demo</button></div><div class="small muted">Already bought a plan? Enter your activation code:</div>` : ""}
         ${st === "admin" || st === "suspended" ? "" : `
         <label for="ac_code">Activation code<input id="ac_code" placeholder="LAB-XXXX-XXXX" autocomplete="off" style="font-family:var(--font-num);text-transform:uppercase;letter-spacing:.05em"></label>
-        <div><button class="btn" id="ac_btn" type="button">Activate</button></div>`}
-      </section>`;
+        <div><button class="btn ${st === "none" ? "ghost" : ""}" id="ac_btn" type="button">Activate</button></div>`}
+      </section>${planHtml}`;
   },
   bind() {
+    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!String(S.app.razorpayKey || "").trim()) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "Lab Reporting"} ka ${planLabel(+p.days)} plan (₹${p.price}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
+    $("#ac_trial") && ($("#ac_trial").onclick = async () => { $("#ac_trial").disabled = true; try { await startTrial(); } catch (e) { $("#ac_trial").disabled = false; toast(e.code === "permission-denied" ? "The free demo can be used only once per account." : errMsg(e), "err"); } });
     const b = $("#ac_btn"); if (!b) return;
     $("#ac_code").addEventListener("input", () => dirty = true);
     $("#ac_code").onkeydown = e => { if (e.key === "Enter") b.click(); };
@@ -2479,9 +2560,7 @@ views.activate = {
         await batch.commit();
         dirty = false;
         successPop({ title: "Plan activated 🎉", msg: "Your lab is active till " + fmtDate(new Date(until).toISOString()) + ". Thank you!", actions: [{ label: "Go to dashboard", primary: true, fn: () => { location.hash = "dashboard"; } }] });
-        if (!S.tests.length && (window.DEFAULT_TESTS || []).length) {
-          try { const tb = S.db.batch(); window.DEFAULT_TESTS.forEach(t => { const { id, ...rest } = t; tb.set(S.db.doc(lp("tests/" + id)), rest); }); await tb.commit(); } catch (e) {}
-        }
+        await seedTests();
         location.hash = S.lab.name ? "dashboard" : "settings";
       } catch (e) {
         b.disabled = false;
@@ -2516,10 +2595,13 @@ render();
       if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; } };
     const fail = e => { clearTimeout(timer); S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
     unsubs.push(db.doc("licenses/" + user.uid).onSnapshot(s => {
+      const wasT = isTrial(), wasEnd = S.license ? tsMs(S.license.validUntil) : 0;
       S.license = s.exists ? s.data() : null;
       const was = S.licState; S.licState = licStateOf(S.license);
-      if (was !== S.licState) { if (!dirty) render(); else renderBanner(); }
+      if (was !== S.licState || wasT !== isTrial() || wasEnd !== (S.license ? tsMs(S.license.validUntil) : 0)) { if (!dirty) render(); else renderBanner(); }
     }, () => { S.licState = "none"; render(); }));
+    S.payments = [];
+    unsubs.push(db.collection("payments").where("uid", "==", user.uid).onSnapshot(s => { S.payments = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)); if (location.hash === "#activate" && !dirty) render(); }, () => {}));
     unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; onData(); }, () => {}));
     unsubs.push(db.collection(lp("cases")).orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
     unsubs.push(db.collection(lp("tests")).onSnapshot(s => {

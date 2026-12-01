@@ -343,6 +343,9 @@ body.auth #banner,body.auth #view{padding:0}
 @keyframes fadeout{to{opacity:0}}
 @keyframes draw{to{stroke-dashoffset:0}}
 @media (max-width:600px){#toast{top:10px;right:50%;transform:translateX(50%)}}
+.navbadge{margin-left:auto;background:#f0a532;color:#3a2200;font-size:.7rem;font-weight:800;border-radius:99px;padding:1px 7px}
+.mbox.pop p{white-space:pre-line}
+table.plans input{width:100%}
 </style>
 </head>
 <body>
@@ -355,6 +358,7 @@ body.auth #banner,body.auth #view{padding:0}
       <div class="navsec">Sales</div>
       <a href="#codes" data-r="codes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l3 3M14 9l2 2"/></svg><span>Activation Codes</span></a>
       <a href="#labs" data-r="labs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg><span>Labs / Customers</span></a>
+      <a href="#payments" data-r="payments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Payments</span><b class="navbadge" id="payBadge" hidden></b></a>
       <div class="navsec">System</div>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Software Settings</span></a>
       <a href="#tools" data-r="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Tools</span></a>
@@ -472,10 +476,11 @@ function stateOf(l) {
   const lic = l.lic; if (!lic) return "none";
   if (lic.suspended) return "paused";
   const left = tsMs(lic.validUntil) - Date.now();
-  if (left <= 0) return "expired";
+  if (left <= 0) return lic.trial ? "trialEnded" : "expired";
+  if (lic.trial) return "trial";
   return left <= 7 * DAY ? "expiring" : "active";
 }
-const ST = { active: ["completed", "Active"], expiring: ["pending", "Expiring soon"], expired: ["due", "Expired"], paused: ["due", "Paused"], none: ["pending", "Not activated"] };
+const ST = { trial: ["pending", "Free demo"], trialEnded: ["due", "Demo ended"], active: ["completed", "Active"], expiring: ["pending", "Expiring soon"], expired: ["due", "Expired"], paused: ["due", "Paused"], none: ["pending", "Not activated"] };
 const pill = st => `<span class="pill ${ST[st][0]}">${ST[st][1]}</span>`;
 const daysLeft = l => l.lic ? Math.ceil((tsMs(l.lic.validUntil) - Date.now()) / DAY) : null;
 function codeMessage(c) {
@@ -502,6 +507,7 @@ function render() {
   $("#tbDate").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
   $("#tbAv").textContent = (S.user && S.user.email || "A").charAt(0).toUpperCase(); $("#tbAv").title = S.user ? S.user.email : "";
   $("#openLab").href = labUrl();
+  { const n = (S.payments || []).filter(p => p.status === "pending").length, b = $("#payBadge"); if (b) { b.hidden = !n; b.textContent = n; } }
   if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto"><h1>Setup needed</h1><p>Firebase is not connected. Fill firebase-config.js.</p></div>`; return; }
   if (S.status === "login") { $("#view").innerHTML = loginHtml(); bindLogin(); return; }
   const r = views[cur()] ? cur() : "dashboard";
@@ -722,6 +728,44 @@ views.labs = {
   }
 };
 
+/* ---------------- online payments ---------------- */
+views.payments = {
+  html() {
+    const P = S.payments || [], pend = P.filter(p => p.status === "pending");
+    const sum = P.filter(p => p.status === "approved").reduce((a, p) => a + (+p.amount || 0), 0);
+    const row = p => `<tr><td class="small">${esc(fmtD(tsMs(p.createdAt)))}</td><td><b>${esc(p.labName || "-")}</b><div class="small muted">${esc(p.email || "")}${p.mobile ? " · " + esc(p.mobile) : ""}</div></td>
+      <td>${esc(planLabel(+p.days || 0))}</td><td class="num"><b>${inr(p.amount)}</b></td>
+      <td><a class="small" href="https://dashboard.razorpay.com/app/payments/${encodeURIComponent(p.paymentId || p.id)}" target="_blank" rel="noopener" style="font-family:var(--font-num)">${esc(p.paymentId || p.id)} ↗</a></td>
+      <td>${p.status === "pending" ? `<div class="actions" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-ok="${esc(p.id)}" type="button">Activate plan</button><button class="btn ghost sm" data-no="${esc(p.id)}" type="button">Reject</button></div>` : `<span class="pill ${p.status === "approved" ? "completed" : "due"}">${p.status === "approved" ? "Activated" : "Rejected"}</span>`}</td></tr>`;
+    return `<div class="top"><div><h1>Payments</h1><div class="sub">${pend.length} waiting · ${inr(sum)} received online</div></div></div>
+      ${pend.length ? `<div class="banner" style="background:#fff7e6;color:#7a4300;border-color:#f6d39a">Check each payment in your Razorpay dashboard (click the payment ID). If it shows <b>Captured</b>, press <b>Activate plan</b>.</div>` : ""}
+      <section class="card">${P.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Lab</th><th>Plan</th><th class="num">Amount</th><th>Razorpay payment ID</th><th></th></tr></thead><tbody>${P.map(row).join("")}</tbody></table></div>`
+        : `<p class="muted" style="margin:0">No online payments yet. Set the plans and your Razorpay Key ID in Software Settings. Labs then pay from their Plan &amp; Activation page.</p>`}</section>`;
+  },
+  bind() {
+    $$("[data-ok]").forEach(b => b.onclick = async () => {
+      const p = S.payments.find(x => x.id === b.dataset.ok); if (!p) return;
+      if (!(await confirmBox(`Activate the ${planLabel(+p.days)} plan for ${p.labName || p.email}?\n\nFirst check that payment ${p.paymentId} for ${inr(p.amount)} shows "Captured" in Razorpay.`, "Activate plan", { title: "Activate plan?" }))) return;
+      b.disabled = true;
+      try {
+        const cur = S.lic[p.uid], now = Date.now();
+        const base = cur && !cur.suspended && tsMs(cur.validUntil) > now ? tsMs(cur.validUntil) : now;
+        const until = base + (+p.days) * DAY;
+        const batch = S.db.batch();
+        batch.set(S.db.doc("licenses/" + p.uid), { code: "PAY-" + p.paymentId, days: +p.days, email: p.email || (cur && cur.email) || "", validUntil: firebase.firestore.Timestamp.fromMillis(until), activatedAt: firebase.firestore.FieldValue.serverTimestamp(), paid: true });
+        batch.update(S.db.doc("payments/" + p.id), { status: "approved", approvedAt: firebase.firestore.FieldValue.serverTimestamp(), validUntil: firebase.firestore.Timestamp.fromMillis(until) });
+        await batch.commit();
+        successPop({ title: "Plan activated ✓", msg: `${p.labName || p.email} is active till ${fmtD(until)}.`, actions: [{ label: "OK", primary: true }] });
+      } catch (e) { b.disabled = false; toast(errMsg(e), "err"); }
+    });
+    $$("[data-no]").forEach(b => b.onclick = async () => {
+      const p = S.payments.find(x => x.id === b.dataset.no); if (!p) return;
+      if (!(await confirmBox(`Reject payment ${p.paymentId}? Use this only if the payment is not in your Razorpay dashboard.`, "Reject"))) return;
+      try { await S.db.doc("payments/" + p.id).update({ status: "rejected", rejectedAt: firebase.firestore.FieldValue.serverTimestamp() }); toast("Payment marked as rejected"); } catch (e) { toast(errMsg(e), "err"); }
+    });
+  }
+};
+
 /* ---------------- software settings ---------------- */
 views.settings = {
   html() {
@@ -733,6 +777,13 @@ views.settings = {
           <label for="a_phone">Support / sales mobile<input id="a_phone" value="${esc(A.supportPhone || "")}" placeholder="e.g. 9876543210"></label>
           <label for="a_price">Price shown to customers<input id="a_price" value="${esc(A.priceText || "")}" placeholder="e.g. ₹2999 / year"></label>
         </div>
+        <h2 style="margin-top:10px">Free demo &amp; online payment</h2>
+        <p class="small muted" style="margin:-6px 0 0">New labs get a 3-day free demo. After that they choose one of these plans and pay online (Razorpay). Leave the price empty to hide a plan.</p>
+        <div class="tbl-wrap"><table class="plans"><thead><tr><th>Plan name (optional)</th><th>Days</th><th>Price (₹)</th></tr></thead><tbody>
+          ${[0, 1, 2, 3].map(i => { const p = (A.plans || [])[i] || (A.plans ? {} : [{ days: 30, price: "" }, { days: 180, price: "" }, { days: 365, price: "" }, {}][i]); return `<tr><td><input data-pl="${i}" data-k="name" value="${esc(p.name || "")}" placeholder="e.g. Yearly"></td><td><input data-pl="${i}" data-k="days" type="number" min="1" value="${esc(p.days || "")}" style="max-width:110px"></td><td><input data-pl="${i}" data-k="price" type="number" min="1" value="${esc(p.price || "")}" style="max-width:130px"></td></tr>`; }).join("")}
+        </tbody></table></div>
+        <label for="a_rzp">Razorpay Key ID (starts with rzp_live_ or rzp_test_)<input id="a_rzp" value="${esc(A.razorpayKey || "")}" placeholder="rzp_live_xxxxxxxxxxxxxx" autocomplete="off" style="font-family:var(--font-num)"></label>
+        <p class="small muted" style="margin:-6px 0 0">Only the <b>Key ID</b> goes here. Never put the Key Secret on the website. Without a Key ID, the plan buttons open WhatsApp to your support number instead.</p>
         <label for="a_notice">Notice for all labs (shown at the top of their screen, leave empty for none)<textarea id="a_notice" placeholder="e.g. New feature: WhatsApp report message. Diwali offer: 2 years at the price of 1!">${esc(A.notice || "")}</textarea></label>
         <div><button class="btn" id="a_save" type="button">Save settings</button></div>
       </section>`;
@@ -740,7 +791,10 @@ views.settings = {
   bind() {
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     $("#a_save").onclick = async () => {
-      const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), notice: $("#a_notice").value.trim() };
+      const plans = [0, 1, 2, 3].map(i => { const g = k => ($(`[data-pl="${i}"][data-k="${k}"]`) || {}).value || ""; return { name: g("name").trim(), days: +g("days") || 0, price: +g("price") || 0 }; }).filter(p => p.days > 0 && p.price > 0);
+      const key = $("#a_rzp").value.trim();
+      if (key && !/^rzp_(live|test)_[A-Za-z0-9]+$/.test(key)) { toast("Razorpay Key ID looks wrong. It starts with rzp_live_ or rzp_test_.", "err"); return; }
+      const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), notice: $("#a_notice").value.trim(), plans, razorpayKey: key };
       try { await S.db.doc("app/settings").set(d); S.app = d; S.dirty = false; toast("Settings saved"); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
   }
@@ -805,6 +859,7 @@ render();
     const ready = () => { if (S.status === "loading") S.status = "ready"; onData(); };
     unsubs.push(db.collection("codes").orderBy("createdAt", "desc").limit(1000).onSnapshot(s => { S.codes = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, fail));
     unsubs.push(db.collection("users").limit(2000).onSnapshot(s => { S.users = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, fail));
+    unsubs.push(db.collection("payments").orderBy("createdAt", "desc").limit(500).onSnapshot(s => { S.payments = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, () => {}));
     unsubs.push(db.collection("licenses").limit(2000).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.lic = m; ready(); }, fail));
   });
 })();
