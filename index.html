@@ -396,6 +396,10 @@ body.auth #banner,body.auth #view{padding:0}
 @keyframes fadeout{to{opacity:0}}
 @keyframes draw{to{stroke-dashoffset:0}}
 @media (max-width:600px){#toast{top:10px;right:50%;transform:translateX(50%)}}
+.stdnew{display:flex;gap:14px;align-items:center;justify-content:space-between;background:linear-gradient(90deg,#e8f6f3,#fff);border:1px solid #bfe3db;border-left:4px solid #10806e;border-radius:12px;padding:14px 16px;margin-bottom:16px}.stdnew b{display:block;color:#0c4842}.stdnew span{font-size:.85rem;color:#4a5b63}
+@media(max-width:640px){.stdnew{flex-direction:column;align-items:flex-start}}
+.mbox.pop p{white-space:pre-line}
+tr.phead td{background:#f1f7f6;color:#0c4842;font-weight:800;font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;padding-top:9px;padding-bottom:6px}
 </style>
 </head>
 <body>
@@ -484,7 +488,7 @@ function confirmBox(msg, ok = "Delete", opt = {}) {
     const title = opt.title || (danger ? (/log ?out/i.test(ok) ? "Log out?" : "Are you sure?") : "Please confirm");
     m.innerHTML = `<div class="mback"><div class="mbox pop" role="alertdialog" aria-modal="true" aria-labelledby="mTitle"><div class="picon ${danger ? "err" : "info"}">${popIcon(danger ? "del" : "ask")}</div><h3 id="mTitle"></h3><p></p><div class="pact"><button class="btn ghost" data-a="0" id="mCancel" type="button">Cancel</button><button class="btn ${danger ? "danger solid" : ""}" data-a="1" id="mOk" type="button"></button></div></div></div>`;
     m.querySelector("h3").textContent = title; m.querySelector("p").textContent = msg; $("#mOk").textContent = ok;
-    const done = v => { document.removeEventListener("keydown", key, true); const b = m.querySelector(".mback"); if (b) b.classList.add("out"); setTimeout(() => { m.innerHTML = ""; }, 180); m.onclick = null; res(v); };
+    const done = v => { document.removeEventListener("keydown", key, true); const b = m.querySelector(".mback"); if (b) b.classList.add("out"); setTimeout(() => { if (m.querySelector(".mback.out")) m.innerHTML = ""; }, 180); m.onclick = null; res(v); };
     const key = e => { if (e.key === "Escape") { e.preventDefault(); done(false); } else if (e.key === "Enter" && !danger) { e.preventDefault(); done(true); } };
     document.addEventListener("keydown", key, true);
     (danger ? $("#mCancel") : $("#mOk")).focus();
@@ -559,13 +563,14 @@ function rangeOf(p, gender) {
 }
 function refText(p, g) {
   if (p.ref && String(p.ref).trim()) return String(p.ref);
-  const { lo, hi } = rangeOf(p, g);
+  const raw = k => (g === "Female" && num(p[k + "F"]) !== null) ? String(p[k + "F"]).trim() : (num(p[k]) !== null ? String(p[k]).trim() : null);
+  const lo = raw("low"), hi = raw("high");
   if (lo !== null && hi !== null) return lo + " - " + hi;
   if (lo !== null) return "> " + lo;
   if (hi !== null) return "< " + hi;
   return "";
 }
-const NORMAL_TEXT = /^(negative|nil|absent|non[- ]?reactive|not detected|normal)$/i;
+const NORMAL_TEXT = /^(negative|nil|absent|non[- ]?reactive|not detected|not seen|not found|normal|within normal limits|adequate)$/i;
 function flagOf(p, g, v) {
   const s = String(v ?? "").trim(); if (!s) return "";
   const n = num(s);
@@ -593,6 +598,13 @@ function applyFormulas(params) {
     if (String(pr.value ?? "") !== s) { pr.value = s; if (!changed.includes(i)) changed.push(i); }
   });
   return changed;
+}
+// A parameter with head:true is a sub-heading (e.g. "DIFFERENTIAL LEUCOCYTE COUNT"): no value, printed only if a filled row follows it.
+const isHead = x => !!(x && x.head);
+function pickRows(params) {
+  const out = []; let h = null;
+  (params || []).forEach(x => { if (isHead(x)) { h = x; return; } if (String(x.value ?? "").trim() === "") return; if (h) { out.push(h); h = null; } out.push(x); });
+  return out;
 }
 const caseTest = (t, price, pkg) => ({ testId: t.id, name: t.name, code: t.code || "", category: t.category || "", price, method: t.method || "", note: t.note || "", ...(pkg ? { pkg } : {}),
   params: (t.params || []).map(p => ({ ...p, value: "" })) });
@@ -955,7 +967,7 @@ views.case = {
       <div class="testhead"><div><h3>${esc(t.name)}</h3><span class="cat">${esc(t.category)}${t.method ? " · " + esc(t.method) : ""}${t.pkg ? " · in package" : ""}</span></div>
         <button type="button" class="btn danger sm" data-rm="${ti}" aria-label="Remove ${esc(t.name)}">Remove</button></div>
       ${(t.params || []).length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Investigation</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th>${prevCases.length ? "<th>Previous</th>" : ""}</tr></thead><tbody>
-        ${t.params.map((pr, pi) => { const f = flagOf(pr, g, pr.value); return `<tr class="${f}" id="row_${ti}_${pi}">
+        ${t.params.map((pr, pi) => { if (isHead(pr)) return `<tr class="phead"><td colspan="${prevCases.length ? 6 : 5}">${esc(pr.name)}</td></tr>`; const f = flagOf(pr, g, pr.value); return `<tr class="${f}" id="row_${ti}_${pi}">
           <td>${esc(pr.name)}</td>
           <td class="val"><input id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" value="${esc(pr.value)}" aria-label="${esc(pr.name)} result"${pr.formula ? ` class="calc" readonly placeholder="auto" title="Calculated: ${esc(pr.formula)}"` : ""}${pr.options ? ` list="dl_${ti}_${pi}"` : ""}>${pr.options ? `<datalist id="dl_${ti}_${pi}">${String(pr.options).split(",").map(o => o.trim()).filter(Boolean).map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}</td>
           <td class="flag" id="f_${ti}_${pi}">${f}</td>
@@ -1293,7 +1305,7 @@ function makeReportPDF(c, withLH, Lx, url) {
 function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
   const W = 210, H = 297, M = 12, p = c.patient || {}, g = p.gender;
   const dt = s => { if (!s) return "-"; const d = new Date(s); return pad(d.getDate()) + "-" + pad(d.getMonth() + 1) + "-" + d.getFullYear() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
-  const filled = (c.tests || []).map(t => ({ t, rows: (t.params || []).filter(x => String(x.value ?? "").trim() !== "") })).filter(x => x.rows.length);
+  const filled = (c.tests || []).map(t => ({ t, rows: pickRows(t.params) })).filter(x => x.rows.length);
   if (!filled.length) { toast("Enter at least one result before downloading the report.", "err"); return; }
   const FOOT = opt.pre ? 16 : 0;            // on pre-printed paper keep room for the barcode above the blank bottom
   const LIMIT = H - BOT - FOOT;
@@ -1345,7 +1357,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
     const body = [];
     if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fontStyle: "bold", fontSize: 9, textColor: [12, 72, 66] } }]);
-    rows.forEach((x, i) => body.push([x.name, String(x.value), x.unit || "", refCell(x)]));
+    rows.forEach((x, i) => body.push(isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: 4, styles: { fontStyle: "bold", fontSize: 8.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", refCell(x)]));
     room(12);
     doc.autoTable({
       startY: y, margin: { top: Y0, left: M, right: M, bottom: H - LIMIT }, theme: "plain",
@@ -1425,7 +1437,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
   const W = 210, H = 297, M = 16, F = "courier", p = c.patient || {}, g = p.gender;
   const dmy = s => { const d = new Date(s); return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear(); };
   const cut = (s, n) => { s = String(s || "-"); return s.length > n ? s.slice(0, n - 1) + "." : s; };
-  const filled = (c.tests || []).map(t => ({ t, rows: (t.params || []).filter(x => String(x.value ?? "").trim() !== "") })).filter(x => x.rows.length);
+  const filled = (c.tests || []).map(t => ({ t, rows: pickRows(t.params) })).filter(x => x.rows.length);
   if (!filled.length) { toast("Enter at least one result before downloading the report.", "err"); return; }
   const invest = filled.map(x => x.t.code || x.t.name.replace(/\s*\(.*?\)\s*/g, " ").trim()).join(", ") + " test";
   const BOXH = 27, Y0 = TOP + BOXH + 6;
@@ -1466,7 +1478,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
     doc.autoTable({
       startY: y, margin: { top: Y0, left: M, right: M, bottom: BOT }, theme: "plain", showHead: "everyPage",
       head: [["Test", ": Result", "Units", "Ref.Ranges"]],
-      body: rows.map((x, i) => [x.name, ": " + String(x.value) + (flags[i] ? " " + flags[i] : ""), x.unit || "", refCell(x)]),
+      body: rows.map((x, i) => isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: 4, styles: { fontStyle: "bolditalic", fontSize: 10, cellPadding: { top: 2.6, bottom: 1, left: 2, right: 2 } } }] : [x.name, ": " + String(x.value) + (flags[i] ? " " + flags[i] : ""), x.unit || "", refCell(x)]),
       styles: { font: F, fontSize: 10.5, textColor: 20, cellPadding: { top: 1.9, bottom: 1.9, left: 2, right: 2 }, valign: "top" },
       headStyles: { font: F, fontStyle: "normal", fontSize: 10.5, lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: 60 },
       columnStyles: { 0: { cellWidth: 68, fontStyle: "bold" }, 1: { cellWidth: 32 }, 2: { cellWidth: 30 } },
@@ -1535,15 +1547,16 @@ views.tests = {
     S.tests.forEach(t => {
       const cat = t.category || "Other";
       if (cat !== last) { if (last !== null) html += "</tbody>"; html += `<tbody><tr><th colspan="4" style="background:var(--bg)">${esc(cat)}</th></tr>`; last = cat; }
-      html += `<tr class="click" data-tid="${esc(t.id)}" tabindex="0"><td><b>${esc(t.name)}</b>${t.code ? ` <span class="small muted">${esc(t.code)}</span>` : ""}</td><td class="small muted">${(t.params || []).length} parameters</td><td class="small muted">${esc(t.sample || "")}</td><td class="num">${inr(t.price)}</td></tr>`;
+      html += `<tr class="click" data-tid="${esc(t.id)}" tabindex="0"><td><b>${esc(t.name)}</b>${t.code ? ` <span class="small muted">${esc(t.code)}</span>` : ""}</td><td class="small muted">${(t.params || []).filter(x => !x.head).length} parameters</td><td class="small muted">${esc(t.sample || "")}</td><td class="num">${inr(t.price)}</td></tr>`;
     });
     const tName = id => (S.tests.find(t => t.id === id) || {}).code || (S.tests.find(t => t.id === id) || {}).name || "";
     const pk = S.packages.map(k => { const full = (k.testIds || []).reduce((a, id) => a + (+(S.tests.find(t => t.id === id) || {}).price || 0), 0);
       return `<tr class="click" data-pid="${esc(k.id)}" tabindex="0"><td><b>${esc(k.name)}</b><div class="small muted">${esc((k.testIds || []).map(tName).filter(Boolean).join(", "))}</div></td><td class="small muted">${(k.testIds || []).length} tests</td><td class="num small muted"><s>${inr(full)}</s></td><td class="num"><b>${inr(k.price)}</b></td></tr>`; }).join("");
     return `<div class="top"><div><h1>Tests &amp; Rates</h1><div class="sub">${S.tests.length} tests, ${S.packages.length} packages. Click a row to change it.</div></div><div class="actions"><a class="btn ghost" href="#package-new">+ Add package</a><a class="btn" href="#test-new">+ Add test</a></div></div>
+      ${stdOutdated() ? `<div class="stdnew"><div><b>New: corrected normal ranges &amp; ${stdMissing()} more tests</b><span>All parameters in proper order with sub-headings (e.g. CBC differential count, Urine physical / chemical / microscopic). Your rates will not change.</span></div><button class="btn" id="upStd2" type="button">Update now</button></div>` : ""}
       <section class="card" style="margin-bottom:16px"><h2>Packages / health checkups</h2>${pk ? `<div class="tbl-wrap"><table><tbody>${pk}</tbody></table></div>` : `<p class="small muted" style="margin:0">Group several tests at a special price, e.g. "Full Body Checkup" or "Fever Panel". <a href="#package-new">Add a package</a></p>`}</section>
       <section class="card"><div class="tbl-wrap"><table>${html}</tbody></table></div>
-        <div class="actions" style="margin-top:14px"><button class="btn ghost sm" id="upStd" type="button">Add standard formulas &amp; dropdowns to my tests</button><span class="small muted">Auto-calculates Indirect Bilirubin, Globulin, A/G ratio, VLDL, LDL, BUN; adds result choices for Urine, Widal, Blood group etc.</span></div></section>`;
+        <div class="actions" style="margin-top:14px"><button class="btn ghost sm" id="upStd" type="button">Update standard tests &amp; normal ranges</button><span class="small muted">Correct adult normal ranges, all parameters in the right order with sub-headings, auto-calculations and result dropdowns. Adds missing standard tests. Your rates stay the same.</span></div></section>`;
   },
   bind() {
     $("#loadDefaults") && ($("#loadDefaults").onclick = async () => {
@@ -1554,20 +1567,35 @@ views.tests = {
     });
     $$("tr[data-tid]").forEach(tr => { const go = () => location.hash = "test-" + tr.dataset.tid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
     $$("tr[data-pid]").forEach(tr => { const go = () => location.hash = "package-" + tr.dataset.pid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
-    $("#upStd") && ($("#upStd").onclick = async () => {
-      const defs = window.DEFAULT_TESTS || []; let n = 0; const b = S.db.batch();
-      defs.forEach(d => {
-        const t = S.tests.find(x => x.id === d.id); if (!t) return;
-        let changed = false; const params = clone(t.params || []);
-        d.params.forEach(dp => { if (!dp.formula && !dp.options) return; const tp = params.find(x => String(x.name).trim().toLowerCase() === dp.name.toLowerCase()); if (!tp) return;
-          if (dp.formula && !tp.formula) { tp.formula = dp.formula; changed = true; } if (dp.options && !tp.options) { tp.options = dp.options; changed = true; } });
-        if (changed) { const { id, ...rest } = t; b.set(S.db.doc(lp("tests/" + id)), clean({ ...rest, params })); n++; }
-      });
-      if (!n) { toast("Your tests already have the standard formulas and dropdowns."); return; }
-      try { await b.commit(); toast(n + " tests updated"); } catch (e) { toast(errMsg(e), "err"); }
-    });
+    const doStd = async btn => {
+      const plan = stdPlan(); if (!plan) return;
+      const ok = await confirmBox(`${plan.upd.length} of your tests will get the correct normal ranges and parameters${plan.add.length ? `, and ${plan.add.length} new tests will be added` : ""}.\n\nYour rates stay the same. Tests you made yourself are not changed. Old patient reports are not changed.`, "Update tests", { title: "Update standard tests?" });
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        const b = S.db.batch();
+        plan.upd.forEach(([cur, d]) => { const { id, price, code, ...std } = d; const { id: cid, ...rest } = cur; b.set(S.db.doc(lp("tests/" + cid)), clean({ ...rest, ...std, price: rest.price ?? price, code: rest.code || code })); });
+        plan.add.forEach(d => { const { id, ...rest } = d; b.set(S.db.doc(lp("tests/" + id)), clean(rest)); });
+        await b.commit();
+        successPop({ title: "Tests updated", msg: `${plan.upd.length} tests now have the correct normal ranges${plan.add.length ? ` and ${plan.add.length} new tests were added` : ""}. Please check the rates of the new tests.`, actions: [{ label: "OK", primary: true }] });
+      } catch (e) { btn.disabled = false; toast(errMsg(e), "err"); }
+    };
+    $("#upStd") && ($("#upStd").onclick = () => doStd($("#upStd")));
+    $("#upStd2") && ($("#upStd2").onclick = () => doStd($("#upStd2")));
   }
 };
+
+/* standard test list sync */
+const tKey = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function stdPlan() {
+  const defs = window.DEFAULT_TESTS || []; if (!defs.length) { toast("default-tests.js is missing.", "err"); return null; }
+  const used = new Set(), upd = [], add = [];
+  defs.forEach(d => { const cur = S.tests.find(t => t.id === d.id); if (cur) { used.add(cur.id); upd.push([cur, d]); } });
+  defs.forEach(d => { if (upd.some(u => u[1] === d)) return; const cur = S.tests.find(t => !used.has(t.id) && tKey(t.name) === tKey(d.name)); if (cur) { used.add(cur.id); upd.push([cur, d]); } else add.push(d); });
+  return { upd, add };
+}
+const stdMissing = () => (window.DEFAULT_TESTS || []).filter(d => !S.tests.some(t => t.id === d.id || tKey(t.name) === tKey(d.name))).length;
+const stdOutdated = () => { const ids = new Set((window.DEFAULT_TESTS || []).map(d => d.id)); return S.tests.some(t => ids.has(t.id) && (+t.std || 0) < (window.STD_TESTS_VER || 0)); };
 
 /* ---------------- packages ---------------- */
 let pw = null;
@@ -1629,7 +1657,7 @@ views.test = {
         <p class="small muted" style="margin:-8px 0 0">Fill Low/High for numbers. Use the Female columns only if women have a different range. For text results (e.g. Negative, Nil) leave Low/High empty and write the reference text.<br>
           <b>Dropdown options</b>: choices shown while typing the result, separated by commas (e.g. <span class="num">Nil, Trace, +, ++</span>). <b>Formula</b>: the value is calculated from other parameters, written in curly brackets (e.g. <span class="num">{Total Protein} - {Albumin}</span>).</p>
         <div class="tbl-wrap"><table class="ptable"><thead><tr><th>Parameter</th><th>Unit</th><th>Low</th><th>High</th><th>Low (F)</th><th>High (F)</th><th>Reference text</th><th>Dropdown options</th><th>Formula</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div>
-        <div><button type="button" class="btn ghost sm" id="t_addp">+ Add parameter</button></div>
+        <div><button type="button" class="btn ghost sm" id="t_addp">+ Add parameter</button> <button type="button" class="btn ghost sm" id="t_addh">+ Add sub-heading</button></div>
         <label for="t_note">Interpretation / note printed below this test (optional)<textarea id="t_note" placeholder="e.g. HbA1c reflects average blood sugar of the last 2-3 months.">${esc(tw.note || "")}</textarea></label>
         <div class="actions" style="margin-top:8px">
           <button class="btn" id="t_save" type="button">Save test</button>
@@ -1640,25 +1668,30 @@ views.test = {
   bind(id) {
     if (!tw) return;
     const drawRows = () => {
-      $("#pRows").innerHTML = tw.params.map((p, i) => `<tr>
+      const mv = i => `<button type="button" class="btn ghost sm" data-up="${i}" aria-label="Move up" title="Move up"${i ? "" : " disabled"}>↑</button>`;
+      $("#pRows").innerHTML = tw.params.map((p, i) => p.head ? `<tr class="phead">
+        <td colspan="9"><div style="display:flex;align-items:center;gap:10px"><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="max-width:340px;font-weight:800;text-transform:uppercase" aria-label="Sub-heading" placeholder="Sub-heading, e.g. Differential count"><span class="small muted" style="text-transform:none;font-weight:500;letter-spacing:0">Sub-heading (no result)</span></div></td>
+        <td style="white-space:nowrap">${mv(i)} <button type="button" class="btn danger sm" data-del="${i}" aria-label="Remove sub-heading">✕</button></td></tr>` : `<tr>
         <td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="min-width:150px" aria-label="Parameter name"></td>
         <td><input data-i="${i}" data-k="unit" value="${esc(p.unit)}" style="min-width:80px" aria-label="Unit"></td>
         ${["low","high","lowF","highF"].map(k => `<td><input data-i="${i}" data-k="${k}" value="${esc(p[k] ?? "")}" inputmode="decimal" style="width:76px" aria-label="${k}"></td>`).join("")}
         <td><input data-i="${i}" data-k="ref" value="${esc(p.ref)}" style="min-width:130px" aria-label="Reference text"></td>
         <td><input data-i="${i}" data-k="options" value="${esc(p.options || "")}" style="min-width:140px" aria-label="Dropdown options"></td>
         <td><input data-i="${i}" data-k="formula" value="${esc(p.formula || "")}" style="min-width:180px" aria-label="Formula"></td>
-        <td><button type="button" class="btn danger sm" data-del="${i}" aria-label="Remove parameter">✕</button></td></tr>`).join("");
+        <td style="white-space:nowrap">${mv(i)} <button type="button" class="btn danger sm" data-del="${i}" aria-label="Remove parameter">✕</button></td></tr>`).join("");
+      $$("#pRows [data-up]").forEach(b => b.onclick = () => { const i = +b.dataset.up; if (!i) return; dirty = true; [tw.params[i - 1], tw.params[i]] = [tw.params[i], tw.params[i - 1]]; drawRows(); });
       $$("#pRows input").forEach(inp => inp.oninput = () => { dirty = true; tw.params[+inp.dataset.i][inp.dataset.k] = inp.value; });
       $$("#pRows [data-del]").forEach(b => b.onclick = () => { dirty = true; tw.params.splice(+b.dataset.del, 1); drawRows(); });
     };
     drawRows();
     $("#t_addp").onclick = () => { dirty = true; tw.params.push({ name: "", unit: "", low: "", high: "", lowF: "", highF: "", ref: "", options: "", formula: "" }); drawRows(); const ins = $$("#pRows input[data-k=name]"); ins[ins.length - 1].focus(); };
+    $("#t_addh").onclick = () => { dirty = true; tw.params.push({ name: "", head: true }); drawRows(); const ins = $$("#pRows input[data-k=name]"); ins[ins.length - 1].focus(); };
     $$("section input, section textarea").forEach(i => { if (!i.dataset.k) i.addEventListener("input", () => dirty = true); });
     $("#t_save").onclick = async () => {
       const t = { name: $("#t_name").value.trim(), category: $("#t_cat").value.trim(), price: +$("#t_price").value || 0, code: $("#t_code").value.trim(), sample: $("#t_sample").value.trim(), method: $("#t_method").value.trim(), note: $("#t_note").value.trim(),
-        params: tw.params.filter(p => String(p.name).trim()).map(p => ({ name: p.name.trim(), unit: (p.unit || "").trim(), low: String(p.low ?? "").trim(), high: String(p.high ?? "").trim(), lowF: String(p.lowF ?? "").trim(), highF: String(p.highF ?? "").trim(), ref: (p.ref || "").trim(), options: (p.options || "").trim(), formula: (p.formula || "").trim() })) };
+        params: tw.params.filter(p => String(p.name).trim()).map(p => p.head ? { name: p.name.trim(), head: true } : ({ name: p.name.trim(), unit: (p.unit || "").trim(), low: String(p.low ?? "").trim(), high: String(p.high ?? "").trim(), lowF: String(p.lowF ?? "").trim(), highF: String(p.highF ?? "").trim(), ref: (p.ref || "").trim(), options: (p.options || "").trim(), formula: (p.formula || "").trim() })) };
       if (!t.name) { toast("Enter a test name.", "err"); return; }
-      const bad = t.params.find(p => ["low","high","lowF","highF"].some(k => p[k] !== "" && num(p[k]) === null));
+      const bad = t.params.find(p => !p.head && ["low","high","lowF","highF"].some(k => p[k] !== "" && num(p[k]) === null));
       if (bad) { toast(`Low/High for “${bad.name}” must be numbers. Put text in Reference text.`, "err"); return; }
       const badF = t.params.find(p => p.formula && !/^[\d\s.+\-*/()]*$/.test(p.formula.replace(/\{[^}]+\}/g, "1")));
       if (badF) { toast(`Formula for “${badF.name}” can use only {Parameter name}, numbers and + - * / ( ).`, "err"); return; }
@@ -1940,7 +1973,7 @@ async function publishReport(cw, saveCase) {
     if (!cw.shareId) { cw.shareId = newToken(); if (!(await saveCase())) { delete cw.shareId; return ""; } }
     const L = S.lab || {}, lab = {}; PUB_KEYS.forEach(k => { if (L[k] !== undefined) lab[k] = L[k]; });
     const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: cw.patient || {}, remarks: cw.remarks || "",
-      tests: (cw.tests || []).map(t => ({ name: t.name, code: t.code || "", category: t.category || "", method: t.method || "", note: t.note || "", params: (t.params || []).filter(x => String(x.value ?? "").trim() !== "") })).filter(t => t.params.length) };
+      tests: (cw.tests || []).map(t => ({ name: t.name, code: t.code || "", category: t.category || "", method: t.method || "", note: t.note || "", params: pickRows(t.params) })).filter(t => t.params.length) };
     await S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() }));
     return reportUrl(cw.shareId);
   } catch (e) { console.warn("publishReport", e); return ""; }
@@ -1958,7 +1991,7 @@ function renderPublic() {
   const tests = (c.tests || []).map(t => {
     const head = (t.category || "").toUpperCase() !== cat ? (cat = (t.category || "").toUpperCase(), cat ? `<h3 class="pubdept">${esc(cat)}</h3>` : "") : "";
     return head + `<div class="pubtest"><div class="pubtname">${esc(t.name)}${t.method ? ` <span class="muted small">(Method: ${esc(t.method)})</span>` : ""}</div>
-      <div class="tbl-wrap"><table><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference range</th></tr></thead><tbody>${t.params.map(x => { const f = flagOf(x, g, x.value); return `<tr class="${f ? (f === "L" ? "L" : "A") : ""}"><td>${esc(x.name)}</td><td class="num"><b class="${f === "L" ? "low" : f ? "high" : ""}">${f === "L" ? "▼ " : f ? "▲ " : ""}${esc(x.value)}</b></td><td>${esc(x.unit || "")}</td><td class="small">${esc(x.ref && String(x.ref).trim() ? x.ref : refText(x, g || "Male"))}</td></tr>`; }).join("")}</tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Test</th><th class="num">Result</th><th>Unit</th><th>Reference range</th></tr></thead><tbody>${t.params.map(x => { if (isHead(x)) return `<tr class="phead"><td colspan="4">${esc(x.name)}</td></tr>`; const f = flagOf(x, g, x.value); return `<tr class="${f ? (f === "L" ? "L" : "A") : ""}"><td>${esc(x.name)}</td><td class="num"><b class="${f === "L" ? "low" : f ? "high" : ""}">${f === "L" ? "▼ " : f ? "▲ " : ""}${esc(x.value)}</b></td><td>${esc(x.unit || "")}</td><td class="small">${esc(x.ref && String(x.ref).trim() ? x.ref : refText(x, g || "Male"))}</td></tr>`; }).join("")}</tbody></table></div>
       ${t.note ? `<p class="small muted" style="margin:6px 0 0">Note: ${esc(t.note)}</p>` : ""}</div>`;
   }).join("");
   v.innerHTML = `<div class="pubwrap">

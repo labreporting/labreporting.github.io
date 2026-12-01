@@ -66,3 +66,10 @@ Free (Spark) plan mein roz 50,000 reads aur 20,000 writes milte hain, aur 1 GB s
 - Report **Mark ready** karte hi linked kit ka stock apne aap 1 test kam hota hai (ek report par ek hi baar).
 - Page par dikhta hai: kitne test/kit bache, cost per test, 30 din ka use, kitne din chalega, Low/Out alert, expiry alert. Dashboard par bhi Low stock ki warning.
 - Wastage/repeat/QC ke liye **Wastage / extra use**, aur galti ho to History mein **Undo**.
+
+## Version 9: correct normal ranges, 60+ standard tests, sub-headings
+
+- All standard tests have checked adult normal ranges, with separate Male / Female ranges where they differ.
+- 61 standard tests (Haematology, Biochemistry, Hormones, Serology, Clinical Pathology).
+- Tests can have **sub-headings** (e.g. CBC: Red Cell Indices, Differential Leucocyte Count; Urine: Physical / Chemical / Microscopic). They show on the result screen, the PDF report and the online report. Add them in a test with "+ Add sub-heading"; reorder rows with ↑.
+- Existing labs: open **Tests & Rates** and press **Update now** (or "Update standard tests & normal ranges"). Your rates stay the same, your own tests are not changed and old reports are not changed.
