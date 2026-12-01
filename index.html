@@ -2537,7 +2537,16 @@ views.activate = {
   },
   bind() {
     $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!String(S.app.razorpayKey || "").trim()) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "Lab Reporting"} ka ${planLabel(+p.days)} plan (₹${p.price}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
-    $("#ac_trial") && ($("#ac_trial").onclick = async () => { $("#ac_trial").disabled = true; try { await startTrial(); } catch (e) { $("#ac_trial").disabled = false; toast(e.code === "permission-denied" ? "The free demo can be used only once per account." : errMsg(e), "err"); } });
+    $("#ac_trial") && ($("#ac_trial").onclick = async () => {
+      $("#ac_trial").disabled = true;
+      try { await startTrial(); }
+      catch (e) {
+        $("#ac_trial").disabled = false;
+        // Maybe the demo was already started and only the screen is behind: read the plan again.
+        try { const l = await S.db.doc("licenses/" + S.user.uid).get({ source: "server" }); if (l.exists) { S.license = l.data(); S.licState = licStateOf(S.license); render(); toast(S.licState === "active" ? "Your plan is active." : "This account already used its free demo.", S.licState === "active" ? "ok" : "warn"); return; } } catch (e2) {}
+        toast("The demo could not start (" + (e.code || e.message || "error") + "). Please send a screenshot of this message to the software provider.", "err");
+      }
+    });
     const b = $("#ac_btn"); if (!b) return;
     $("#ac_code").addEventListener("input", () => dirty = true);
     $("#ac_code").onkeydown = e => { if (e.key === "Enter") b.click(); };
@@ -2594,12 +2603,17 @@ render();
     const settle = (k, snap) => { if (!snap.metadata.fromCache) S.got[k] = true;
       if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; } };
     const fail = e => { clearTimeout(timer); S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
-    unsubs.push(db.doc("licenses/" + user.uid).onSnapshot(s => {
+    // Plan listener. If it fails once (e.g. the login token is still settling right after sign-up),
+    // try again instead of leaving the lab stuck on "Not activated".
+    let licTries = 0;
+    const watchLic = () => unsubs.push(db.doc("licenses/" + user.uid).onSnapshot(s => {
+      licTries = 0;
       const wasT = isTrial(), wasEnd = S.license ? tsMs(S.license.validUntil) : 0;
       S.license = s.exists ? s.data() : null;
       const was = S.licState; S.licState = licStateOf(S.license);
       if (was !== S.licState || wasT !== isTrial() || wasEnd !== (S.license ? tsMs(S.license.validUntil) : 0)) { if (!dirty) render(); else renderBanner(); }
-    }, () => { S.licState = "none"; render(); }));
+    }, () => { if (S.user !== user) return; if (licTries++ < 5) { setTimeout(() => { if (S.user === user) watchLic(); }, 1500 * licTries); } else { S.licState = "none"; render(); } }));
+    watchLic();
     S.payments = [];
     unsubs.push(db.collection("payments").where("uid", "==", user.uid).onSnapshot(s => { S.payments = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)); if (location.hash === "#activate" && !dirty) render(); }, () => {}));
     unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; onData(); }, () => {}));
