@@ -14,7 +14,7 @@ Data Firebase (Google) mein save hota hai, isliye har computer aur mobile par sa
 1. **Build → Authentication → Get started → Email/Password** ko enable karo.
 2. **Users** tab mein **Add user** se apna aur staff ka email aur password banao. Yahi emails `firestore.rules` mein hone chahiye.
 3. (Recommended) **Settings → User actions** mein "Enable create (sign-up)" ka tick hata do, taaki koi aur khud account na bana sake.
-4. **Settings → Authorized domains** mein `timesramkola-wq.github.io` add karo.
+4. **Settings → Authorized domains** mein `labreporting.github.io` add karo.
 
 ### 3. Website ko Firebase se jodo
 1. Firebase mein **Project settings (⚙) → Your apps → Web (</>)** dabao aur app register karo.
@@ -22,7 +22,7 @@ Data Firebase (Google) mein save hota hai, isliye har computer aur mobile par sa
 
 ### 4. GitHub Pages chalu karo
 Repo ke **Settings → Pages** mein jao. Source: **Deploy from a branch**, Branch: **main**, folder **/ (root)**, phir **Save** dabao.
-1-2 minute baad software yahan khulega: `https://timesramkola-wq.github.io/lab-reporting/`
+1-2 minute baad software yahan khulega: `https://labreporting.github.io/`
 
 ### 5. Pehli baar use
 1. Login karo.
@@ -32,7 +32,7 @@ Repo ke **Settings → Pages** mein jao. Source: **Deploy from a branch**, Branc
 ## Software bechna (Admin Panel) — Version 5
 - Har lab owner website par **Create an account** se apna account banata hai. Har lab ka data alag rehta hai, koi doosre ka data nahi dekh sakta.
 - Account tabhi chalu hota hai jab lab owner **Plan & Activation** mein activation code daale.
-- **Admin Console alag page par hai:** `https://timesramkola-wq.github.io/lab-reporting/admin.html` (sirf `nikhilchaudhari807@gmail.com` login kar sakta hai). Isme Dashboard, Activation Codes, Labs / Customers, Software Settings aur Tools hain:
+- **Admin Console alag page par hai:** `https://labreporting.github.io/admin.html` (sirf `nikhilchaudhari807@gmail.com` login kar sakta hai). Isme Dashboard, Activation Codes, Labs / Customers, Software Settings aur Tools hain:
   - **Activation codes:** plan chuno (7-day trial, 1/3/6 mahine, 1/2 saal ya custom), code banao, Copy ya WhatsApp se bhejo. Plan ke din tab se gine jaate hain jab lab owner code daalta hai.
   - **Labs:** saari labs, unka mobile/email, plan kab tak hai. +1 month / +1 year se seedha badhao, ya Pause karo.
 - Plan khatam hone par lab purani reports dekh sakti hai, lekin naye patient nahi jod sakti.
