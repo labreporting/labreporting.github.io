@@ -2065,7 +2065,7 @@ function renderPublic() {
         <div><span>Reg. No</span><b class="num">${esc(c.regNo || "")}</b></div><div><span>Referred by</span><b>${esc(p.refDoctor || "Self")}</b></div>
         <div><span>Collected</span><b>${esc(dt(c.sampleAt || c.createdAt))}</b></div><div><span>Reported</span><b>${esc(c.status === "completed" ? dt(c.completedAt) : "Pending")}</b></div>
       </div>
-      <div class="actions" style="margin-top:14px"><button class="btn" id="pubPdf" type="button">Download PDF report</button>${L.phone ? `<a class="btn ghost" href="tel:${esc(String(L.phone).split(/[,/]/)[0].replace(/[^\d+]/g, ""))}">Call lab</a>` : ""}</div>
+      <div class="actions" style="margin-top:14px"><button class="btn" id="pubPdf" type="button">Download PDF report</button>${L.phone ? `<a class="btn" style="background:#16a34a;border-color:#16a34a;color:#fff" href="tel:${esc(String(L.phone).split(/[,/]/)[0].replace(/[^\d+]/g, ""))}">📞 Call lab</a>` : ""}</div>
       ${c.status !== "completed" ? `<div class="banner" style="margin-top:12px">Some results may still be pending. Final report will be updated here.</div>` : ""}
     </div>
     <div class="card">${tests || `<div class="empty">Results are not ready yet.</div>`}${c.remarks ? `<p><b>Remarks:</b> ${esc(c.remarks)}</p>` : ""}</div>
@@ -2619,7 +2619,11 @@ render();
     watchLic();
     S.payments = [];
     unsubs.push(db.collection("payments").where("uid", "==", user.uid).onSnapshot(s => { S.payments = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)); if (location.hash === "#activate" && !dirty) render(); }, () => {}));
-    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; onData(); }, () => {}));
+    // Until the lab fills Lab Settings, use the name / mobile / email given at sign-up
+    // (so reports, the online report and its "Call lab" button are never blank).
+    let labRaw = {};
+    const mergeLab = () => { const L = { ...labRaw }, p = S.profile || {}; if (!L.name && p.labName) L.name = p.labName; if (!L.phone && p.mobile) L.phone = p.mobile; if (!L.email && p.email) L.email = p.email; S.lab = L; };
+    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); }, () => {}));
     unsubs.push(db.collection(lp("cases")).orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
     unsubs.push(db.collection(lp("tests")).onSnapshot(s => {
       S.tests = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.category || "zz").localeCompare(b.category || "zz") || (a.name || "").localeCompare(b.name || ""));
@@ -2631,7 +2635,7 @@ render();
     unsubs.push(db.collection(lp("items")).onSnapshot(s => { S.items = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.name.localeCompare(b.name)); onData(); }, () => {}));
     unsubs.push(db.collection(lp("stockin")).orderBy("date", "desc").limit(300).onSnapshot(s => { S.stockin = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
     unsubs.push(db.collection(lp("stocklog")).orderBy("createdAt", "desc").limit(300).onSnapshot(s => { S.stocklog = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
-    unsubs.push(db.doc(lp("config/lab")).onSnapshot(s => { S.lab = s.exists ? s.data() : {}; settle("lab", s); onData(); }, fail));
+    unsubs.push(db.doc(lp("config/lab")).onSnapshot(s => { labRaw = s.exists ? s.data() : {}; mergeLab(); settle("lab", s); onData(); }, fail));
   });
 })();
 </script>
