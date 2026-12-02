@@ -20,6 +20,13 @@ service cloud.firestore {
         && get(licPath(uid)).data.get('suspended', false) == false;
     }
 
+    // Staff members: the lab owner lists a staff email under labs/{owner}/staff/{email}.
+    // That person (logged in with the same email) can then work in the owner's lab data,
+    // under the owner's plan. Role 'viewer' can only read.
+    function staffDoc(uid) { return /databases/$(database)/documents/labs/$(uid)/staff/$(request.auth.token.email); }
+    function isStaff(uid) { return signedIn() && request.auth.token.email != null && exists(staffDoc(uid)); }
+    function isStaffWriter(uid) { return isStaff(uid) && get(staffDoc(uid)).data.get('role', 'staff') != 'viewer'; }
+
     // New end date must be (base + plan days), allowing up to 1 day less for clock differences.
     function endOk(base, days, until) {
       return until <= base + duration.value(days, 'd')
@@ -63,8 +70,27 @@ service cloud.firestore {
 
     // Each lab's own data. Owner can always read it; can change it only while the plan is active.
     match /labs/{uid}/{rest=**} {
-      allow read: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff(uid));
       allow write: if signedIn() && request.auth.uid == uid && active(uid);
+    }
+
+    // Staff can change everything in the lab except the staff list and lab settings
+    // (config), but the reg-number counter is allowed so they can register patients.
+    match /labs/{uid}/{col}/{doc=**} {
+      allow write: if isStaffWriter(uid) && active(uid) && !(col in ['staff', 'config']);
+    }
+    match /labs/{uid}/config/counter {
+      allow write: if isStaffWriter(uid) && active(uid);
+    }
+
+    // Links so a staff member can find their lab at login. Only the lab owner can write them.
+    match /staffLinks/{email} {
+      allow get: if signedIn() && request.auth.token.email == email;
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.email == email && active(request.auth.uid);
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid && request.resource.data.email == email;
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
     // Lab profile filled at sign-up.
@@ -74,7 +100,7 @@ service cloud.firestore {
 
     // Plan of each lab.
     match /licenses/{uid} {
-      allow read: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn() && (request.auth.uid == uid || isStaff(uid));
       allow create: if signedIn() && request.auth.uid == uid && (redeemOk(uid) || trialOk());
       allow update: if signedIn() && request.auth.uid == uid && redeemOk(uid);
     }
@@ -83,9 +109,12 @@ service cloud.firestore {
     // (no listing), only the lab that made it can write it, and only while its plan is active.
     match /reports/{id} {
       allow get: if true;
-      allow create: if signedIn() && request.resource.data.owner == request.auth.uid && active(request.auth.uid);
-      allow update: if signedIn() && resource.data.owner == request.auth.uid && request.resource.data.owner == request.auth.uid && active(request.auth.uid);
-      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+      allow create: if signedIn() && ((request.resource.data.owner == request.auth.uid && active(request.auth.uid))
+        || (isStaffWriter(request.resource.data.owner) && active(request.resource.data.owner)));
+      allow update: if signedIn() && request.resource.data.owner == resource.data.owner
+        && ((resource.data.owner == request.auth.uid && active(request.auth.uid))
+            || (isStaffWriter(resource.data.owner) && active(resource.data.owner)));
+      allow delete: if signedIn() && (resource.data.owner == request.auth.uid || isStaffWriter(resource.data.owner));
     }
 
     // Online payments (Razorpay). A lab owner records their own payment as "pending";

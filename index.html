@@ -68,6 +68,7 @@ h2{font-size:16px;margin:0 0 12px;text-wrap:balance}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .grid-reg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
 .grid-reg .sticky-tests{position:sticky;top:84px}.grid-reg .sticky-tests .pick{max-height:calc(100vh - 330px);min-height:260px}
+body.staffmode [data-r="activate"],body.staffmode [data-r="settings"],body.staffmode [data-r="staff"],body.staffmode [data-r="summary"],body.staffmode [data-r="expenses"]{display:none}
 .tkt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}.tkt-h{display:flex;justify-content:space-between;gap:8px;align-items:center}.tkt p{margin:6px 0 0;white-space:pre-line}.tkt-r{margin-top:10px;background:var(--accent-soft);border-radius:10px;padding:10px 12px}.tkt-r p{margin:2px 0 0}
 .grid-case{grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr)}
 .ptable .mvc{width:96px}.ptable .mvb{padding:4px 9px;font-weight:800}.ptable .grip{cursor:grab;color:var(--muted);padding:0 6px;font-weight:800;user-select:none;letter-spacing:-2px}.ptable tr.dragging{opacity:.4}.ptable tr.dropov td{box-shadow:inset 0 3px 0 var(--accent)}
@@ -451,6 +452,7 @@ tr.phead td{background:#f1f7f6;color:#0c4842;font-weight:800;font-size:.74rem;le
       <a href="#dues" data-r="dues"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 8h6M9 12h6M10 8c3 0 4 2 0 5l4 3"/></svg><span>Pending Dues</span></a>
       <a href="#expenses" data-r="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Expenses</span></a>
       <div class="navsec">Account</div>
+      <a href="#staff" data-r="staff"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg><span>Staff</span></a>
       <a href="#activate" data-r="activate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Plan &amp; Activation</span></a>
       <a href="#help" data-r="help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/></svg><span>Help &amp; Support</span></a>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Lab Settings</span></a>
@@ -547,19 +549,21 @@ function successPop(o) {
 }
 
 /* ---------------- state ---------------- */
-const S = { app:{}, db:null, dl:null, user:null, isAdmin:false, license:null, licState:"loading", profile:{}, adm:null, cases:[], tests:[], packages:[], doctors:[], bookings:[], tickets:[], expenses:[], items:[], stockin:[], stocklog:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
+const S = { app:{}, db:null, dl:null, user:null, isAdmin:false, license:null, licState:"loading", profile:{}, adm:null, cases:[], tests:[], packages:[], doctors:[], bookings:[], tickets:[], staff:[], labUid:null, isStaff:false, staffRole:"", expenses:[], items:[], stockin:[], stocklog:[], lab:{}, got:{cases:false, tests:false, lab:false}, status:"loading", readOnly:false };
 let dirty = false;
-const lp = path => "labs/" + S.user.uid + "/" + path; // every lab keeps its own data
+const lp = path => "labs/" + (S.labUid || S.user.uid) + "/" + path; // every lab keeps its own data
 const LIVE_LIMIT = 300; // keeps Firebase free-plan reads low
 
 function errMsg(e) {
   const c = e && e.code;
+  if (c === "permission-denied" && S.isStaff) return "You do not have permission to change this. Ask the lab owner.";
   if (c === "permission-denied") return "Your plan is not active, so changes can't be saved. Open Plan & Activation and enter an activation code.";
   if (c === "resource-exhausted") return "Firebase daily free limit reached. Try again tomorrow or upgrade the Firebase plan.";
   if (c === "unauthenticated") return "You are logged out. Log in again.";
   return "Could not save. Check your internet and try again.";
 }
 async function put(path, data) {
+  if (S.isStaff && S.staffRole === "viewer") { toast("You have view-only access. Ask the lab owner to change your role.", "warn"); return false; }
   if (!S.db) { toast("Database is not connected, so nothing can be saved.", "err"); return false; }
   try { await S.db.doc(lp(path)).set(clean(data)); return true; }
   catch (e) {
@@ -712,6 +716,8 @@ function render() {
   if (PUB) return renderPublic();
   const r = cur();
   if (r.name === "admin") { location.replace("admin.html"); return; }
+  document.body.classList.toggle("staffmode", !!S.isStaff);
+  if (S.isStaff && ["activate", "settings", "staff", "summary", "expenses"].includes(r.name)) { location.hash = "dashboard"; return; }
   const fn = views[r.name] || views.dashboard;
   const navKey = { case: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
@@ -728,7 +734,8 @@ function render() {
   $("#logoutBtn").style.display = S.user ? "" : "none";
   if (S.status === "login") { $("#view").innerHTML = loginView.html(); loginView.bind(); return; }
   // No plan, or the free demo has ended: only the Plan & Activation page opens (the server rules block saving too).
-  if (S.user && !S.isAdmin && (S.licState === "none" || (S.licState === "expired" && isTrial())) && r.name !== "activate") { $("#view").innerHTML = views.activate.html(); views.activate.bind(); $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === "activate")); return; }
+  if (S.isStaff && (S.licState === "none" || S.licState === "expired" || S.licState === "suspended")) { $("#view").innerHTML = `<div class="card login" style="margin:60px auto;max-width:460px;text-align:center"><h1>Lab plan not active</h1><p class="muted">The plan of <b>${esc((S.lab && S.lab.name) || "your lab")}</b> has ended or is paused. Please ask the lab owner to renew it. Then you can continue.</p></div>`; return; }
+  if (S.user && !S.isAdmin && !S.isStaff && (S.licState === "none" || (S.licState === "expired" && isTrial())) && r.name !== "activate") { $("#view").innerHTML = views.activate.html(); views.activate.bind(); $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === "activate")); return; }
   if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
   $("#view").innerHTML = fn.html(r.arg);
   fn.bind && fn.bind(r.arg);
@@ -744,9 +751,11 @@ function renderBanner() {
   else if (!S.isAdmin && S.licState === "suspended") msg = "This account has been paused by the software provider. Please contact them.";
   else if (S.status === "error") msg = "The connection to your data was lost. Reload the page to reconnect.";
   else if (S.got.tests && S.tests.length === 0) msg = "No tests are set up yet. Add your tests and rates under Tests & Rates before registering patients.";
+  if (S.isStaff && S.status === "ready") msg = "";
   const notice = S.user && S.app.notice ? `<div class="banner" style="background:var(--accent-soft);color:var(--accent)">${esc(S.app.notice)}</div>` : "";
   let trial = "";
-  if (!S.isAdmin && S.licState === "active" && isTrial() && S.status !== "loading") { const left = Math.max(1, Math.ceil((tsMs(S.license.validUntil) - Date.now()) / DAY)); trial = `<div class="banner trialbar"><span>🎁 <b>Free demo:</b> ${left} day${left === 1 ? "" : "s"} left. Subscribe now to keep using the software after the demo.</span><a class="btn sm" href="#activate">Subscribe</a></div>`; }
+  if (!S.isAdmin && !S.isStaff && S.licState === "active" && isTrial() && S.status !== "loading") { const left = Math.max(1, Math.ceil((tsMs(S.license.validUntil) - Date.now()) / DAY)); trial = `<div class="banner trialbar"><span>🎁 <b>Free demo:</b> ${left} day${left === 1 ? "" : "s"} left. Subscribe now to keep using the software after the demo.</span><a class="btn sm" href="#activate">Subscribe</a></div>`; }
+  if (S.isStaff && msg === "TRIAL_ENDED") msg = "";
   if (msg === "TRIAL_ENDED") { msg = ""; trial = `<div class="banner trialbar end"><span>⏰ <b>Your ${TRIAL_DAYS}-day free demo has ended.</b> Your data is safe. Choose a plan to continue adding patients.</span><a class="btn sm" href="#activate">Subscribe now</a></div>`; }
   $("#banner").innerHTML = notice + trial + (msg ? `<div class="banner">${esc(msg)}</div>` : "");
 }
@@ -1079,6 +1088,7 @@ views.case = {
           <button class="btn ghost" id="c_pdf2" title="Top and bottom left blank for your pre-printed letterhead paper">Report – without letterhead</button>
           <button class="btn ghost" id="c_bill">Download bill</button>
           ${p.mobile && String(p.mobile).replace(/\D/g, "").length >= 10 ? `<button class="btn ghost" id="c_wa" type="button">WhatsApp patient</button>` : ""}
+          ${p.mobile && String(p.mobile).replace(/\D/g, "").length >= 10 ? `<button class="btn ghost" id="c_sms" type="button">SMS patient</button>` : ""}
           <button class="btn ghost" id="c_link" type="button">Copy report link</button>
         </div>
       </div>
@@ -1188,6 +1198,12 @@ views.case = {
       const msg = "Namaste " + pname(p) + ", " + (S.lab.name || "hamari lab") + " mein aapki jaanch (" + (cw.tests || []).map(t => t.code || t.name).join(", ") + ") ki report " + (cw.status === "completed" ? "taiyaar hai" : "jaldi taiyaar hogi") + ". Reg No: " + cw.regNo + "." + (url ? "\nReport dekhein / download karein: " + url : "") + (m.due > 0 ? "\nBaaki rashi: Rs. " + m.due + "." : "") + (S.lab.phone ? "\nSampark: " + S.lab.phone : "");
       const href = "https://wa.me/" + (mob.length === 10 ? "91" : "") + mob + "?text=" + encodeURIComponent(msg);
       if (w) w.location.href = href; else location.href = href;
+    });
+    $("#c_sms") && ($("#c_sms").onclick = async () => {
+      const url = await linkNow(); if (url === null) return;
+      const mob = String(p.mobile).replace(/\D/g, "").slice(-10), m = money(cw);
+      const msg = "Dear " + pname(p) + ", your report from " + (S.lab.name || "our lab") + " (Reg " + cw.regNo + ") is " + (cw.status === "completed" ? "ready" : "being prepared") + "." + (url ? " View/download: " + url : "") + (m.due > 0 ? " Balance due: Rs " + m.due + "." : "");
+      location.href = "sms:+91" + mob + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?") + "body=" + encodeURIComponent(msg);
     });
     $("#c_bill").onclick = () => makeBillPDF(cw);
     $$("[data-rm]").forEach(b => b.onclick = async () => {
@@ -1952,6 +1968,41 @@ views.dues = {
   }
 };
 
+
+/* ---------------- staff logins ---------------- */
+const STAFF_ROLES = { staff: "Staff (can add patients, results, billing)", viewer: "View only (can see, cannot change)" };
+views.staff = {
+  html() {
+    return `<div class="top"><div><h1>Staff</h1><div class="sub">Give your receptionist or technician their own login. They work in your lab's data under your plan.</div></div></div>
+      <section class="card form" style="margin-bottom:16px"><h2>Add staff member</h2>
+        <div class="row"><label for="st_name">Name<input id="st_name" placeholder="e.g. Ramesh (Technician)"></label><label for="st_email">Their email *<input id="st_email" type="email" placeholder="staff@gmail.com" autocomplete="off"></label>
+          <label for="st_role">Access<select id="st_role">${Object.entries(STAFF_ROLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label></div>
+        <div class="actions"><button class="btn" id="st_add" type="button">Add staff</button></div>
+        <p class="small muted" style="margin:0"><b>How it works:</b> add their email here. Then they open the lab website, tap <b>Create an account</b> with the <b>same email</b> and log in. They will see your lab's data. Staff cannot open Lab Settings, Plan, Summary, Expenses or this Staff page.</p>
+      </section>
+      <section class="card"><h2>Your staff</h2>${S.staff.length ? `<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th></th></tr></thead><tbody>${S.staff.map(s => `<tr><td><b>${esc(s.name || "—")}</b></td><td>${esc(s.email)}</td><td><select data-role="${esc(s.id)}" style="width:auto">${Object.entries(STAFF_ROLES).map(([k, v]) => `<option value="${k}" ${s.role === k ? "selected" : ""}>${k === "staff" ? "Staff" : "View only"}</option>`).join("")}</select></td><td><button class="btn danger sm" data-rm="${esc(s.id)}" type="button">Remove</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No staff yet. Add the first one above.</div>`}</section>`;
+  },
+  bind() {
+    $$("#view input").forEach(i => i.addEventListener("input", () => dirty = true));
+    $("#st_add").onclick = async () => {
+      const email = $("#st_email").value.trim().toLowerCase(), name = $("#st_name").value.trim(), role = $("#st_role").value;
+      if (!/^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(email)) { toast("Enter a valid email address.", "err"); return; }
+      if (email === String(S.user.email).toLowerCase()) { toast("This is your own email. Add your staff member's email.", "err"); return; }
+      const b = $("#st_add"); b.disabled = true;
+      try {
+        const batch = S.db.batch();
+        batch.set(S.db.doc(lp("staff/" + email)), { email, name, role, addedAt: new Date().toISOString() });
+        batch.set(S.db.doc("staffLinks/" + email), { email, ownerUid: S.user.uid, role, labName: (S.lab && S.lab.name) || S.profile.labName || "" });
+        await batch.commit(); dirty = false;
+        successPop({ title: "Staff added ✓", msg: `${name || email} can now create an account with ${email} on the lab website and start working.`, actions: [{ label: "OK", primary: true }] }); render();
+      } catch (e) { toast(e && e.code === "permission-denied" ? "Could not add. This email may already be staff in another lab, or your plan is not active." : errMsg(e), "err"); }
+      b.disabled = false;
+    };
+    $$("[data-role]").forEach(s => s.onchange = async () => { const x = S.staff.find(q => q.id === s.dataset.role); try { const batch = S.db.batch(); batch.update(S.db.doc(lp("staff/" + x.id)), { role: s.value }); batch.update(S.db.doc("staffLinks/" + x.id), { role: s.value }); await batch.commit(); toast("Access updated"); } catch (e) { toast(errMsg(e), "err"); } });
+    $$("[data-rm]").forEach(b => b.onclick = async () => { const x = S.staff.find(q => q.id === b.dataset.rm); if (!(await confirmBox("Remove " + (x.name || x.email) + "? They will not be able to open your lab any more.", "Remove"))) return; try { const batch = S.db.batch(); batch.delete(S.db.doc(lp("staff/" + x.id))); batch.delete(S.db.doc("staffLinks/" + x.id)); await batch.commit(); toast("Staff removed"); } catch (e) { toast(errMsg(e), "err"); } });
+  }
+};
+
 /* ---------------- help & support ---------------- */
 views.help = {
   html() {
@@ -2211,7 +2262,7 @@ async function publishReport(cw, saveCase) {
     const L = S.lab || {}, lab = {}; PUB_KEYS.forEach(k => { if (L[k] !== undefined) lab[k] = L[k]; });
     const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: cw.patient || {}, remarks: cw.remarks || "",
       tests: (cw.tests || []).map(t => ({ name: t.name, code: t.code || "", category: t.category || "", method: t.method || "", note: t.note || "", params: pickRows(t.params) })).filter(t => t.params.length) };
-    await S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() }));
+    await S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.labUid || S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() }));
     return reportUrl(cw.shareId);
   } catch (e) { console.warn("publishReport", e); return ""; }
 }
@@ -2510,6 +2561,7 @@ function sumCSV() {
 /* ---------------- licence helpers ---------------- */
 function renderPlanBox() {
   const el = $("#planBox"); if (!el) return;
+  if (S.isStaff) { el.innerHTML = `<div style="padding:8px 10px;border-radius:8px;margin-bottom:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:12.5px;color:#d6eef0"><span style="opacity:.7;font-size:10.5px;font-weight:800;letter-spacing:.06em">STAFF ACCESS</span><br>${esc(S.staffRole === "viewer" ? "View only" : "Staff")} · ${esc((S.lab && S.lab.name) || S.staffLab || "")}</div>`; return; }
   if (!S.user || S.isAdmin || S.licState === "loading") { el.innerHTML = ""; return; }
   const end = licEnd(), left = end ? Math.ceil((new Date(end) - Date.now()) / DAY) : 0;
   const txt = isTrial() ? { active: "Free demo · " + left + " day" + (left === 1 ? "" : "s") + " left", expired: "Free demo ended" }[S.licState] || "" : { active: "Plan till " + fmtDate(end) + " · " + left + " day" + (left === 1 ? "" : "s") + " left", expired: "Plan expired on " + fmtDate(end), suspended: "Account paused", none: "Not activated" }[S.licState] || "";
@@ -2767,13 +2819,26 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   db.doc("app/settings").get().then(s => { S.app = s.exists ? s.data() : {}; if (!dirty) render(); }).catch(() => {});
   $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await auth.signOut(); };
   let unsubs = [], timer = null;
-  auth.onAuthStateChanged(user => {
+  auth.onAuthStateChanged(async user => {
     unsubs.forEach(u => u()); unsubs = []; clearTimeout(timer);
+    S.labUid = null; S.isStaff = false; S.staffRole = ""; S.staffLab = "";
     S.user = user; S.cases = []; S.tests = []; S.packages = []; S.doctors = []; S.expenses = []; S.items = []; S.stockin = []; S.stocklog = []; S.lab = {}; S.got = { cases: false, tests: false, lab: false };
     S.license = null; S.licState = "loading"; S.profile = {};
     S.isAdmin = !!(user && admins.includes(String(user.email || "").toLowerCase()));
     if (!user) { S.status = "login"; render(); return; }
     S.status = "loading"; render();
+    // Staff members log in with their own account and work inside the lab owner's data.
+    if (!S.isAdmin && user.email) {
+      try {
+        const em = user.email.toLowerCase(), lk = await db.doc("staffLinks/" + em).get();
+        if (S.user !== user) return;
+        if (lk.exists && lk.data().ownerUid && lk.data().ownerUid !== user.uid) {
+          const sd = await db.doc("labs/" + lk.data().ownerUid + "/staff/" + em).get();
+          if (S.user !== user) return;
+          if (sd.exists) { S.labUid = lk.data().ownerUid; S.isStaff = true; S.staffRole = sd.data().role || "staff"; S.staffLab = lk.data().labName || ""; render(); }
+        }
+      } catch (e) {}
+    }
     timer = setTimeout(() => { if (S.status === "loading") { S.status = "slow"; renderBanner(); } }, 10000);
     const settle = (k, snap) => { if (!snap.metadata.fromCache) S.got[k] = true;
       if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; } };
@@ -2781,10 +2846,10 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     // Plan listener. If it fails once (e.g. the login token is still settling right after sign-up),
     // try again instead of leaving the lab stuck on "Not activated".
     let licTries = 0, autoTrialTried = false;
-    const watchLic = () => unsubs.push(db.doc("licenses/" + user.uid).onSnapshot(s => {
+    const watchLic = () => unsubs.push(db.doc("licenses/" + (S.labUid || user.uid)).onSnapshot(s => {
       licTries = 0;
       // A new lab account with no plan gets its 3-day free demo automatically (once per account).
-      if (!s.exists && !s.metadata.fromCache && !S.isAdmin && !autoTrialTried) {
+      if (!s.exists && !s.metadata.fromCache && !S.isAdmin && !S.isStaff && !autoTrialTried) {
         autoTrialTried = true;
         startTrial(user).catch(e => toast("The free demo could not start (" + (e.code || e.message || "error") + "). Please send a screenshot of this message to the software provider.", "err"));
       }
@@ -2807,6 +2872,8 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
       settle("tests", s); onData();
     }, fail));
     unsubs.push(db.collection(lp("packages")).onSnapshot(s => { S.packages = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => a.name.localeCompare(b.name)); onData(); }, () => {}));
+    S.staff = [];
+    if (!S.isStaff) unsubs.push(db.collection(lp("staff")).onSnapshot(s => { S.staff = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email))); onData(); }, () => {}));
     unsubs.push(db.collection(lp("bookings")).onSnapshot(s => { S.bookings = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
     S.tickets = [];
     unsubs.push(db.collection("support").where("uid", "==", user.uid).onSnapshot(s => { S.tickets = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || ""))); onData(); }, () => {}));
