@@ -24,7 +24,7 @@ service cloud.firestore {
     // That person (logged in with the same email) can then work in the owner's lab data,
     // under the owner's plan. Role 'viewer' can only read.
     function staffDoc(uid) { return /databases/$(database)/documents/labs/$(uid)/staff/$(request.auth.token.email); }
-    function isStaff(uid) { return signedIn() && request.auth.token.email != null && exists(staffDoc(uid)); }
+    function isStaff(uid) { return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true && exists(staffDoc(uid)); }
     function isStaffWriter(uid) { return isStaff(uid) && get(staffDoc(uid)).data.get('role', 'staff') != 'viewer'; }
 
     // New end date must be (base + plan days), allowing up to 1 day less for clock differences.
