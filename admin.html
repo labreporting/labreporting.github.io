@@ -12,6 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
+<script src="features.js"></script>
 <script src="logo.js"></script>
 <style>
 /* Layout: fixed left rail (top strip on phones) + scrolling work area of cards. Clinical slate with a lab-teal accent. */
@@ -343,6 +344,7 @@ body.auth #banner,body.auth #view{padding:0}
 @keyframes fadeout{to{opacity:0}}
 @keyframes draw{to{stroke-dashoffset:0}}
 @media (max-width:600px){#toast{top:10px;right:50%;transform:translateX(50%)}}
+.swrow{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;flex-direction:row}.swrow input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--accent)}.swrow b{display:block;font-weight:600}.swrow small{display:block;color:var(--muted);font-weight:400}.featgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .navbadge{margin-left:auto;background:#f0a532;color:#3a2200;font-size:.7rem;font-weight:800;border-radius:99px;padding:1px 7px}
 .mbox.pop p{white-space:pre-line}
 table.plans input{width:100%}
@@ -364,6 +366,7 @@ table.plans input{width:100%}
       <a href="#labs" data-r="labs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg><span>Labs / Customers</span></a>
       <a href="#payments" data-r="payments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Payments</span><b class="navbadge" id="payBadge" hidden></b></a>
       <a href="#support" data-r="support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Support Inbox</span><b class="navbadge" id="supBadge" hidden></b></a>
+      <a href="#control" data-r="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Website Control</span></a>
       <a href="#plans" data-r="plans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Plans &amp; Pricing</span></a>
       <a href="#report" data-r="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Sales Report</span></a>
       <div class="navsec">System</div>
@@ -712,6 +715,7 @@ views.labs = {
             <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="30">+1M</button>
             <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="365">+1Y</button>
             <button class="btn ghost sm" data-set="${esc(l.id)}">Set date</button>
+            ${l.lic ? `<button class="btn ghost sm" data-ft="${esc(l.id)}">Features</button>` : ""}
             ${l.lic ? `<button class="btn ${l.lic.suspended ? "ghost" : "danger"} sm" data-sus="${esc(l.id)}">${l.lic.suspended ? "Resume" : "Pause"}</button>` : ""}
           </div></td></tr>`; }).join("") || `<tr><td colspan="6" class="empty">No labs${Q.f !== "all" || q ? " match" : " yet"}.</td></tr>`}
         </tbody></table></div></section>`;
@@ -733,12 +737,53 @@ views.labs = {
       $("#sdNo").onclick = closeModal;
       $("#sdYes").onclick = () => { const v = $("#sd").value; if (!v) return; closeModal(); setUntil(id, new Date(v + "T23:59:00").getTime(), "Plan set till"); };
     });
+    $$("[data-ft]").forEach(b => b.onclick = () => {
+      const id = b.dataset.ft, l = S.lic[id], F = (l && l.features) || {}, u = S.users.find(x => x.id === id) || {};
+      modal(`<h2>Features for ${esc(u.labName || "this lab")}</h2><p class="small muted">Tick what this lab can use. (Sections switched off for everyone on Website Control stay off.)</p><div class="featgrid">${window.FEATURES.map(f => `<label class="swrow" for="lf_${f.k}"><input type="checkbox" id="lf_${f.k}" ${F[f.k] !== false ? "checked" : ""}><span><b>${f.label}</b></span></label>`).join("")}</div><div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="lfNo">Cancel</button><button class="btn" id="lfYes">Save</button></div>`);
+      $("#lfNo").onclick = closeModal;
+      $("#lfYes").onclick = async () => { const features = {}; window.FEATURES.forEach(f => { features[f.k] = $("#lf_" + f.k).checked; }); closeModal(); try { await S.db.doc("licenses/" + id).update({ features }); toast("Features saved"); } catch (e) { toast(errMsg(e), "err"); } };
+    });
     $$("[data-sus]").forEach(b => b.onclick = async () => {
       const id = b.dataset.sus, l = S.lic[id];
       if (!l.suspended && !(await confirmBox("Pause this lab? They can view old reports but can't add patients until you resume.", "Pause"))) return;
       try { await S.db.doc("licenses/" + id).update({ suspended: !l.suspended }); toast(l.suspended ? "Lab resumed" : "Lab paused"); } catch (e) { toast(errMsg(e), "err"); }
     });
     $("#csv").onclick = () => downloadCSV("labs.csv", [["Lab", "Owner", "Mobile", "Email", "Joined", "Plan till", "Status"], ...labsList().map(l => [l.labName || "", l.ownerName || "", l.mobile || "", l.email || "", fmtD(tsMs(l.createdAt)), l.lic ? fmtD(tsMs(l.lic.validUntil)) : "", ST[stateOf(l)][1]])]);
+  }
+};
+
+/* ---------------- website control ---------------- */
+views.control = {
+  html() {
+    const A = S.app, F = A.features || {}, M = A.maintenance || {};
+    const sw = (id, on, t, d) => `<label class="swrow" for="${id}"><input type="checkbox" id="${id}" ${on ? "checked" : ""}><span><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span></label>`;
+    return `<div class="top"><div><h1>Website Control</h1><div class="sub">Everything here changes the lab website for all labs, instantly after you save</div></div><a class="btn ghost" target="_blank" rel="noopener" href="${esc(labUrl())}">Open lab website</a></div>
+      <div class="stack" style="max-width:820px">
+        <section class="card form"><h2>Maintenance mode</h2>
+          ${sw("c_mt", M.on, "Close the website for labs", "Labs see your message and cannot work. You (admin) can still log in.")}
+          <label for="c_mtm">Message<textarea id="c_mtm" rows="2" placeholder="We are updating the software. Back in 30 minutes.">${esc(M.msg || "")}</textarea></label></section>
+        <section class="card form"><h2>New labs</h2>
+          ${sw("c_demo", A.demoOn !== false, "Free 3-day demo", "On: new labs get the demo. Off: new labs must buy a plan first.")}
+        </section>
+        <section class="card form"><h2>Login page</h2>
+          <label for="c_lt">Heading<input id="c_lt" value="${esc(A.loginTitle || "")}" placeholder="Patient reports, bills and records in one place"></label>
+          <label for="c_ls">Text under the heading<textarea id="c_ls" rows="2" placeholder="Made for pathology and diagnostic labs...">${esc(A.loginSub || "")}</textarea></label></section>
+        <section class="card form"><h2>Colour</h2>
+          <div class="actions"><input type="color" id="c_col" value="${esc(A.themeColor || "#0b6e78")}" style="width:60px;height:40px;padding:2px"><span class="small muted">Main colour of buttons and highlights on the lab website.</span><button class="btn ghost sm" id="c_colr" type="button">Reset to default</button></div></section>
+        <section class="card form"><h2>Sections of the website</h2><p class="small muted" style="margin:-6px 0 4px">Switch off what you do not want any lab to use. For one lab only, use <b>Labs → Features</b>.</p>
+          <div class="featgrid">${window.FEATURES.map(f => sw("f_" + f.k, F[f.k] !== false, f.label)).join("")}</div></section>
+        <div><button class="btn" id="c_save" type="button">Save changes</button></div>
+      </div>`;
+  },
+  bind() {
+    $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
+    let reset = false;
+    $("#c_colr").onclick = () => { reset = true; $("#c_col").value = "#0b6e78"; S.dirty = true; };
+    $("#c_save").onclick = async () => {
+      const features = {}; window.FEATURES.forEach(f => { features[f.k] = $("#f_" + f.k).checked; });
+      const d = { features, maintenance: { on: $("#c_mt").checked, msg: $("#c_mtm").value.trim() }, demoOn: $("#c_demo").checked, loginTitle: $("#c_lt").value.trim(), loginSub: $("#c_ls").value.trim(), themeColor: reset || $("#c_col").value === "#0b6e78" ? "" : $("#c_col").value };
+      try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; successPop({ title: "Website updated ✓", msg: "The changes are live for all labs now." + (d.maintenance.on ? "\n\nMaintenance mode is ON: labs cannot work until you switch it off." : ""), actions: [{ label: "OK", primary: true }] }); render(); } catch (e) { toast(errMsg(e), "err"); }
+    };
   }
 };
 
