@@ -363,6 +363,7 @@ table.plans input{width:100%}
       <a href="#codes" data-r="codes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l3 3M14 9l2 2"/></svg><span>Activation Codes</span></a>
       <a href="#labs" data-r="labs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg><span>Labs / Customers</span></a>
       <a href="#payments" data-r="payments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Payments</span><b class="navbadge" id="payBadge" hidden></b></a>
+      <a href="#support" data-r="support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Support Inbox</span><b class="navbadge" id="supBadge" hidden></b></a>
       <a href="#plans" data-r="plans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Plans &amp; Pricing</span></a>
       <a href="#report" data-r="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Sales Report</span></a>
       <div class="navsec">System</div>
@@ -518,6 +519,7 @@ function render() {
   $("#tbAv").textContent = (S.user && S.user.email || "A").charAt(0).toUpperCase(); $("#tbAv").title = S.user ? S.user.email : "";
   $("#openLab").href = labUrl();
   { const n = (S.payments || []).filter(p => p.status === "pending").length, b = $("#payBadge"); if (b) { b.hidden = !n; b.textContent = n; } }
+  { const n = (S.tickets || []).filter(t => t.status !== "resolved" && !t.reply).length, b = $("#supBadge"); if (b) { b.hidden = !n; b.textContent = n; } }
   if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto"><h1>Setup needed</h1><p>Firebase is not connected. Fill firebase-config.js.</p></div>`; return; }
   if (S.status === "login") { $("#view").innerHTML = loginHtml(); bindLogin(); return; }
   const r = views[cur()] ? cur() : "dashboard";
@@ -740,6 +742,34 @@ views.labs = {
   }
 };
 
+/* ---------------- support inbox ---------------- */
+S.supQ = S.supQ || { f: "open" };
+views.support = {
+  html() {
+    const T = S.tickets || [], f = S.supQ.f;
+    const list = T.filter(t => f === "all" ? true : f === "open" ? t.status !== "resolved" : t.status === "resolved");
+    const openN = T.filter(t => t.status !== "resolved").length;
+    return `<div class="top"><div><h1>Support Inbox</h1><div class="sub">${openN} open · messages sent by lab owners from Help &amp; Support</div></div></div>
+      <div class="actions" style="margin-bottom:14px"><div class="seg" id="sf">${[["open", "Open"], ["resolved", "Resolved"], ["all", "All"]].map(([k, l]) => `<button type="button" data-k="${k}" class="${f === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      ${list.length ? list.map(t => `<section class="card" style="margin-bottom:12px"><div class="actions" style="justify-content:space-between"><div><b>${esc(t.labName || t.email)}</b> <span class="small muted">${esc(t.email || "")}${t.mobile ? " · " + esc(t.mobile) : ""}</span></div><span class="pill ${t.status === "resolved" ? "completed" : "pending"}">${t.status === "resolved" ? "Resolved" : t.reply ? "Replied" : "Open"}</span></div>
+        <div class="small muted" style="margin:2px 0 6px">${esc(t.subject || "")} · ${esc(new Date(t.createdAt).toLocaleString("en-IN"))}</div>
+        <p style="white-space:pre-line;margin:0 0 10px">${esc(t.message)}</p>
+        ${t.reply ? `<div class="banner" style="background:var(--accent-soft);color:var(--ink);margin-bottom:10px"><b>Your reply:</b> ${esc(t.reply)}</div>` : ""}
+        <label>Reply<textarea data-rt="${esc(t.id)}" rows="2" placeholder="Write a reply. The lab sees it on their Help &amp; Support page.">${esc(t.reply || "")}</textarea></label>
+        <div class="actions" style="margin-top:8px"><button class="btn sm" data-send="${esc(t.id)}" type="button">Send reply</button>
+          ${t.status === "resolved" ? `<button class="btn ghost sm" data-open="${esc(t.id)}" type="button">Re-open</button>` : `<button class="btn ghost sm" data-res="${esc(t.id)}" type="button">Mark resolved</button>`}
+          ${t.mobile ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(waLink(t.mobile, "Namaste, aapke " + appName() + " support message ke baare me: "))}">WhatsApp</a>` : ""}</div></section>`).join("") : `<section class="card"><div class="empty">${f === "open" ? "No open messages. 🎉" : "Nothing here."}</div></section>`}`;
+  },
+  bind() {
+    $$("#sf button").forEach(b => b.onclick = () => { S.supQ.f = b.dataset.k; render(); });
+    $$("#view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
+    const upd = async (id, d, msg) => { try { await S.db.doc("support/" + id).update(d); S.dirty = false; toast(msg); } catch (e) { toast(errMsg(e), "err"); } };
+    $$("[data-send]").forEach(b => b.onclick = () => { const id = b.dataset.send, v = $(`[data-rt="${id}"]`).value.trim(); if (!v) { toast("Write a reply first.", "err"); return; } upd(id, { reply: v, repliedAt: new Date().toISOString() }, "Reply sent"); });
+    $$("[data-res]").forEach(b => b.onclick = () => upd(b.dataset.res, { status: "resolved" }, "Marked resolved"));
+    $$("[data-open]").forEach(b => b.onclick = () => upd(b.dataset.open, { status: "open" }, "Re-opened"));
+  }
+};
+
 /* ---------------- sales report ---------------- */
 S.repQ = S.repQ || { m: "all" };
 views.report = {
@@ -934,7 +964,7 @@ render();
   let unsubs = [];
   auth.onAuthStateChanged(async user => {
     unsubs.forEach(u => u()); unsubs = [];
-    S.user = user; S.codes = []; S.users = []; S.lic = {};
+    S.user = user; S.codes = []; S.users = []; S.lic = {}; S.tickets = [];
     if (!user) { S.status = "login"; render(); return; }
     if (!admins.includes(String(user.email || "").toLowerCase())) { toast("This account is not an admin. Lab owners should use the lab website.", "err"); await auth.signOut(); return; }
     S.status = "loading"; render();
@@ -942,6 +972,7 @@ render();
     const ready = () => { if (S.status === "loading") S.status = "ready"; onData(); };
     unsubs.push(db.collection("codes").orderBy("createdAt", "desc").limit(1000).onSnapshot(s => { S.codes = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, fail));
     unsubs.push(db.collection("users").limit(2000).onSnapshot(s => { S.users = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, fail));
+    unsubs.push(db.collection("support").orderBy("createdAt", "desc").limit(300).onSnapshot(s => { S.tickets = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, () => {}));
     unsubs.push(db.collection("payments").orderBy("createdAt", "desc").limit(500).onSnapshot(s => { S.payments = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, () => {}));
     unsubs.push(db.collection("licenses").limit(2000).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.lic = m; ready(); }, fail));
   });
