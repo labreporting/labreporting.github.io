@@ -947,6 +947,12 @@ views.settings = {
           <label for="a_phone">Support / sales mobile<input id="a_phone" value="${esc(A.supportPhone || "")}" placeholder="e.g. 9876543210"></label>
           <label for="a_price">Price shown to customers<input id="a_price" value="${esc(A.priceText || "")}" placeholder="e.g. ₹2999 / year"></label>
         </div>
+        <div class="row">
+          <label for="a_biz">Business / company name (shown in policies)<input id="a_biz" value="${esc(A.bizName || "")}" placeholder="e.g. Kumar Software Solutions"></label>
+          <label for="a_mail">Support email (shown in policies)<input id="a_mail" type="email" value="${esc(A.supportEmail || "")}" placeholder="support@example.com"></label>
+        </div>
+        <label for="a_addr">Business address (shown in policies)<input id="a_addr" value="${esc(A.bizAddress || "")}" placeholder="Shop / office address, city, state, PIN"></label>
+        <p class="small muted" style="margin:0">Your policy pages: <a target="_blank" rel="noopener" href="${esc(labUrl() + "privacy.html")}">Privacy</a> · <a target="_blank" rel="noopener" href="${esc(labUrl() + "terms.html")}">Terms</a> · <a target="_blank" rel="noopener" href="${esc(labUrl() + "refund.html")}">Refund</a>. Give these links to Razorpay.</p>
         <p class="small muted" style="margin:0">Plans, prices and online payment are on the <a href="#plans">Plans &amp; Pricing</a> page.</p>
         <label for="a_notice">Notice for all labs (shown at the top of their screen, leave empty for none)<textarea id="a_notice" placeholder="e.g. New feature: WhatsApp report message. Diwali offer: 2 years at the price of 1!">${esc(A.notice || "")}</textarea></label>
         <div><button class="btn" id="a_save" type="button">Save settings</button></div>
@@ -955,7 +961,7 @@ views.settings = {
   bind() {
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     $("#a_save").onclick = async () => {
-      const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), notice: $("#a_notice").value.trim() };
+      const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
       try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; toast("Settings saved"); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
   }
