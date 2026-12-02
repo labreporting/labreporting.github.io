@@ -411,6 +411,7 @@ body.auth #banner,body.auth #view{padding:0}
 .banner.trialbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff7e6;color:#7a4300;border-color:#f6d39a}.banner.trialbar.end{background:#fdecea;color:#8f1d12;border-color:#f5c2bd}.banner.trialbar .btn{flex:none}
 .plangrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}.plancard{position:relative;border:1.5px solid var(--line);border-radius:14px;padding:18px 16px;display:flex;flex-direction:column;gap:4px;background:#fff}
 .plancard.best{border-color:#10806e;box-shadow:0 6px 20px rgba(16,128,110,.14)}.plancard .ptag{position:absolute;top:-10px;right:12px;background:#10806e;color:#fff;font-size:.68rem;font-weight:800;padding:3px 9px;border-radius:99px;letter-spacing:.04em}
+.plancard .pprice s{font-size:1rem;color:#94a3b8;font-weight:600}.plancard .poff{color:#15803d}.plancard .pnote{font-size:.78rem;color:#b45309;background:#fff7ed;border:1px dashed #fdba74;border-radius:8px;padding:5px 8px;margin:-4px 0 10px;font-weight:600}
 .plancard .pname{font-weight:700;color:#334}.plancard .pprice{font-size:1.9rem;font-weight:800;color:#0c4842;font-family:var(--font-num)}.plancard .pper{font-size:.8rem;color:var(--muted);margin-bottom:10px}
 .paynote{background:#e8f6ee;color:#15603a;border:1px solid #bfe3cc;border-radius:10px;padding:10px 12px;font-weight:600;font-size:.88rem;margin-bottom:12px}
 tr.phead td{background:#f1f7f6;color:#0c4842;font-weight:800;font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;padding-top:9px;padding-bottom:6px}
@@ -2542,14 +2543,14 @@ views.activate = {
   html() {
     const st0 = S.isAdmin ? "admin" : S.licState, st = isTrial() && st0 === "active" ? "trial" : isTrial() && st0 === "expired" ? "trialEnded" : st0;
     const plans = appPlans(), canPay = !!String(S.app.razorpayKey || "").trim();
-    const best = plans.length ? plans.reduce((a, p) => (p.price / p.days < a.price / a.days ? p : a), plans[0]) : null;
+    const best = plans.find(p => p.popular) || (plans.length > 1 ? plans.reduce((a, p) => (p.price / p.days < a.price / a.days ? p : a), plans[0]) : null);
     const pend = (S.payments || []).filter(p => p.status === "pending");
     const planHtml = st === "admin" || st === "suspended" ? "" : `
       <section class="card" style="max-width:860px;margin-top:16px"><h2>${st === "active" ? "Renew / extend your plan" : "Choose a plan"}</h2>
         ${pend.length ? `<div class="paynote">✓ Payment of ₹${esc(pend[0].amount)} received (ID ${esc(pend[0].paymentId)}). Your plan will be activated shortly.</div>` : ""}
-        ${plans.length ? `<div class="plangrid">${plans.map((p, i) => `<div class="plancard${p === best && plans.length > 1 ? " best" : ""}">${p === best && plans.length > 1 ? `<span class="ptag">Best value</span>` : ""}
-            <div class="pname">${esc(p.name || planLabel(+p.days))}</div><div class="pprice">₹${esc(p.price)}</div><div class="pper">₹${Math.round(p.price / (p.days / 30))} / month · ${esc(planLabel(+p.days))}</div>
-            <button class="btn wide" type="button" data-pay="${i}">${canPay ? "Subscribe & pay" : "Buy this plan"}</button></div>`).join("")}</div>
+        ${plans.length ? `<div class="plangrid">${plans.map((p, i) => { const off = +p.mrp > +p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0; return `<div class="plancard${p === best ? " best" : ""}">${p === best ? `<span class="ptag">${p.popular ? "Most popular" : "Best value"}</span>` : ""}
+            <div class="pname">${esc(p.name || planLabel(+p.days))}</div><div class="pprice">₹${esc(p.price)}${off ? ` <s>₹${esc(p.mrp)}</s>` : ""}</div><div class="pper">₹${Math.round(p.price / (p.days / 30))} / month · ${esc(planLabel(+p.days))}${off ? ` · <b class="poff">${off}% off</b>` : ""}</div>${p.note ? `<div class="pnote">${esc(p.note)}</div>` : ""}
+            <button class="btn wide" type="button" data-pay="${i}">${canPay ? "Subscribe & pay" : "Buy this plan"}</button></div>`; }).join("")}</div>
           <p class="small muted" style="margin:10px 0 0">${canPay ? "Pay safely by UPI, card, net banking or wallet. Paid days are added to your current plan." : `To buy, call <b>${esc(S.app.supportPhone || "the software provider")}</b> and enter the activation code you receive below.`}</p>`
         : `<p class="small muted" style="margin:0">To buy a plan, call <b>${esc(S.app.supportPhone || "the software provider")}</b>${S.app.priceText ? " (" + esc(S.app.priceText) + ")" : ""}. Then enter the activation code below.</p>`}
       </section>`;

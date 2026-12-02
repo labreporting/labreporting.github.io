@@ -346,6 +346,10 @@ body.auth #banner,body.auth #view{padding:0}
 .navbadge{margin-left:auto;background:#f0a532;color:#3a2200;font-size:.7rem;font-weight:800;border-radius:99px;padding:1px 7px}
 .mbox.pop p{white-space:pre-line}
 table.plans input{width:100%}
+.plangrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}.plancard{position:relative;border:1.5px solid var(--line);border-radius:14px;padding:18px 16px;display:flex;flex-direction:column;gap:4px;background:#fff}
+.plancard.best{border-color:#10806e;box-shadow:0 6px 20px rgba(16,128,110,.14)}.plancard .ptag{position:absolute;top:-10px;right:12px;background:#10806e;color:#fff;font-size:.68rem;font-weight:800;padding:3px 9px;border-radius:99px}
+.plancard .pname{font-weight:700;color:#334}.plancard .pprice{font-size:1.9rem;font-weight:800;color:#0c4842}.plancard .pprice s{font-size:1rem;color:#98a2a8;font-weight:600}.plancard .pper{font-size:.8rem;color:var(--muted);margin-bottom:6px}.plancard .pnote{font-size:.8rem;font-weight:700;color:#b45309;background:#fff7e6;border-radius:8px;padding:4px 8px;margin-bottom:8px}
+.plancard .btn{margin-top:auto}
 </style>
 </head>
 <body>
@@ -359,6 +363,7 @@ table.plans input{width:100%}
       <a href="#codes" data-r="codes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M17 6l3 3M14 9l2 2"/></svg><span>Activation Codes</span></a>
       <a href="#labs" data-r="labs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg><span>Labs / Customers</span></a>
       <a href="#payments" data-r="payments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Payments</span><b class="navbadge" id="payBadge" hidden></b></a>
+      <a href="#plans" data-r="plans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Plans &amp; Pricing</span></a>
       <div class="navsec">System</div>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Software Settings</span></a>
       <a href="#tools" data-r="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Tools</span></a>
@@ -766,6 +771,65 @@ views.payments = {
   }
 };
 
+/* ---------------- plans & pricing ---------------- */
+const DUR = [[30, "1 month"], [90, "3 months"], [180, "6 months"], [365, "1 year"], [730, "2 years"]];
+function planCardsHtml(plans) {
+  const P = plans.filter(p => +p.days > 0 && +p.price > 0).sort((a, b) => a.days - b.days);
+  if (!P.length) return `<p class="muted" style="margin:0">No plans yet. Add a plan with a price.</p>`;
+  const pop = P.find(p => p.popular) || (P.length > 1 ? P.reduce((a, p) => (p.price / p.days < a.price / a.days ? p : a), P[0]) : null);
+  return `<div class="plangrid">${P.map(p => { const off = +p.mrp > +p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0; return `<div class="plancard${p === pop ? " best" : ""}">${p === pop ? `<span class="ptag">${p.popular ? "Most popular" : "Best value"}</span>` : ""}
+    <div class="pname">${esc(p.name || planLabel(+p.days))}</div><div class="pprice">₹${esc(p.price)}${off ? ` <s>₹${esc(p.mrp)}</s>` : ""}</div>
+    <div class="pper">₹${Math.round(p.price / (p.days / 30))} / month · ${esc(planLabel(+p.days))}${off ? ` · <b style="color:#15803d">${off}% off</b>` : ""}</div>${p.note ? `<div class="pnote">${esc(p.note)}</div>` : ""}
+    <span class="btn wide" style="pointer-events:none">Subscribe &amp; pay</span></div>`; }).join("")}</div>`;
+}
+views.plans = {
+  html() {
+    if (!S.planDraft) S.planDraft = (Array.isArray(S.app.plans) && S.app.plans.length ? S.app.plans : [{ days: 30, price: "" }, { days: 180, price: "" }, { days: 365, price: "" }]).map(p => ({ ...p }));
+    const P = S.planDraft;
+    const row = (p, i) => `<tr>
+      <td><input data-i="${i}" data-k="name" value="${esc(p.name || "")}" placeholder="${esc(planLabel(+p.days || 30))}"></td>
+      <td><select data-i="${i}" data-k="days">${DUR.map(([d, l]) => `<option value="${d}"${+p.days === d ? " selected" : ""}>${l}</option>`).join("")}${p.days && !DUR.some(x => x[0] === +p.days) ? `<option value="${esc(p.days)}" selected>${esc(p.days)} days</option>` : ""}</select></td>
+      <td><input data-i="${i}" data-k="price" type="number" min="1" value="${esc(p.price || "")}" placeholder="e.g. 499"></td>
+      <td><input data-i="${i}" data-k="mrp" type="number" min="0" value="${esc(p.mrp || "")}" placeholder="optional"></td>
+      <td><input data-i="${i}" data-k="note" value="${esc(p.note || "")}" placeholder="e.g. Diwali offer"></td>
+      <td style="text-align:center"><input type="radio" name="pop" data-pop="${i}"${p.popular ? " checked" : ""} aria-label="Most popular"></td>
+      <td><button class="btn danger sm" type="button" data-rm="${i}" aria-label="Remove plan">✕</button></td></tr>`;
+    return `<div class="top"><div><h1>Plans &amp; Pricing</h1><div class="sub">These plans and prices are shown to every lab on its Plan &amp; Activation page</div></div>
+        <div class="actions" style="margin:0"><a class="btn ghost" href="${labUrl()}#activate" target="_blank" rel="noopener">Open lab website</a><button class="btn" id="pl_save" type="button">Save plans</button></div></div>
+      <section class="card form">
+        <h2>Your plans</h2>
+        <div class="tbl-wrap"><table class="plans"><thead><tr><th>Plan name</th><th>Duration</th><th>Price (₹)</th><th>Old price (₹)</th><th>Offer text</th><th>Popular</th><th></th></tr></thead><tbody id="plRows">${P.map(row).join("")}</tbody></table></div>
+        <div class="actions"><button class="btn ghost sm" id="pl_add" type="button"${P.length >= 6 ? " disabled" : ""}>+ Add plan</button><span class="small muted">Old price shows crossed out with "% off". Leave price empty to hide a plan.</span></div>
+      </section>
+      <section class="card" style="margin-top:16px"><h2>How labs will see it</h2><div id="plPrev">${planCardsHtml(P)}</div></section>
+      <section class="card form" style="margin-top:16px;max-width:720px">
+        <h2>Online payment (Razorpay)</h2>
+        <label for="a_rzp">Razorpay Key ID (starts with rzp_live_ or rzp_test_)<input id="a_rzp" value="${esc(S.app.razorpayKey || "")}" placeholder="rzp_live_xxxxxxxxxxxxxx" autocomplete="off" style="font-family:var(--font-num)"></label>
+        <p class="small muted" style="margin:-6px 0 0">Only the <b>Key ID</b> goes here, never the Key Secret. Without a Key ID, the plan buttons open WhatsApp to your support number instead, so you can send an activation code.</p>
+      </section>`;
+  },
+  bind() {
+    const P = S.planDraft, prev = () => { $("#plPrev").innerHTML = planCardsHtml(P); };
+    $$("#plRows [data-k]").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => { S.dirty = true; const p = P[+el.dataset.i], k = el.dataset.k; p[k] = ["days", "price", "mrp"].includes(k) ? (+el.value || "") : el.value; prev(); }));
+    $$("#plRows [data-pop]").forEach(el => el.onchange = () => { S.dirty = true; P.forEach((p, i) => { if (+el.dataset.pop === i) p.popular = true; else delete p.popular; }); prev(); });
+    $$("#plRows [data-rm]").forEach(b => b.onclick = () => { S.dirty = true; P.splice(+b.dataset.rm, 1); render(); });
+    $("#pl_add").onclick = () => { S.dirty = true; const used = P.map(p => +p.days); P.push({ days: (DUR.find(d => !used.includes(d[0])) || DUR[0])[0], price: "" }); render(); };
+    $("#a_rzp").addEventListener("input", () => S.dirty = true);
+    $("#pl_save").onclick = async () => {
+      const key = $("#a_rzp").value.trim();
+      if (key && !/^rzp_(live|test)_[A-Za-z0-9]+$/.test(key)) { toast("Razorpay Key ID looks wrong. It starts with rzp_live_ or rzp_test_.", "err"); return; }
+      const plans = P.filter(p => +p.days > 0 && +p.price > 0).map(p => ({ days: +p.days, price: +p.price, ...(p.name && p.name.trim() ? { name: p.name.trim() } : {}), ...(+p.mrp > +p.price ? { mrp: +p.mrp } : {}), ...(p.note && p.note.trim() ? { note: p.note.trim() } : {}), ...(p.popular ? { popular: true } : {}) }));
+      if (!plans.length && !(await confirmBox("No plan has a price. Labs will not see any plan to buy. Save anyway?", "Save"))) return;
+      try {
+        await S.db.doc("app/settings").set({ plans, razorpayKey: key }, { merge: true });
+        S.app = { ...S.app, plans, razorpayKey: key }; S.planDraft = null; S.dirty = false;
+        successPop({ title: "Plans saved ✓", msg: `${plans.length} plan${plans.length === 1 ? "" : "s"} now show on every lab's Plan & Activation page.`, actions: [{ label: "OK", primary: true }] });
+        render();
+      } catch (e) { toast(errMsg(e), "err"); }
+    };
+  }
+};
+
 /* ---------------- software settings ---------------- */
 views.settings = {
   html() {
@@ -777,13 +841,7 @@ views.settings = {
           <label for="a_phone">Support / sales mobile<input id="a_phone" value="${esc(A.supportPhone || "")}" placeholder="e.g. 9876543210"></label>
           <label for="a_price">Price shown to customers<input id="a_price" value="${esc(A.priceText || "")}" placeholder="e.g. ₹2999 / year"></label>
         </div>
-        <h2 style="margin-top:10px">Free demo &amp; online payment</h2>
-        <p class="small muted" style="margin:-6px 0 0">New labs get a 3-day free demo. After that they choose one of these plans and pay online (Razorpay). Leave the price empty to hide a plan.</p>
-        <div class="tbl-wrap"><table class="plans"><thead><tr><th>Plan name (optional)</th><th>Days</th><th>Price (₹)</th></tr></thead><tbody>
-          ${[0, 1, 2, 3].map(i => { const p = (A.plans || [])[i] || (A.plans ? {} : [{ days: 30, price: "" }, { days: 180, price: "" }, { days: 365, price: "" }, {}][i]); return `<tr><td><input data-pl="${i}" data-k="name" value="${esc(p.name || "")}" placeholder="e.g. Yearly"></td><td><input data-pl="${i}" data-k="days" type="number" min="1" value="${esc(p.days || "")}" style="max-width:110px"></td><td><input data-pl="${i}" data-k="price" type="number" min="1" value="${esc(p.price || "")}" style="max-width:130px"></td></tr>`; }).join("")}
-        </tbody></table></div>
-        <label for="a_rzp">Razorpay Key ID (starts with rzp_live_ or rzp_test_)<input id="a_rzp" value="${esc(A.razorpayKey || "")}" placeholder="rzp_live_xxxxxxxxxxxxxx" autocomplete="off" style="font-family:var(--font-num)"></label>
-        <p class="small muted" style="margin:-6px 0 0">Only the <b>Key ID</b> goes here. Never put the Key Secret on the website. Without a Key ID, the plan buttons open WhatsApp to your support number instead.</p>
+        <p class="small muted" style="margin:0">Plans, prices and online payment are on the <a href="#plans">Plans &amp; Pricing</a> page.</p>
         <label for="a_notice">Notice for all labs (shown at the top of their screen, leave empty for none)<textarea id="a_notice" placeholder="e.g. New feature: WhatsApp report message. Diwali offer: 2 years at the price of 1!">${esc(A.notice || "")}</textarea></label>
         <div><button class="btn" id="a_save" type="button">Save settings</button></div>
       </section>`;
@@ -791,11 +849,8 @@ views.settings = {
   bind() {
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     $("#a_save").onclick = async () => {
-      const plans = [0, 1, 2, 3].map(i => { const g = k => ($(`[data-pl="${i}"][data-k="${k}"]`) || {}).value || ""; return { name: g("name").trim(), days: +g("days") || 0, price: +g("price") || 0 }; }).filter(p => p.days > 0 && p.price > 0);
-      const key = $("#a_rzp").value.trim();
-      if (key && !/^rzp_(live|test)_[A-Za-z0-9]+$/.test(key)) { toast("Razorpay Key ID looks wrong. It starts with rzp_live_ or rzp_test_.", "err"); return; }
-      const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), notice: $("#a_notice").value.trim(), plans, razorpayKey: key };
-      try { await S.db.doc("app/settings").set(d); S.app = d; S.dirty = false; toast("Settings saved"); render(); } catch (e) { toast(errMsg(e), "err"); }
+      const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), notice: $("#a_notice").value.trim() };
+      try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; toast("Settings saved"); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
   }
 };
