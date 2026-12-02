@@ -69,6 +69,7 @@ h2{font-size:16px;margin:0 0 12px;text-wrap:balance}
 .grid-reg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
 .grid-reg .sticky-tests{position:sticky;top:84px}.grid-reg .sticky-tests .pick{max-height:calc(100vh - 330px);min-height:260px}
 .grid-case{grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr)}
+.ptable .mvc{width:96px}.ptable .mvb{padding:4px 9px;font-weight:800}.ptable .grip{cursor:grab;color:var(--muted);padding:0 6px;font-weight:800;user-select:none;letter-spacing:-2px}.ptable tr.dragging{opacity:.4}.ptable tr.dropov td{box-shadow:inset 0 3px 0 var(--accent)}
 .res{table-layout:auto}.res th{font-size:11px;white-space:nowrap}.res td:first-child{min-width:150px;font-weight:600}.res td.val{width:130px;min-width:110px}.res td.flag{width:30px}.res td.small{white-space:nowrap}
 .res input{background:var(--card);border-width:1.5px;font-size:15px;font-weight:600;padding:8px 10px}.res input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:0}
 .res tbody tr:hover td{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
@@ -1774,7 +1775,7 @@ views.test = {
         <h2 style="margin-top:8px">Parameters &amp; normal ranges</h2>
         <p class="small muted" style="margin:-8px 0 0">Fill Low/High for numbers. Use the Female columns only if women have a different range. For text results (e.g. Negative, Nil) leave Low/High empty and write the reference text.<br>
           <b>Dropdown options</b>: choices shown while typing the result, separated by commas (e.g. <span class="num">Nil, Trace, +, ++</span>). <b>Formula</b>: the value is calculated from other parameters, written in curly brackets (e.g. <span class="num">{Total Protein} - {Albumin}</span>).</p>
-        <div class="tbl-wrap"><table class="ptable"><thead><tr><th>Parameter</th><th>Unit</th><th>Low</th><th>High</th><th>Low (F)</th><th>High (F)</th><th>Reference text</th><th>Dropdown options</th><th>Formula</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div>
+        <div class="tbl-wrap"><table class="ptable"><thead><tr><th>Move</th><th>Parameter</th><th>Unit</th><th>Low</th><th>High</th><th>Low (F)</th><th>High (F)</th><th>Reference text</th><th>Dropdown options</th><th>Formula</th><th></th></tr></thead><tbody id="pRows"></tbody></table></div>
         <div><button type="button" class="btn ghost sm" id="t_addp">+ Add parameter</button> <button type="button" class="btn ghost sm" id="t_addh">+ Add sub-heading</button></div>
         <label for="t_note">Interpretation / note printed below this test (optional)<textarea id="t_note" placeholder="e.g. HbA1c reflects average blood sugar of the last 2-3 months.">${esc(tw.note || "")}</textarea></label>
         <div class="actions" style="margin-top:8px">
@@ -1786,17 +1787,29 @@ views.test = {
   bind(id) {
     if (!tw) return;
     const drawRows = () => {
-      const mv = i => `<button type="button" class="btn ghost sm" data-up="${i}" aria-label="Move up" title="Move up"${i ? "" : " disabled"}>↑</button>`;
-      $("#pRows").innerHTML = tw.params.map((p, i) => p.head ? `<tr class="phead">
+      const last = tw.params.length - 1;
+      const mv = i => `<td class="mvc" style="white-space:nowrap"><span class="grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span><button type="button" class="btn ghost sm mvb" data-up="${i}" aria-label="Move up" title="Move up"${i ? "" : " disabled"}>↑</button><button type="button" class="btn ghost sm mvb" data-dn="${i}" aria-label="Move down" title="Move down"${i < last ? "" : " disabled"}>↓</button></td>`;
+      $("#pRows").innerHTML = tw.params.map((p, i) => p.head ? `<tr class="phead" data-row="${i}">${mv(i)}
         <td colspan="9"><div style="display:flex;align-items:center;gap:10px"><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="max-width:340px;font-weight:800;text-transform:uppercase" aria-label="Sub-heading" placeholder="Sub-heading, e.g. Differential count"><span class="small muted" style="text-transform:none;font-weight:500;letter-spacing:0">Sub-heading (no result)</span></div></td>
-        <td style="white-space:nowrap">${mv(i)} <button type="button" class="btn danger sm" data-del="${i}" aria-label="Remove sub-heading">✕</button></td></tr>` : `<tr>
+        <td style="white-space:nowrap"><button type="button" class="btn danger sm" data-del="${i}" aria-label="Remove sub-heading">✕</button></td></tr>` : `<tr data-row="${i}">${mv(i)}
         <td><input data-i="${i}" data-k="name" value="${esc(p.name)}" style="min-width:150px" aria-label="Parameter name"></td>
         <td><input data-i="${i}" data-k="unit" value="${esc(p.unit)}" style="min-width:80px" aria-label="Unit"></td>
         ${["low","high","lowF","highF"].map(k => `<td><input data-i="${i}" data-k="${k}" value="${esc(p[k] ?? "")}" inputmode="decimal" style="width:76px" aria-label="${k}"></td>`).join("")}
         <td><input data-i="${i}" data-k="ref" value="${esc(p.ref)}" style="min-width:130px" aria-label="Reference text"></td>
         <td><input data-i="${i}" data-k="options" value="${esc(p.options || "")}" style="min-width:140px" aria-label="Dropdown options"></td>
         <td><input data-i="${i}" data-k="formula" value="${esc(p.formula || "")}" style="min-width:180px" aria-label="Formula"></td>
-        <td style="white-space:nowrap">${mv(i)} <button type="button" class="btn danger sm" data-del="${i}" aria-label="Remove parameter">✕</button></td></tr>`).join("");
+        <td style="white-space:nowrap"><button type="button" class="btn danger sm" data-del="${i}" aria-label="Remove parameter">✕</button></td></tr>`).join("");
+      const swap = (a, b) => { if (a < 0 || b < 0 || a > last || b > last) return; dirty = true; [tw.params[a], tw.params[b]] = [tw.params[b], tw.params[a]]; drawRows(); const nb = document.querySelector(`#pRows [data-${b < a ? "up" : "dn"}="${b}"]`); if (nb && !nb.disabled) nb.focus(); };
+      $$("#pRows [data-dn]").forEach(b => b.onclick = () => swap(+b.dataset.dn, +b.dataset.dn + 1));
+      let dragI = null;
+      $$("#pRows tr[data-row]").forEach(tr => {
+        const gr = tr.querySelector(".grip");
+        gr.onmousedown = () => tr.draggable = true;
+        tr.ondragstart = e => { dragI = +tr.dataset.row; tr.classList.add("dragging"); try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(dragI)); } catch (x) {} };
+        tr.ondragend = () => { tr.draggable = false; tr.classList.remove("dragging"); $$("#pRows .dropov").forEach(x => x.classList.remove("dropov")); };
+        tr.ondragover = e => { if (dragI === null) return; e.preventDefault(); $$("#pRows .dropov").forEach(x => x.classList.remove("dropov")); tr.classList.add("dropov"); };
+        tr.ondrop = e => { e.preventDefault(); const to = +tr.dataset.row; if (dragI === null || dragI === to) return; dirty = true; const [m] = tw.params.splice(dragI, 1); tw.params.splice(to, 0, m); dragI = null; drawRows(); };
+      });
       $$("#pRows [data-up]").forEach(b => b.onclick = () => { const i = +b.dataset.up; if (!i) return; dirty = true; [tw.params[i - 1], tw.params[i]] = [tw.params[i], tw.params[i - 1]]; drawRows(); });
       $$("#pRows input").forEach(inp => inp.oninput = () => { dirty = true; tw.params[+inp.dataset.i][inp.dataset.k] = inp.value; });
       $$("#pRows [data-del]").forEach(b => b.onclick = () => { dirty = true; tw.params.splice(+b.dataset.del, 1); drawRows(); });
