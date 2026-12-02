@@ -192,7 +192,7 @@ body.auth #banner{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* ===== Professional theme (v6): dark sidebar, top bar, elevated cards ===== */
-:root{--side:#17224a;--side2:#0e1530;--side-ink:#dde3f5;--side-muted:#97a3c9;--side-on:rgba(255,255,255,.12);--shadow:0 1px 2px rgba(16,40,48,.06),0 4px 14px rgba(16,40,48,.06);--radius:14px}
+:root{--side:#0a3a40;--side2:#072a2f;--side-ink:#d6eef0;--side-muted:#8fb9be;--side-on:rgba(255,255,255,.12);--shadow:0 1px 2px rgba(16,40,48,.06),0 4px 14px rgba(16,40,48,.06);--radius:14px}
 body{background:var(--bg);font-size:14.5px}
 .side{background:linear-gradient(180deg,var(--side) 0%,var(--side2) 100%);border-right:0;color:var(--side-ink);padding:20px 12px;gap:14px;width:240px}
 .app{grid-template-columns:240px 1fr}
@@ -207,7 +207,7 @@ nav a{color:var(--side-ink);font-weight:600;font-size:13.5px;padding:9px 12px;bo
 nav a svg{opacity:.85;width:17px;height:17px}
 nav a:hover{background:rgba(255,255,255,.07)}
 nav a.on{background:var(--side-on);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-nav a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#8ea8ff}
+nav a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#5fd4de}
 nav a.on svg{opacity:1}
 .side .foot{color:var(--side-muted);border-top:1px solid rgba(255,255,255,.08);padding:14px 8px 0}
 .side .foot #whoami{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -292,11 +292,11 @@ body.auth #banner,body.auth #view{padding:0}
   .kpi.ik{flex-direction:column;align-items:flex-start;gap:8px}
 }
 @media print{.side,.topbar{display:none}}
-.avatar{background:#1d2b4f;color:#fff}
+.avatar{background:var(--accent);color:var(--accent-ink)}
 .brand .mark img,.auth-logo .mk img{width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block}
 .brand .mark:has(img),.auth-logo .mk:has(img){padding:2px;background:#fff}
 .auth-logo .mk:has(img){width:54px;height:54px;border-radius:50%}
-.chart .bar i{background:linear-gradient(180deg,#6b8af0,#1d2b4f)}
+.chart .bar i{background:linear-gradient(180deg,#14a3b0,var(--accent))}
 /* popups */
 #toast{position:fixed;top:16px;right:16px;left:auto;bottom:auto;transform:none;display:flex;flex-direction:column;gap:10px;z-index:80;width:min(380px,calc(100vw - 32px));pointer-events:none}
 #toast .tst{pointer-events:auto;position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:13px 10px 15px 13px;box-shadow:0 12px 32px rgba(10,30,40,.16),0 2px 6px rgba(10,30,40,.06);overflow:hidden;animation:tin .38s cubic-bezier(.2,.9,.3,1.15) both;font-size:14px}
@@ -355,7 +355,7 @@ table.plans input{width:100%}
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="mark" id="admMark" style="color:#17224a">A</div><div><b>Admin Console</b><small id="brandSub">Lab Reporting</small></div></div>
+    <div class="brand"><div class="mark" id="admMark" style="color:#0a3a40">A</div><div><b>Admin Console</b><small id="brandSub">Lab Reporting</small></div></div>
     <nav id="nav">
       <div class="navsec">Overview</div>
       <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
@@ -364,6 +364,7 @@ table.plans input{width:100%}
       <a href="#labs" data-r="labs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg><span>Labs / Customers</span></a>
       <a href="#payments" data-r="payments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Payments</span><b class="navbadge" id="payBadge" hidden></b></a>
       <a href="#plans" data-r="plans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Plans &amp; Pricing</span></a>
+      <a href="#report" data-r="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Sales Report</span></a>
       <div class="navsec">System</div>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Software Settings</span></a>
       <a href="#tools" data-r="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Tools</span></a>
@@ -460,6 +461,10 @@ function newCode() {
   const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = new Uint32Array(8); crypto.getRandomValues(r);
   const s = Array.from(r, x => A[x % A.length]).join(""); return "LAB-" + s.slice(0, 4) + "-" + s.slice(4);
 }
+const salesList = () => [
+  ...S.codes.filter(c => c.used).map(c => ({ at: tsMs(c.usedAt), amt: +c.price || 0, lab: c.usedEmail || "", plan: planLabel(+c.days || 0), via: "Code " + c.id })),
+  ...(S.payments || []).filter(p => p.status === "approved").map(p => ({ at: tsMs(p.approvedAt || p.createdAt), amt: +p.amount || 0, lab: p.labName || p.email || "", plan: planLabel(+p.days || 0), via: "Online " + (p.paymentId || p.id) }))
+].sort((a, b) => b.at - a.at);
 function downloadCSV(name, rows) {
   const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const blob = new Blob(["﻿" + rows.map(r => r.map(q).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
@@ -548,8 +553,8 @@ const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good mor
 
 /* ---------------- login ---------------- */
 function loginHtml() {
-  return `<div class="auth-wrap"><aside class="auth-brand" style="background:radial-gradient(120% 90% at 0% 0%,#2b3f73 0%,#1d2b4f 45%,#111a33 100%)">
-      <div class="auth-logo"><div class="mk" style="color:#1d2b4f">${window.DEFAULT_LOGO ? `<img src="${window.DEFAULT_LOGO}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>`}</div><div><b>Admin Console</b><small>${esc(appName())}</small></div></div>
+  return `<div class="auth-wrap"><aside class="auth-brand" style="background:radial-gradient(120% 90% at 0% 0%,#138894 0%,#0b6e78 38%,#084b53 100%)">
+      <div class="auth-logo"><div class="mk" style="color:#0b6e78">${window.DEFAULT_LOGO ? `<img src="${window.DEFAULT_LOGO}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>`}</div><div><b>Admin Console</b><small>${esc(appName())}</small></div></div>
       <div class="auth-pitch"><h2>Manage your software business</h2><p>Make activation codes, see every lab that uses your software, renew or pause plans, and track your sales.</p></div>
       <div class="auth-foot"><span>Only for the software owner</span></div>
     </aside><section class="auth-side"><div class="auth-card">
@@ -557,7 +562,7 @@ function loginHtml() {
       <form class="form" id="loginForm">
         <label for="lg_email">Email<input id="lg_email" type="email" autocomplete="username" required></label>
         <label for="lg_pass">Password<div class="pw"><input id="lg_pass" type="password" autocomplete="current-password" required><button type="button" id="pwT">Show</button></div></label>
-        <button class="btn wide" type="submit" id="lg_btn" style="background:#1d2b4f;border-color:#1d2b4f">Log in</button>
+        <button class="btn wide" type="submit" id="lg_btn" >Log in</button>
       </form>
       <div class="auth-alt">Lab owner? <a href="./">Go to the lab website</a></div>
     </div></section></div>`;
@@ -578,12 +583,12 @@ views.dashboard = {
     const cnt = st => L.filter(l => stateOf(l) === st).length;
     const used = S.codes.filter(c => c.used);
     const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
-    const revTotal = used.reduce((a, c) => a + (+c.price || 0), 0);
-    const revMonth = used.filter(c => tsMs(c.usedAt) >= monthStart).reduce((a, c) => a + (+c.price || 0), 0);
+    const SL = salesList(); const revTotal = SL.reduce((a, s) => a + s.amt, 0);
+    const revMonth = SL.filter(s => s.at >= monthStart).reduce((a, s) => a + s.amt, 0);
     const expiring = L.filter(l => ["expiring", "expired"].includes(stateOf(l))).sort((a, b) => tsMs(a.lic.validUntil) - tsMs(b.lic.validUntil)).slice(0, 8);
     const recentLabs = L.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).slice(0, 6);
     const recentAct = used.slice().sort((a, b) => tsMs(b.usedAt) - tsMs(a.usedAt)).slice(0, 6);
-    const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const a = d.getTime(), b = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); const l = used.filter(c => tsMs(c.usedAt) >= a && tsMs(c.usedAt) < b); months.push({ lab: d.toLocaleDateString("en-IN", { month: "short" }), amt: l.reduce((x, c) => x + (+c.price || 0), 0), n: l.length, cur: i === 0 }); }
+    const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const a = d.getTime(), b = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); const l = SL.filter(s => s.at >= a && s.at < b); months.push({ lab: d.toLocaleDateString("en-IN", { month: "short" }), amt: l.reduce((x, s) => x + s.amt, 0), n: l.length, cur: i === 0 }); }
     const mmax = Math.max(1, ...months.map(m => m.amt));
     const act = cnt("active") + cnt("expiring"), share = L.length ? Math.round(act / L.length * 100) : 0;
     return `<div class="top"><div><div class="hello">${hello()} 👋</div><h1>Admin Dashboard</h1><div class="sub">${esc(appName())} · business overview</div></div>
@@ -594,6 +599,8 @@ views.dashboard = {
         ${kpiI("clock", "c4", "Expiring in 7 days", cnt("expiring"), "Send reminders", cnt("expiring") ? "alert" : "")}
         ${kpiI("x", "c5", "Expired", cnt("expired"), "Renewal chance")}
         ${kpiI("wallet", "c1", "Sales this month", inr(revMonth), "Total " + inr(revTotal))}
+        ${kpiI("clock", "c2", "On free demo", cnt("trial"), cnt("trialEnded") + " demo ended")}
+        ${kpiI("bill", "c4", "Payments waiting", (S.payments || []).filter(p => p.status === "pending").length, "Online, to activate", (S.payments || []).some(p => p.status === "pending") ? "alert" : "")}
         ${kpiI("key", "c6", "Unused codes", S.codes.filter(c => !c.used).length, used.length + " used")}
       </div>
       <div class="quick">
@@ -602,7 +609,7 @@ views.dashboard = {
         <a href="#settings">${ic("bill", "c1")}<div>Price &amp; notice<small>Shown to labs</small></div></a>
         <a href="${esc(labUrl())}" target="_blank" rel="noopener">${ic("file", "c3")}<div>Lab website<small>Open in new tab</small></div></a>
       </div>
-      <section class="card" style="margin-bottom:16px"><div class="top" style="margin-bottom:6px"><h2 style="margin:0">Sales — last 6 months</h2><div class="small muted"><b>${inr(months.reduce((a, m) => a + m.amt, 0))}</b> · ${months.reduce((a, m) => a + m.n, 0)} activations</div></div>
+      <section class="card" style="margin-bottom:16px"><div class="top" style="margin-bottom:6px"><h2 style="margin:0">Sales — last 6 months</h2><div class="small muted"><b>${inr(months.reduce((a, m) => a + m.amt, 0))}</b> · ${months.reduce((a, m) => a + m.n, 0)} sales</div></div>
         <div class="chart">${months.map(m => `<div class="bar ${m.cur ? "today" : ""}" title="${m.n} activations"><b>${m.amt ? inr(m.amt) : ""}</b><i style="height:${Math.round(m.amt / mmax * 120)}px"></i><span>${m.lab}</span></div>`).join("")}</div></section>
       <section class="card" style="margin-bottom:16px"><h2>Renewals due</h2>
         ${expiring.length ? `<div class="tbl-wrap"><table><thead><tr><th>Lab</th><th>Mobile</th><th>Plan till</th><th>Status</th><th></th></tr></thead><tbody>${expiring.map(l => `<tr>
@@ -689,7 +696,7 @@ views.labs = {
       <section class="card">
         <div class="actions" style="margin-bottom:12px">
           <input id="lq" class="search" type="search" placeholder="Search lab, owner, mobile, email…" value="${esc(Q.q)}" aria-label="Search labs">
-          <div class="seg" id="lf">${[["all", "All"], ["active", "Active"], ["expiring", "Expiring"], ["expired", "Expired"], ["none", "Not activated"], ["paused", "Paused"]].map(([k, l]) => `<button type="button" data-k="${k}" class="${Q.f === k ? "on" : ""}">${l}</button>`).join("")}</div>
+          <div class="seg" id="lf">${[["all", "All"], ["active", "Active"], ["trial", "Free demo"], ["trialEnded", "Demo ended"], ["expiring", "Expiring"], ["expired", "Expired"], ["none", "Not activated"], ["paused", "Paused"]].map(([k, l]) => `<button type="button" data-k="${k}" class="${Q.f === k ? "on" : ""}">${l}</button>`).join("")}</div>
         </div>
         <div class="tbl-wrap"><table><thead><tr><th>Lab</th><th>Contact</th><th>Joined</th><th>Plan till</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         ${list.map(l => { const st = stateOf(l), dl = daysLeft(l); return `<tr>
@@ -733,6 +740,24 @@ views.labs = {
   }
 };
 
+/* ---------------- sales report ---------------- */
+S.repQ = S.repQ || { m: "all" };
+views.report = {
+  html() {
+    const SL = salesList(), months = [...new Set(SL.map(s => new Date(s.at).toISOString().slice(0, 7)))];
+    const f = S.repQ.m, L = f === "all" ? SL : SL.filter(s => new Date(s.at).toISOString().slice(0, 7) === f);
+    const tot = L.reduce((a, s) => a + s.amt, 0), online = L.filter(s => s.via.startsWith("Online")).reduce((a, s) => a + s.amt, 0);
+    return `<div class="top"><div><h1>Sales Report</h1><div class="sub">Activation codes and online payments together</div></div><button class="btn ghost" id="rcsv" type="button">Download CSV</button></div>
+      <div class="kpis">${kpiI("wallet", "c1", "Total sales", inr(tot), L.length + " sales")}${kpiI("bill", "c3", "Online", inr(online), "Razorpay")}${kpiI("key", "c6", "By code", inr(tot - online), "Sold by you")}${kpiI("check", "c2", "Average sale", inr(L.length ? tot / L.length : 0))}</div>
+      <section class="card"><div class="actions" style="margin-bottom:12px"><label for="rm" style="flex-direction:row;align-items:center;gap:8px">Month <select id="rm" style="width:auto"><option value="all">All time</option>${months.map(m => `<option value="${m}" ${m === f ? "selected" : ""}>${new Date(m + "-15").toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</option>`).join("")}</select></label></div>
+        ${L.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Lab / email</th><th>Plan</th><th>Source</th><th class="num">Amount</th></tr></thead><tbody>${L.map(s => `<tr><td class="small">${esc(fmtD(s.at))}</td><td>${esc(s.lab || "-")}</td><td>${esc(s.plan)}</td><td class="small" style="font-family:var(--font-num)">${esc(s.via)}</td><td class="num"><b>${inr(s.amt)}</b></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No sales yet.</div>`}</section>`;
+  },
+  bind() {
+    $("#rm").onchange = e => { S.repQ.m = e.target.value; render(); };
+    $("#rcsv").onclick = () => { const f = S.repQ.m, L = salesList().filter(s => f === "all" || new Date(s.at).toISOString().slice(0, 7) === f); downloadCSV("sales.csv", [["Date", "Lab / email", "Plan", "Source", "Amount"], ...L.map(s => [fmtD(s.at), s.lab, s.plan, s.via, s.amt])]); };
+  }
+};
+
 /* ---------------- online payments ---------------- */
 views.payments = {
   html() {
@@ -742,12 +767,13 @@ views.payments = {
       <td>${esc(planLabel(+p.days || 0))}</td><td class="num"><b>${inr(p.amount)}</b></td>
       <td><a class="small" href="https://dashboard.razorpay.com/app/payments/${encodeURIComponent(p.paymentId || p.id)}" target="_blank" rel="noopener" style="font-family:var(--font-num)">${esc(p.paymentId || p.id)} ↗</a></td>
       <td>${p.status === "pending" ? `<div class="actions" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-ok="${esc(p.id)}" type="button">Activate plan</button><button class="btn ghost sm" data-no="${esc(p.id)}" type="button">Reject</button></div>` : `<span class="pill ${p.status === "approved" ? "completed" : "due"}">${p.status === "approved" ? "Activated" : "Rejected"}</span>`}</td></tr>`;
-    return `<div class="top"><div><h1>Payments</h1><div class="sub">${pend.length} waiting · ${inr(sum)} received online</div></div></div>
+    return `<div class="top"><div><h1>Payments</h1><div class="sub">${pend.length} waiting · ${inr(sum)} received online</div></div><button class="btn ghost" id="pcsv" type="button">Download CSV</button></div>
       ${pend.length ? `<div class="banner" style="background:#fff7e6;color:#7a4300;border-color:#f6d39a">Check each payment in your Razorpay dashboard (click the payment ID). If it shows <b>Captured</b>, press <b>Activate plan</b>.</div>` : ""}
       <section class="card">${P.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Lab</th><th>Plan</th><th class="num">Amount</th><th>Razorpay payment ID</th><th></th></tr></thead><tbody>${P.map(row).join("")}</tbody></table></div>`
         : `<p class="muted" style="margin:0">No online payments yet. Set the plans and your Razorpay Key ID in Software Settings. Labs then pay from their Plan &amp; Activation page.</p>`}</section>`;
   },
   bind() {
+    $("#pcsv").onclick = () => downloadCSV("payments.csv", [["Date", "Lab", "Email", "Mobile", "Plan", "Amount", "Payment ID", "Status"], ...(S.payments || []).map(p => [fmtD(tsMs(p.createdAt)), p.labName || "", p.email || "", p.mobile || "", planLabel(+p.days || 0), p.amount || 0, p.paymentId || p.id, p.status])]);
     $$("[data-ok]").forEach(b => b.onclick = async () => {
       const p = S.payments.find(x => x.id === b.dataset.ok); if (!p) return;
       if (!(await confirmBox(`Activate the ${planLabel(+p.days)} plan for ${p.labName || p.email}?\n\nFirst check that payment ${p.paymentId} for ${inr(p.amount)} shows "Captured" in Razorpay.`, "Activate plan", { title: "Activate plan?" }))) return;

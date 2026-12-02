@@ -2448,6 +2448,7 @@ const loginView = {
         </form>
         <div class="auth-or"><span>or</span></div>
         <button class="btn demo wide" type="button" id="toDemo"><b>Start 3-day free demo</b><small>No payment needed. Try every feature for ${TRIAL_DAYS} days.</small></button>
+        ${(() => { let pl = []; try { pl = appPlans(); } catch (e) {} if (!pl.length) return ""; const m = Math.min(...pl.map(p => p.price / (p.days / 30))); return `<p class="small muted" style="text-align:center;margin:12px 0 0">Plans start at just <b>₹${Math.round(m)}/month</b> after the demo</p>`; })()}
         <div class="auth-alt">New lab? <a href="#" id="toSignup">Create an account</a></div>${help}
       </div></section></div>`;
   },
