@@ -15,6 +15,7 @@
 <script src="firebase-config.js"></script>
 <script src="default-tests.js"></script>
 <script src="features.js"></script>
+<script src="advice.js"></script>
 <script src="logo.js"></script>
 <script src="codes.js"></script>
 <style>
@@ -70,6 +71,7 @@ h2{font-size:16px;margin:0 0 12px;text-wrap:balance}
 .grid-reg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
 .grid-reg .sticky-tests{position:sticky;top:84px}.grid-reg .sticky-tests .pick{max-height:calc(100vh - 330px);min-height:260px}
 body.staffmode [data-r="activate"],body.staffmode [data-r="settings"],body.staffmode [data-r="staff"],body.staffmode [data-r="summary"],body.staffmode [data-r="expenses"]{display:none}
+.advbox{margin-top:16px;border:1px dashed var(--line);border-radius:12px;padding:12px}.advpub .advb{border-top:1px solid var(--line);padding:10px 0}.advpub .advb:first-of-type{border-top:0}.advpub p{margin:4px 0}.advpub p i{font-style:normal;font-weight:700;margin-right:4px}.advpub p.eat i{color:#167a3c}.advpub p.avoid i{color:#be1e1e}.advpub p.note{color:var(--muted);font-style:italic}
 .tkt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}.tkt-h{display:flex;justify-content:space-between;gap:8px;align-items:center}.tkt p{margin:6px 0 0;white-space:pre-line}.tkt-r{margin-top:10px;background:var(--accent-soft);border-radius:10px;padding:10px 12px}.tkt-r p{margin:2px 0 0}
 .grid-case{grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr)}
 .ptable .mvc{width:96px}.ptable .mvb{padding:4px 9px;font-weight:800}.ptable .grip{cursor:grab;color:var(--muted);padding:0 6px;font-weight:800;user-select:none;letter-spacing:-2px}.ptable tr.dragging{opacity:.4}.ptable tr.dropov td{box-shadow:inset 0 3px 0 var(--accent)}
@@ -1107,6 +1109,9 @@ views.case = {
             <div id="resBox">${testsHtml || `<div class="empty">No tests on this patient.</div>`}</div>
             ${avail.length ? `<div class="actions" style="margin-top:16px"><select id="c_addSel" style="max-width:280px" aria-label="Add a test">${avail.map(t => `<option value="${esc(t.id)}">${esc(t.name)} — ${inr(t.price)}</option>`).join("")}</select><button class="btn ghost sm" id="c_add" type="button">+ Add test</button></div>` : ""}
             <label for="c_rem" style="margin-top:16px">Remarks / interpretation (printed on report)<textarea id="c_rem">${esc(cw.remarks)}</textarea></label>
+            ${featOn("advice") && window.buildAdvice ? `<div class="advbox"><label class="swrow" for="c_advon"><input type="checkbox" id="c_advon" ${cw.advice && cw.advice.on ? "checked" : ""}><span><b>Print health advice on the last page of this report</b><small>What to eat and what to avoid, written from this patient's High / Low results. You can edit the text. Only this report is affected.</small></span></label>
+              <div id="advBody" style="${cw.advice && cw.advice.on ? "" : "display:none"};margin-top:10px"><textarea id="c_adv" rows="11" aria-label="Health advice text">${esc((cw.advice && cw.advice.text) || "")}</textarea>
+              <div class="actions" style="margin-top:8px"><button class="btn ghost sm" id="c_advgen" type="button">Write again from results</button><span class="small muted">Lines start with ## (heading), EAT:, AVOID:, NOTE:</span></div></div></div>` : ""}
             <div class="actions casebar">
               <button class="btn" id="c_done">${cw.status === "completed" ? "Save changes" : "Save &amp; mark report ready"}</button>
               ${cw.status === "completed" ? `<button class="btn ghost" id="c_reopen">Mark as pending</button>` : `<button class="btn ghost" id="c_save">Save draft</button>`}
@@ -1185,6 +1190,13 @@ views.case = {
       if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox input[data-ti]:not([readonly])"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); }
     });
     $("#c_rem").oninput = e => { dirty = true; cw.remarks = e.target.value; };
+    if ($("#c_advon")) {
+      const adv = () => { cw.advice = cw.advice || { on: false, text: "" }; return cw.advice; };
+      const gen = () => { adv().text = buildAdvice(cw, flagOf, pickRows, isHead); $("#c_adv").value = cw.advice.text; dirty = true; };
+      $("#c_advon").onchange = e => { adv().on = e.target.checked; $("#advBody").style.display = e.target.checked ? "" : "none"; if (e.target.checked && !String(cw.advice.text || "").trim()) gen(); dirty = true; };
+      $("#c_adv").oninput = e => { adv().text = e.target.value; dirty = true; };
+      $("#c_advgen").onclick = async () => { if (String(cw.advice.text || "").trim() && !(await confirmBox("Replace the text with new advice written from the current results? Your edits will be lost.", "Replace"))) return; gen(); };
+    }
     const saveCase = async (msg) => { const ok = await put("cases/" + cw.id, stripId(cw)); if (ok) { dirty = false; if (msg) toast(msg); } return ok; };
     $("#c_save") && ($("#c_save").onclick = () => saveCase("Draft saved"));
     $("#c_done").onclick = async () => { if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase()) {
@@ -1533,6 +1545,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFont("helvetica", "bold"); doc.setTextColor(20); doc.text("Remarks:", M, y + 2);
     doc.setFont("helvetica", "normal"); doc.text(lines, M, y + 6.5); y += 8 + lines.length * 4.2;
   }
+  drawAdvicePdf(doc, c, { W, M, F: "helvetica", fs: 9, y: () => y, set: v => { y = v; }, room, limit: () => LIMIT });
   room(8);
   doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(40);
   doc.text("---------- End of report ----------", W / 2, y + 3, { align: "center" });
@@ -1646,6 +1659,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFont(F, "bold"); doc.text("Remarks:", M, y);
     doc.setFont(F, "normal"); doc.text(lines, M, y + 5); y += 7 + lines.length * 4.6;
   }
+  drawAdvicePdf(doc, c, { W, M, F, fs: 10, y: () => y, set: v => { y = v; }, room, limit: () => H - BOT });
   room(8);
   doc.setFont(F, "italic"); doc.setFontSize(9.5); doc.setTextColor(60);
   doc.text("*** End of Report ***", W / 2, y + 3, { align: "center" });
@@ -1655,6 +1669,36 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
 }
 
 /* ---------------- PDF: bill ---------------- */
+
+
+/* ---------------- health advice block on the last page of the report ---------------- */
+function drawAdvicePdf(doc, c, o) {
+  if (!(c.advice && c.advice.on && String(c.advice.text || "").trim() && window.parseAdvice)) return;
+  const blocks = parseAdvice(c.advice.text), F = o.F, fs = o.fs, wid = o.W - 2 * o.M, LW = 14;
+  o.room(26); let y = o.y();
+  doc.setFont(F, "bold"); doc.setFontSize(fs + 2); doc.setTextColor(11, 110, 120);
+  doc.text("HEALTH ADVICE & PRECAUTIONS", o.W / 2, y + 3, { align: "center" });
+  doc.setDrawColor(11, 110, 120); doc.setLineWidth(0.4); doc.line(o.M, y + 5, o.W - o.M, y + 5); y += 9;
+  o.set(y);
+  const colors = { EAT: [22, 120, 60], AVOID: [190, 30, 30], NOTE: [80, 80, 80] }, names = { EAT: "Eat:", AVOID: "Avoid:", NOTE: "Note:" };
+  doc.setFontSize(fs);
+  blocks.forEach(b => {
+    const ls = b.lines.map(l => ({ k: l.k, w: doc.splitTextToSize(l.t, wid - (l.k ? LW : 0)) }));
+    const lh = fs * 0.46, need = (b.h ? lh + 3 : 0) + ls.reduce((a, l) => a + l.w.length * lh + 1.2, 0) + 2;
+    o.room(Math.min(need, 60)); y = o.y();
+    if (b.h) { doc.setFont(F, "bold"); doc.setFontSize(fs + 0.5); doc.setTextColor(20); doc.text(b.h, o.M, y + 2.5); y += lh + 3; }
+    ls.forEach(l => {
+      if (y + l.w.length * lh > o.limit()) { o.room(l.w.length * lh + 2); y = o.y(); }
+      doc.setFontSize(fs);
+      if (l.k) { doc.setFont(F, "bold"); doc.setTextColor(...colors[l.k]); doc.text(names[l.k], o.M, y + 2.5); }
+      doc.setFont(F, l.k === "NOTE" ? "italic" : "normal"); doc.setTextColor(30);
+      doc.text(l.w, o.M + (l.k ? LW : 0), y + 2.5); y += l.w.length * lh + 1.2;
+    });
+    y += 2; o.set(y);
+  });
+  o.room(12); y = o.y(); doc.setFont(F, "italic"); doc.setFontSize(fs - 1); doc.setTextColor(90);
+  const dl = doc.splitTextToSize(window.ADVICE_DISCLAIMER, wid); doc.text(dl, o.M, y + 2); y += dl.length * (fs * 0.42) + 3; doc.setTextColor(20); o.set(y);
+}
 
 /* ---------------- sample labels (stickers) ---------------- */
 // One 50 x 25 mm label per sample type (blood, urine ...) with patient, Reg No and barcode. Print on any sticker roll or plain paper.
@@ -2304,7 +2348,7 @@ async function publishReport(cw, saveCase) {
     if (!S.user || !S.db) return "";
     if (!cw.shareId) { cw.shareId = newToken(); if (!(await saveCase())) { delete cw.shareId; return ""; } }
     const L = S.lab || {}, lab = {}; PUB_KEYS.forEach(k => { if (L[k] !== undefined) lab[k] = L[k]; });
-    const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: cw.patient || {}, remarks: cw.remarks || "",
+    const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: cw.patient || {}, remarks: cw.remarks || "", advice: cw.advice && cw.advice.on && String(cw.advice.text || "").trim() ? { on: true, text: cw.advice.text } : null,
       tests: (cw.tests || []).map(t => ({ name: t.name, code: t.code || "", category: t.category || "", method: t.method || "", note: t.note || "", params: pickRows(t.params) })).filter(t => t.params.length) };
     await S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.labUid || S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() }));
     return reportUrl(cw.shareId);
@@ -2338,6 +2382,7 @@ function renderPublic() {
       ${c.status !== "completed" ? `<div class="banner" style="margin-top:12px">Some results may still be pending. Final report will be updated here.</div>` : ""}
     </div>
     <div class="card">${tests || `<div class="empty">Results are not ready yet.</div>`}${c.remarks ? `<p><b>Remarks:</b> ${esc(c.remarks)}</p>` : ""}</div>
+    ${c.advice && c.advice.on && window.parseAdvice ? `<div class="card advpub"><h2>🥗 Health advice &amp; precautions</h2>${parseAdvice(c.advice.text).map(b => `<div class="advb">${b.h ? `<b>${esc(b.h)}</b>` : ""}${b.lines.map(l => `<p class="${l.k.toLowerCase()}">${l.k ? `<i>${l.k === "EAT" ? "Eat" : l.k === "AVOID" ? "Avoid" : "Note"}</i> ` : ""}${esc(l.t)}</p>`).join("")}</div>`).join("")}<p class="small muted">${esc(window.ADVICE_DISCLAIMER || "")}</p></div>` : ""}
     <div class="pubsign card">${L.pathologist || L.technician ? `<div>${L.pathologist ? `<b>${esc(L.pathologist)}</b><span>Pathologist</span>` : ""}</div><div style="text-align:right">${L.technician ? `<b>${esc(L.technician)}</b><span>Lab Technician</span>` : ""}</div>` : ""}<p class="small muted" style="grid-column:1/-1;margin:0"><b class="high">▲ High</b> and <b class="low">▼ Low</b> values are outside the normal range.</p></div>
     <p class="small muted" style="text-align:center">This online report is shared by ${esc(L.name || "the lab")}. Please consult your doctor for advice.</p>
   </div>`;

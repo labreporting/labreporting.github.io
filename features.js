@@ -10,5 +10,6 @@ window.FEATURES = [
   { k: "help", label: "Help & Support", route: true },
   { k: "wa", label: "WhatsApp button" },
   { k: "sms", label: "SMS button" },
-  { k: "labels", label: "Sample labels" }
+  { k: "labels", label: "Sample labels" },
+  { k: "advice", label: "Health advice on reports" }
 ];
