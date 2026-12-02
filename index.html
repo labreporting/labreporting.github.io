@@ -683,6 +683,7 @@ function pickRows(params) {
 }
 const caseTest = (t, price, pkg) => ({ testId: t.id, name: t.name, code: t.code || "", category: t.category || "", price, method: t.method || "", note: t.note || "", ...(pkg ? { pkg } : {}),
   params: (t.params || []).map(p => ({ ...p, value: "" })) });
+let regId = null; // one registration form = one report, even if Save is pressed again
 function nextRegNo() {
   const d = today(); const prefix = d.slice(2).replace(/-/g, "");
   let max = S.counter && S.counter.day === prefix ? (+S.counter.n || 0) : 0;
@@ -698,10 +699,16 @@ async function saveCaseWithRegNo(id, c) {
   try {
     const ref = S.db.doc(lp("config/counter")), caseRef = S.db.doc(lp("cases/" + id));
     const out = await S.db.runTransaction(async tx => {
-      const snap = await tx.get(ref), d = snap.exists ? snap.data() : {};
-      const n = Math.max(d.day === prefix ? (+d.n || 0) : 0, localMax()) + 1;
-      const total = (+d.total || S.cases.length) + 1;
-      const regNo = prefix + "-" + String(n).padStart(3, "0");
+      const snap = await tx.get(ref), csnap = await tx.get(caseRef), d = snap.exists ? snap.data() : {};
+      if (csnap.exists) return csnap.data().regNo;              // this patient was already saved: never make a second report
+      let n = Math.max(d.day === prefix ? (+d.n || 0) : 0, localMax()) + 1, regNo = "", free = false;
+      for (let k = 0; k < 60 && !free; k++, n++) {              // every Reg No is also written once in regs/{regNo}; a taken number is skipped
+        regNo = prefix + "-" + String(n).padStart(3, "0");
+        free = !(await tx.get(S.db.doc(lp("regs/" + regNo)))).exists;
+      }
+      if (!free) throw new Error("no-free-regno");
+      n--; const total = (+d.total || S.cases.length) + 1;
+      tx.set(S.db.doc(lp("regs/" + regNo)), { caseId: id, at: new Date().toISOString() });
       tx.set(ref, { day: prefix, n, total });
       tx.set(caseRef, clean({ ...c, regNo, serial: total }));
       return regNo;
@@ -709,8 +716,8 @@ async function saveCaseWithRegNo(id, c) {
     c.regNo = out; return true;
   } catch (e) {
     if (e && e.code === "permission-denied") { toast(errMsg(e), "err"); return false; }
-    // No connection for a transaction: fall back to the next free number on this screen.
-    c.regNo = nextRegNo(); return put("cases/" + id, c);
+    // Offline or busy: do not guess a number (that could repeat one). Ask to try again.
+    toast("Could not get a Reg No (check the internet). Nothing was saved. Please press Save again.", "err"); return false;
   }
 }
 const pname = p => [p.title, p.name].filter(Boolean).join(" ");
@@ -893,7 +900,7 @@ function bindCaseClicks() {
 let reg = null;
 views.register = {
   html() {
-    reg = { sel: [], pkgs: [], q: "", discType: "amt" };
+    reg = { sel: [], pkgs: [], q: "", discType: "amt" }; regId = null;
     const doctors = [...new Set(S.doctors.map(d => d.name).concat(S.cases.map(c => c.patient?.refDoctor)).filter(Boolean))];
     return `
       <div class="top"><div><h1>New Patient</h1><div class="sub">Reg No will be <b class="num">${esc(nextRegNo())}</b></div></div></div>
@@ -1024,7 +1031,8 @@ async function saveReg(goResults) {
   const b = calcReg();
   if (!b.tests.length && !b.pkgs.length) { toast("Select at least one test or package.", "err"); return; }
   if (b.paid > b.net) { toast("Paid amount is more than the net amount.", "err"); return; }
-  const now = new Date(), iso = now.toISOString(), id = newId();
+  if (!regId) regId = newId();
+  const now = new Date(), iso = now.toISOString(), id = regId;
   const c = {
     regNo: nextRegNo(), createdAt: iso, date: ymd(now),
     sampleColl: $("#r_coll").value,
@@ -1040,7 +1048,7 @@ async function saveReg(goResults) {
   $("#r_save").disabled = true; $("#r_save2").disabled = true;
   const ok = await saveCaseWithRegNo(id, c);
   if (ok) {
-    dirty = false;
+    dirty = false; regId = null;
     if (goResults) { location.hash = "case-" + id; toast("Patient registered. Reg No " + c.regNo + " · enter the results below."); return; }
     location.hash = "cases";
     const m = money(c);
@@ -1052,9 +1060,27 @@ async function saveReg(goResults) {
 
 /* ---------------- cases list ---------------- */
 let listQ = { q: "", st: "all", date: "" };
+// Gives a fresh, never-used Reg No to one existing report (used to clean up old duplicates).
+async function reassignRegNo(cs) {
+  const prefix = today().slice(2).replace(/-/g, "");
+  return S.db.runTransaction(async tx => {
+    const ref = S.db.doc(lp("config/counter")), snap = await tx.get(ref), d = snap.exists ? snap.data() : {};
+    let n = Math.max(d.day === prefix ? (+d.n || 0) : 0, 0) + 1, regNo = "", free = false;
+    S.cases.forEach(x => { if (x.regNo && x.regNo.startsWith(prefix + "-")) { const k = parseInt(x.regNo.split("-")[1], 10); if (k >= n) n = k + 1; } });
+    for (let k = 0; k < 60 && !free; k++, n++) { regNo = prefix + "-" + String(n).padStart(3, "0"); free = !(await tx.get(S.db.doc(lp("regs/" + regNo)))).exists && !S.cases.some(x => x.regNo === regNo); }
+    if (!free) throw new Error("no-free-regno");
+    n--;
+    tx.set(S.db.doc(lp("regs/" + regNo)), { caseId: cs.id, at: new Date().toISOString() });
+    tx.set(ref, { day: prefix, n, total: +d.total || S.cases.length });
+    tx.update(S.db.doc(lp("cases/" + cs.id)), { regNo });
+    return regNo;
+  });
+}
+const dupRegs = () => { const m = {}; S.cases.forEach(c => { if (c.regNo) (m[c.regNo] = m[c.regNo] || []).push(c); }); return Object.values(m).filter(g => g.length > 1); };
 views.cases = {
   html() {
-    return `
+    const dups = dupRegs();
+    return `${dups.length ? `<div class="banner" style="background:var(--due-soft,#fdecea);color:#8a1c1c;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><span>⚠️ <b>${dups.length} Reg No${dups.length > 1 ? "s are" : " is"} used by more than one report</b> (${esc(dups.slice(0, 3).map(g => g[0].regNo).join(", "))}${dups.length > 3 ? "…" : ""}). Each Reg No should have only one report.</span><button class="btn sm" id="fixDup" type="button">Give new Reg Nos to the duplicates</button></div>` : ""}
       <div class="top"><div><h1>Patients &amp; Reports</h1><div class="sub">Search by name, mobile number or Reg No</div></div>
         <a class="btn" href="#register">+ New Patient</a></div>
       <section class="card">
@@ -1069,6 +1095,15 @@ views.cases = {
       </section>`;
   },
   bind() {
+    $("#fixDup") && ($("#fixDup").onclick = async () => {
+      const g = dupRegs(); if (!(await confirmBox("The newer report in each pair will get a new Reg No. Printed copies of those reports will still show the old number. Continue?", "Fix numbers"))) return;
+      $("#fixDup").disabled = true; let done = 0;
+      try {
+        for (const grp of g) { const list = grp.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))); for (const cs of list.slice(1)) { const nr = await reassignRegNo(cs); cs.regNo = nr; done++; if (cs.shareId) { try { await S.db.doc("reports/" + cs.shareId).update({ "case.regNo": nr }); } catch (e) {} } } }
+        successPop({ title: "Reg Nos fixed ✓", msg: done + " report" + (done === 1 ? "" : "s") + " got a new Reg No. Every Reg No now has one report.", actions: [{ label: "OK", primary: true }] });
+      } catch (e) { toast("Could not finish (" + (e.code || e.message) + "). Try again.", "err"); }
+      render();
+    });
     renderCaseRows();
     $("#l_q").oninput = e => { listQ.q = e.target.value; renderCaseRows(); };
     $("#l_date").onchange = e => { listQ.date = e.target.value; renderCaseRows(); };
