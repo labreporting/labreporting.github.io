@@ -1109,7 +1109,8 @@ views.case = {
             <div id="resBox">${testsHtml || `<div class="empty">No tests on this patient.</div>`}</div>
             ${avail.length ? `<div class="actions" style="margin-top:16px"><select id="c_addSel" style="max-width:280px" aria-label="Add a test">${avail.map(t => `<option value="${esc(t.id)}">${esc(t.name)} — ${inr(t.price)}</option>`).join("")}</select><button class="btn ghost sm" id="c_add" type="button">+ Add test</button></div>` : ""}
             <label for="c_rem" style="margin-top:16px">Remarks / interpretation (printed on report)<textarea id="c_rem">${esc(cw.remarks)}</textarea></label>
-            ${featOn("advice") && window.buildAdvice ? `<div class="advbox"><label class="swrow" for="c_advon"><input type="checkbox" id="c_advon" ${cw.advice && cw.advice.on ? "checked" : ""}><span><b>Print health advice on the last page of this report</b><small>What to eat and what to avoid, written from this patient's High / Low results. You can edit the text. Only this report is affected.</small></span></label>
+            ${featOn("advice") && window.buildAdvice ? `<div class="advbox"><label class="swrow" for="c_sumon" style="margin-bottom:8px"><input type="checkbox" id="c_sumon" ${cw.advice && cw.advice.sum ? "checked" : ""}><span><b>Print summary: which values are High and which are Low</b><small>A short list of the increased and decreased results with their normal range, on the last page.</small></span></label>
+              <label class="swrow" for="c_advon"><input type="checkbox" id="c_advon" ${cw.advice && cw.advice.on ? "checked" : ""}><span><b>Print health advice on the last page of this report</b><small>What to eat and what to avoid, written from this patient's High / Low results. You can edit the text. Only this report is affected.</small></span></label>
               <div id="advBody" style="${cw.advice && cw.advice.on ? "" : "display:none"};margin-top:10px"><textarea id="c_adv" rows="11" aria-label="Health advice text">${esc((cw.advice && cw.advice.text) || "")}</textarea>
               <div class="actions" style="margin-top:8px"><button class="btn ghost sm" id="c_advgen" type="button">Write again from results</button><span class="small muted">Lines start with ## (heading), EAT:, AVOID:, NOTE:</span></div></div></div>` : ""}
             <div class="actions casebar">
@@ -1191,7 +1192,8 @@ views.case = {
     });
     $("#c_rem").oninput = e => { dirty = true; cw.remarks = e.target.value; };
     if ($("#c_advon")) {
-      const adv = () => { cw.advice = cw.advice || { on: false, text: "" }; return cw.advice; };
+      const adv = () => { cw.advice = cw.advice || { on: false, sum: false, text: "" }; return cw.advice; };
+      $("#c_sumon").onchange = e => { adv().sum = e.target.checked; dirty = true; };
       const gen = () => { adv().text = buildAdvice(cw, flagOf, pickRows, isHead); $("#c_adv").value = cw.advice.text; dirty = true; };
       $("#c_advon").onchange = e => { adv().on = e.target.checked; $("#advBody").style.display = e.target.checked ? "" : "none"; if (e.target.checked && !String(cw.advice.text || "").trim()) gen(); dirty = true; };
       $("#c_adv").oninput = e => { adv().text = e.target.value; dirty = true; };
@@ -1545,7 +1547,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFont("helvetica", "bold"); doc.setTextColor(20); doc.text("Remarks:", M, y + 2);
     doc.setFont("helvetica", "normal"); doc.text(lines, M, y + 6.5); y += 8 + lines.length * 4.2;
   }
-  drawAdvicePdf(doc, c, { W, M, F: "helvetica", fs: 9, y: () => y, set: v => { y = v; }, room, limit: () => LIMIT });
+  { const o = { W, M, F: "helvetica", fs: 9, y: () => y, set: v => { y = v; }, room, limit: () => LIMIT }; drawSummaryPdf(doc, c, o); drawAdvicePdf(doc, c, o); }
   room(8);
   doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(40);
   doc.text("---------- End of report ----------", W / 2, y + 3, { align: "center" });
@@ -1659,7 +1661,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFont(F, "bold"); doc.text("Remarks:", M, y);
     doc.setFont(F, "normal"); doc.text(lines, M, y + 5); y += 7 + lines.length * 4.6;
   }
-  drawAdvicePdf(doc, c, { W, M, F, fs: 10, y: () => y, set: v => { y = v; }, room, limit: () => H - BOT });
+  { const o = { W, M, F, fs: 10, y: () => y, set: v => { y = v; }, room, limit: () => H - BOT }; drawSummaryPdf(doc, c, o); drawAdvicePdf(doc, c, o); }
   room(8);
   doc.setFont(F, "italic"); doc.setFontSize(9.5); doc.setTextColor(60);
   doc.text("*** End of Report ***", W / 2, y + 3, { align: "center" });
@@ -1671,9 +1673,40 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
 /* ---------------- PDF: bill ---------------- */
 
 
+/* ---------------- summary of High / Low results ---------------- */
+function abnormalList(c) {
+  const g = (c.patient || {}).gender, out = [];
+  (c.tests || []).forEach(t => pickRows(t.params).forEach(p => { if (isHead(p)) return; const f = flagOf(p, g, p.value); if (f) out.push({ name: p.name, value: p.value, unit: p.unit || "", f, ref: p.ref && String(p.ref).trim() ? String(p.ref) : refText(p, g || "Male") }); }));
+  return out;
+}
+const abnLine = x => x.name + ": " + x.value + (x.unit ? " " + x.unit : "") + (x.f === "A" ? "  (abnormal)" : "  (normal " + String(x.ref).replace(/≥/g, ">=").replace(/≤/g, "<=") + ")");
+function drawSummaryPdf(doc, c, o) {
+  if (!(c.advice && c.advice.sum)) return;
+  const L = abnormalList(c), F = o.F, fs = o.fs, wid = o.W - 2 * o.M, LW = 21, lh = fs * 0.46;
+  o.room(24); let y = o.y();
+  doc.setFont(F, "bold"); doc.setFontSize(fs + 2); doc.setTextColor(11, 110, 120);
+  doc.text("SUMMARY OF ABNORMAL RESULTS", o.W / 2, y + 3, { align: "center" });
+  doc.setDrawColor(11, 110, 120); doc.setLineWidth(0.4); doc.line(o.M, y + 5, o.W - o.M, y + 5); y += 9; o.set(y);
+  doc.setFontSize(fs);
+  const groups = [["High", "H", [200, 20, 20], "Increased:"], ["Low", "L", [29, 78, 216], "Decreased:"], ["Abn", "A", [150, 90, 0], "Abnormal:"]];
+  let any = false;
+  groups.forEach(([, f, col, lab]) => {
+    const items = L.filter(x => x.f === f); if (!items.length) return; any = true;
+    items.forEach((x, i) => {
+      const w = doc.splitTextToSize(abnLine(x), wid - LW); o.room(w.length * lh + 2); y = o.y();
+      doc.setFontSize(fs); if (!i) { doc.setFont(F, "bold"); doc.setTextColor(...col); doc.text(lab, o.M, y + 2.5); }
+      doc.setFont(F, "normal"); doc.setTextColor(25); doc.text(w, o.M + LW, y + 2.5); y += w.length * lh + 1.2; o.set(y);
+    });
+    y += 1.5; o.set(y);
+  });
+  if (!any) { o.room(8); y = o.y(); doc.setFont(F, "normal"); doc.setFontSize(fs); doc.setTextColor(22, 120, 60); doc.text("All reported values are within the normal range.", o.M, y + 2.5); y += 6; o.set(y); }
+  doc.setTextColor(20); y += 3; o.set(y);
+}
+
 /* ---------------- health advice block on the last page of the report ---------------- */
 function drawAdvicePdf(doc, c, o) {
   if (!(c.advice && c.advice.on && String(c.advice.text || "").trim() && window.parseAdvice)) return;
+  if (c.advice.sum) o.set(o.y() + 2);
   const blocks = parseAdvice(c.advice.text), F = o.F, fs = o.fs, wid = o.W - 2 * o.M, LW = 14;
   o.room(26); let y = o.y();
   doc.setFont(F, "bold"); doc.setFontSize(fs + 2); doc.setTextColor(11, 110, 120);
@@ -2348,7 +2381,7 @@ async function publishReport(cw, saveCase) {
     if (!S.user || !S.db) return "";
     if (!cw.shareId) { cw.shareId = newToken(); if (!(await saveCase())) { delete cw.shareId; return ""; } }
     const L = S.lab || {}, lab = {}; PUB_KEYS.forEach(k => { if (L[k] !== undefined) lab[k] = L[k]; });
-    const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: cw.patient || {}, remarks: cw.remarks || "", advice: cw.advice && cw.advice.on && String(cw.advice.text || "").trim() ? { on: true, text: cw.advice.text } : null,
+    const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: cw.patient || {}, remarks: cw.remarks || "", advice: cw.advice && ((cw.advice.on && String(cw.advice.text || "").trim()) || cw.advice.sum) ? { on: !!(cw.advice.on && String(cw.advice.text || "").trim()), sum: !!cw.advice.sum, text: cw.advice.on ? cw.advice.text : "" } : null,
       tests: (cw.tests || []).map(t => ({ name: t.name, code: t.code || "", category: t.category || "", method: t.method || "", note: t.note || "", params: pickRows(t.params) })).filter(t => t.params.length) };
     await S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.labUid || S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() }));
     return reportUrl(cw.shareId);
@@ -2382,6 +2415,7 @@ function renderPublic() {
       ${c.status !== "completed" ? `<div class="banner" style="margin-top:12px">Some results may still be pending. Final report will be updated here.</div>` : ""}
     </div>
     <div class="card">${tests || `<div class="empty">Results are not ready yet.</div>`}${c.remarks ? `<p><b>Remarks:</b> ${esc(c.remarks)}</p>` : ""}</div>
+    ${c.advice && c.advice.sum ? (() => { const A = abnormalList(c), blk = (f, lab, cls) => { const it = A.filter(x => x.f === f); return it.length ? `<div class="advb"><b class="${cls}">${lab}</b>${it.map(x => `<p>${esc(abnLine(x))}</p>`).join("")}</div>` : ""; }; return `<div class="card advpub"><h2>📋 Summary of abnormal results</h2>${blk("H", "▲ Increased (High)", "high") + blk("L", "▼ Decreased (Low)", "low") + blk("A", "Abnormal", "high") || `<p>All reported values are within the normal range. ✓</p>`}</div>`; })() : ""}
     ${c.advice && c.advice.on && window.parseAdvice ? `<div class="card advpub"><h2>🥗 Health advice &amp; precautions</h2>${parseAdvice(c.advice.text).map(b => `<div class="advb">${b.h ? `<b>${esc(b.h)}</b>` : ""}${b.lines.map(l => `<p class="${l.k.toLowerCase()}">${l.k ? `<i>${l.k === "EAT" ? "Eat" : l.k === "AVOID" ? "Avoid" : "Note"}</i> ` : ""}${esc(l.t)}</p>`).join("")}</div>`).join("")}<p class="small muted">${esc(window.ADVICE_DISCLAIMER || "")}</p></div>` : ""}
     <div class="pubsign card">${L.pathologist || L.technician ? `<div>${L.pathologist ? `<b>${esc(L.pathologist)}</b><span>Pathologist</span>` : ""}</div><div style="text-align:right">${L.technician ? `<b>${esc(L.technician)}</b><span>Lab Technician</span>` : ""}</div>` : ""}<p class="small muted" style="grid-column:1/-1;margin:0"><b class="high">▲ High</b> and <b class="low">▼ Low</b> values are outside the normal range.</p></div>
     <p class="small muted" style="text-align:center">This online report is shared by ${esc(L.name || "the lab")}. Please consult your doctor for advice.</p>
