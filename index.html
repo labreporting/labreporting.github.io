@@ -632,11 +632,33 @@ function refText(p, g) {
   if (hi !== null) return "< " + hi;
   return "";
 }
+// Dropdown choices for a result. Uses the test's own choices; for kit / titre tests saved earlier without any choices it works them out from the normal text.
+const TITRE_OPTS = "Negative, 1:20, 1:40, 1:80, 1:160, 1:320, 1:640, Positive";
+function optsOf(p) {
+  if (p.options && String(p.options).trim()) return String(p.options);
+  if (p.head || p.calc || p.formula || num(p.low) !== null || num(p.high) !== null) return "";
+  const r = String(p.ref || "").trim();
+  if (/^<\s*1\s*:\s*\d+/.test(r)) return TITRE_OPTS;
+  if (/^(negative|nil|not detected|absent)\b/i.test(r)) return "Negative, Positive";
+  if (/^non[- ]?reactive/i.test(r)) return "Non-Reactive, Reactive";
+  return "";
+}
+const isKitOpts = o => /\b(negative|positive|reactive)\b/i.test(o);
+const kitSelect = (pr, ti, pi) => {
+  const o = optsOf(pr); if (!o || !isKitOpts(o)) return "";
+  const list = o.split(",").map(x => x.trim()).filter(Boolean), cur = String(pr.value ?? "");
+  if (cur && !list.includes(cur)) list.push(cur);
+  return `<select id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" aria-label="${esc(pr.name)} result"><option value="">Select result</option>${list.map(x => `<option value="${esc(x)}"${x === cur ? " selected" : ""}>${esc(x)}</option>`).join("")}</select>`;
+};
 const NORMAL_TEXT = /^(negative|nil|absent|non[- ]?reactive|not detected|not seen|not found|normal|within normal limits|adequate)$/i;
 function flagOf(p, g, v) {
   const s = String(v ?? "").trim(); if (!s) return "";
   const n = num(s);
-  if (n === null) { const r = String(p.ref || "").trim(); return NORMAL_TEXT.test(r) && !NORMAL_TEXT.test(s) ? "A" : ""; } // abnormal text result
+  if (n === null) {
+    const r = String(p.ref || "").trim(), tl = r.match(/^<\s*1\s*:\s*(\d+)/), tv = s.match(/^1\s*:\s*(\d+)$/);
+    if (tl && tv) return +tv[1] >= +tl[1] ? "H" : "";                       // Widal-type titre at or above the limit
+    if (tl && /^(positive|reactive)$/i.test(s)) return "A";
+    return NORMAL_TEXT.test(r) && !NORMAL_TEXT.test(s) ? "A" : ""; } // abnormal text result
   const { lo, hi } = rangeOf(p, g);
   if (lo !== null && n < lo) return "L";
   if (hi !== null && n > hi) return "H";
@@ -1204,7 +1226,7 @@ views.case = {
       ${(t.params || []).length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Investigation</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th>${prevCases.length ? "<th>Previous</th>" : ""}</tr></thead><tbody>
         ${t.params.map((pr, pi) => { if (isHead(pr)) return `<tr class="phead"><td colspan="${prevCases.length ? 6 : 5}">${esc(pr.name)}</td></tr>`; const f = flagOf(pr, g, pr.value); return `<tr class="${f}" id="row_${ti}_${pi}">
           <td>${esc(pr.name)}</td>
-          <td class="val"><input id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" value="${esc(pr.value)}" aria-label="${esc(pr.name)} result"${isLocked(pr) ? ` class="calc" readonly placeholder="auto" title="${pr.calc ? "Calculated from creatinine, age and sex" : "Calculated: " + esc(pr.formula)}"` : pr.soft ? ` class="soft" placeholder="auto" title="Calculated automatically. Type the machine value to replace it."` : ""}${pr.options ? ` list="dl_${ti}_${pi}"` : ""}>${pr.options ? `<datalist id="dl_${ti}_${pi}">${String(pr.options).split(",").map(o => o.trim()).filter(Boolean).map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}</td>
+          <td class="val">${kitSelect(pr, ti, pi) || `<input id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" value="${esc(pr.value)}" aria-label="${esc(pr.name)} result"${isLocked(pr) ? ` class="calc" readonly placeholder="auto" title="${pr.calc ? "Calculated from creatinine, age and sex" : "Calculated: " + esc(pr.formula)}"` : pr.soft ? ` class="soft" placeholder="auto" title="Calculated automatically. Type the machine value to replace it."` : ""}${optsOf(pr) ? ` list="dl_${ti}_${pi}"` : ""}>${optsOf(pr) ? `<datalist id="dl_${ti}_${pi}">${String(optsOf(pr)).split(",").map(o => o.trim()).filter(Boolean).map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}`}</td>
           <td class="flag" id="f_${ti}_${pi}">${f}</td>
           <td class="small muted">${esc(pr.unit)}</td>
           <td class="small">${esc(refText(pr, g))}</td>${prevCases.length ? `<td class="prev">${esc(prevVal(t, pr))}</td>` : ""}</tr>`; }).join("")}
@@ -1303,15 +1325,15 @@ views.case = {
     const dlcShow = ti => { const el = $("#dlc_" + ti); if (!el) return; const s = dlcTotal(cw.tests[ti].params); el.className = "dlcchk" + (s === null ? "" : s === 100 ? " ok" : " bad"); el.textContent = s === null ? "" : s === 100 ? "✓ DLC total = 100%" : "⚠ DLC total = " + s + "% (should be 100%)"; };
     const recalc = ti => { applyFormulas(cw.tests[ti].params || [], cw.patient).forEach(pi => { const el = $("#v_" + ti + "_" + pi); if (el) el.value = cw.tests[ti].params[pi].value; showFlag(ti, pi); }); dlcShow(ti); };
     (cw.tests || []).forEach((t, ti) => recalc(ti));
-    $$("#resBox input[data-ti]").forEach(inp => inp.oninput = () => {
+    $$("#resBox [data-ti]").forEach(inp => inp.oninput = () => {
       dirty = true;
       const ti = +inp.dataset.ti, pi = +inp.dataset.pi;
       const pr = cw.tests[ti].params[pi]; pr.value = inp.value;
       if (pr.soft) { if (inp.value.trim()) pr.manual = true; else delete pr.manual; }
       showFlag(ti, pi); recalc(ti);
     });
-    $$("#resBox input[data-ti]").forEach(inp => inp.onkeydown = e => {
-      if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox input[data-ti]:not([readonly])"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); }
+    $$("#resBox [data-ti]").forEach(inp => inp.onkeydown = e => {
+      if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox [data-ti]:not([readonly])"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); }
     });
     $("#c_rem").oninput = e => { dirty = true; cw.remarks = e.target.value; };
     if ($("#c_advon")) {

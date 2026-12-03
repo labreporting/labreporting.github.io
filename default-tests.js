@@ -2,7 +2,7 @@
 // Loaded automatically for a new lab, and by "Update standard tests" on the Tests & Rates page.
 // Rates are examples only — each lab sets its own rate; updating never changes a lab's rates.
 // Every lab should still check ranges against its own analyser / kit insert.
-window.STD_TESTS_VER = 3;   // raise when ranges/parameters change, so labs see "Update standard tests"
+window.STD_TESTS_VER = 4;   // raise when ranges/parameters change, so labs see "Update standard tests"
 (function () {
   // n = number result: (name, unit, low, high, lowFemale, highFemale, referenceText)
   const n = (name, unit = "", low = "", high = "", lowF = "", highF = "", ref = "") => ({ name, unit, low: String(low), high: String(high), lowF: String(lowF), highF: String(highF), ref });
@@ -17,7 +17,7 @@ window.STD_TESTS_VER = 3;   // raise when ranges/parameters change, so labs see 
 
   const PN = "Negative, Positive", NR = "Non-Reactive, Reactive", GRADE = "Nil, Trace, +, ++, +++, ++++", SEEN = "Not seen, Seen";
   const CELLS = "Nil, 0-1, 1-2, 2-4, 3-5, 4-6, 6-8, 8-10, 10-15, 15-20, Plenty";
-  const TITRE = "1:20, 1:40, 1:80, 1:160, 1:320, 1:640";
+  const TITRE = "Negative, 1:20, 1:40, 1:80, 1:160, 1:320, 1:640, Positive";
   const HAEM = "Haematology", BIO = "Biochemistry", HOR = "Hormones / Immunoassay", SER = "Serology", CLIN = "Clinical Pathology";
 
   window.DEFAULT_TESTS = [
@@ -163,6 +163,19 @@ window.STD_TESTS_VER = 3;   // raise when ranges/parameters change, so labs see 
     t("dengue", "Dengue NS1 Antigen", SER, 600, "NS1", "Serum", "Rapid card", [x("Dengue NS1 Antigen", "Negative", PN)]),
     t("dengueab", "Dengue IgG / IgM", SER, 600, "DENG", "Serum", "Rapid card", [x("Dengue IgM", "Negative", PN), x("Dengue IgG", "Negative", PN)]),
     t("malaria", "Malaria Antigen (Pv / Pf)", SER, 300, "MPAG", "EDTA Blood", "Rapid card", [x("P. vivax", "Negative", PN), x("P. falciparum", "Negative", PN)]),
+    t("dengue3", "Dengue Combo (NS1 + IgM + IgG)", SER, 900, "DCOMBO", "Serum", "Rapid card", [x("Dengue NS1 Antigen", "Negative", PN), x("Dengue IgM", "Negative", PN), x("Dengue IgG", "Negative", PN)]),
+    t("lepto", "Leptospira IgM", SER, 600, "LEPTO", "Serum", "Rapid card", [x("Leptospira IgM", "Negative", PN)]),
+    t("hpylori", "H. pylori Antibody", SER, 400, "HPYL", "Serum", "Rapid card", [x("H. pylori Antibody", "Negative", PN)]),
+    t("hpyag", "H. pylori Antigen (Stool)", SER, 500, "HPAG", "Stool", "Rapid card", [x("H. pylori Antigen", "Negative", PN)]),
+    t("trop", "Troponin I (Rapid)", SER, 500, "TROP", "Serum / Blood", "Rapid card", [x("Troponin I", "Negative", PN)]),
+    t("hav", "Hepatitis A IgM (HAV)", SER, 600, "HAV", "Serum", "Rapid card", [x("HAV IgM Antibodies", "Non-Reactive", NR)]),
+    t("hev", "Hepatitis E IgM (HEV)", SER, 600, "HEV", "Serum", "Rapid card", [x("HEV IgM Antibodies", "Non-Reactive", NR)]),
+    t("antihbs", "Anti HBs (Hepatitis B Surface Antibody)", SER, 500, "AHBS", "Serum", "Rapid card", [x("Anti HBs", "Non-Reactive", NR)]),
+    t("hbeag", "HBeAg", SER, 500, "HBEAG", "Serum", "Rapid card", [x("HBeAg", "Non-Reactive", NR)]),
+    t("tbigg", "TB IgG / IgM (Rapid)", SER, 500, "TB", "Serum", "Rapid card", [x("TB Antibodies", "Negative", PN)]),
+    t("cardiac", "Troponin / CK-MB Rapid", SER, 800, "CKMB", "Serum / Blood", "Rapid card", [x("CK-MB", "Negative", PN), x("Troponin I", "Negative", PN)]),
+    t("occult", "Stool Occult Blood", SER, 200, "OCC", "Stool", "Rapid card", [x("Occult Blood", "Negative", PN)]),
+    t("fob", "Rheumatoid Factor (Latex Slide)", SER, 250, "RAL", "Serum", "Latex slide", [x("RA Factor", "Negative", PN)]),
     t("chik", "Chikungunya IgM", SER, 600, "CHIK", "Serum", "Rapid card", [x("Chikungunya IgM", "Negative", PN)]),
     t("hiv", "HIV I & II", SER, 300, "HIV", "Serum", "Rapid card", [x("HIV I & II Antibodies", "Non-Reactive", NR)]),
     t("hbsag", "HBsAg", SER, 250, "HBSAG", "Serum", "Rapid card", [x("HBsAg", "Non-Reactive", NR)]),
