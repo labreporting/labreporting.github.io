@@ -79,6 +79,7 @@ h2{font-size:16px;margin:0 0 12px;text-wrap:balance}
 .grid-reg .sticky-tests{position:sticky;top:84px}.grid-reg .sticky-tests .pick{max-height:calc(100vh - 330px);min-height:260px}
 body.staffmode [data-r="activate"],body.staffmode [data-r="settings"],body.staffmode [data-r="staff"],body.staffmode [data-r="summary"],body.staffmode [data-r="expenses"]{display:none}
 .advbox{margin-top:16px;border:1px dashed var(--line);border-radius:12px;padding:12px}.advpub .advb{border-top:1px solid var(--line);padding:10px 0}.advpub .advb:first-of-type{border-top:0}.advpub p{margin:4px 0}.advpub p i{font-style:normal;font-weight:700;margin-right:4px}.advpub p.eat i{color:#167a3c}.advpub p.avoid i{color:#be1e1e}.advpub p.note{color:var(--muted);font-style:italic}
+.rvbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}.rvact{display:flex;flex-wrap:wrap;gap:8px}
 .banner.offbar{background:#fff1d6;color:#7a4a00;border-color:transparent}
 .banner.instbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--accent-soft);color:var(--accent);border-color:transparent}
 .legal a{color:inherit;text-decoration:underline}
@@ -786,7 +787,7 @@ function render() {
   if (S.user && (window.FEATURES || []).some(f => f.route && f.k === r.name && !featOn(f.k)) && !S.isAdmin) { location.hash = "dashboard"; return; }
   if (S.isStaff && ["activate", "settings", "staff", "summary", "expenses"].includes(r.name)) { location.hash = "dashboard"; return; }
   const fn = views[r.name] || views.dashboard;
-  const navKey = { case: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
+  const navKey = { case: "cases", view: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
   const L = S.lab || {};
   const labName = L.name || S.profile.labName || "Lab Reporting";
@@ -1364,36 +1365,16 @@ views.case = {
         if (warn.length && !(await confirmBox(warn.join("\n\n") + "\n\nMark the report ready anyway?", "Mark ready"))) return;
       }
       if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase()) {
-      await deductStock(cw); render();
-      successPop({ title: "Report ready", msg: pname(p) + "  ·  Reg No " + cw.regNo + ". Download the report or send it to the patient.",
-        actions: [{ label: "Download report (with letterhead)", primary: true, fn: () => pdfWith(true) }, { label: "Without letterhead (pre-printed pad)", fn: () => pdfWith(false) }].concat([{ label: "Send on WhatsApp", fn: () => sendWA() }]).concat([{ label: "Close" }]) });
+      await deductStock(cw); S.rvLH = undefined; location.hash = "view-" + cw.id;
     } };
     $("#c_reopen") && ($("#c_reopen").onclick = async () => { cw.status = "pending"; if (await saveCase("Marked as pending")) render(); });
     const linkNow = async () => { if (dirty) { if (!(await saveCase())) return null; } const url = await publishReport(cw, saveCase); if (!url) toast("Online report link is off. Publish the latest Firestore rules (see README) to turn on QR links.", "warn"); return url; };
     const pdfWith = async lh => { const url = await linkNow(); if (url === null) return; makeReportPDF(cw, lh, undefined, url); };
-    $("#c_pdf").onclick = () => pdfWith(true);
-    $("#c_pdf2").onclick = () => pdfWith(false);
+    $("#c_pdf").onclick = async () => { if (dirty && !(await saveCase())) return; S.rvLH = true; location.hash = "view-" + cw.id; };
+    $("#c_pdf2").onclick = async () => { if (dirty && !(await saveCase())) return; S.rvLH = false; location.hash = "view-" + cw.id; };
     $("#c_link").onclick = async () => { const url = await linkNow(); if (!url) return; try { await navigator.clipboard.writeText(url); toast("Report link copied. Paste it in WhatsApp or SMS."); } catch (e) { prompt("Copy this report link:", url); } };
-    // Asks for the patient's 10 digit mobile number when it is missing, and saves it on the record.
-    const ensureMobile = () => new Promise(res => {
-      const have = String(cw.patient.mobile || "").replace(/\D/g, "").slice(-10);
-      if (have.length === 10) return res(have);
-      const m = $("#modal");
-      m.innerHTML = `<div class="mback"><div class="mbox pop" role="dialog" aria-modal="true"><h3>Patient's mobile number</h3><p class="small muted" style="margin:6px 0 12px">Enter the 10 digit WhatsApp / mobile number. It is saved on this patient.</p><input id="wa_num" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digit number" style="width:100%"><div class="actions" style="margin-top:14px"><button class="btn" id="wa_ok" type="button">Continue</button><button class="btn ghost" id="wa_no" type="button">Cancel</button></div></div></div>`;
-      const inp = $("#wa_num"); inp.focus();
-      const close = v => { m.innerHTML = ""; res(v); };
-      const go = async () => { const v = inp.value.replace(/\D/g, ""); if (v.length !== 10) { toast("Enter exactly 10 digits.", "err"); return; } cw.patient.mobile = v; await put("cases/" + cw.id, stripId(cw)); close(v); };
-      $("#wa_ok").onclick = go; $("#wa_no").onclick = () => close(null); inp.onkeydown = e => { if (e.key === "Enter") go(); };
-    });
-    const sendWA = async () => {
-      const mob = await ensureMobile(); if (!mob) return;
-      const w = window.open("", "_blank");
-      const url = await linkNow(); const m = money(cw);
-      const msg = "Namaste " + pname(cw.patient) + ", " + (S.lab.name || "hamari lab") + " mein aapki jaanch (" + (cw.tests || []).map(t => t.code || t.name).join(", ") + ") ki report " + (cw.status === "completed" ? "taiyaar hai" : "jaldi taiyaar hogi") + ". Reg No: " + cw.regNo + "." + (url ? "\nReport dekhein / download karein: " + url : "") + (m.due > 0 ? "\nBaaki rashi: Rs. " + m.due + "." : "") + (S.lab.phone ? "\nSampark: " + S.lab.phone : "") + "\nDhanyavaad.";
-      const href = "https://wa.me/91" + mob + "?text=" + encodeURIComponent(msg);
-      if (w) w.location.href = href; else location.href = href;
-      toast("WhatsApp khul gaya. Message me report ka link hai. PDF file bhi bhejni ho to 📎 se attach karein.");
-    };
+    const ensureMobile = () => ensureMobileFor(cw);
+    const sendWA = () => waSendFor(cw, saveCase);
     $("#c_wa") && ($("#c_wa").onclick = sendWA);
     $("#c_sms") && ($("#c_sms").onclick = async () => {
       const mob = await ensureMobile(); if (!mob) return;
@@ -1511,6 +1492,8 @@ function mkDoc(opts) {
   };
   return doc;
 }
+// Report PDFs normally download. The report viewer page sets PDF_SINK to receive the finished PDF instead.
+function pdfOut(name, doc) { if (window.PDF_SINK) window.PDF_SINK(name, doc); else saveFile(name, doc.output("blob")); }
 function pdfReady() { if (!window.jspdf || !window.jspdf.jsPDF) { toast("PDF tools didn't load. Check your internet and reload the page.", "err"); return false; } return true; }
 /* ---------- 4 built-in letterhead designs (for printing on plain A4 paper) ---------- */
 const LH_DESIGNS = {
@@ -1820,7 +1803,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFillColor(...tint(BASE, 0.55)); doc.rect(0, H - 9.4, W, 0.9, "F");
     const fi = footInfo(L); if (fi) { doc.setFont("helvetica", "bold"); let s = 8; doc.setFontSize(s); while (doc.getTextWidth(fi) > W - 2 * M && s > 5.5) { s -= 0.2; doc.setFontSize(s); } doc.setTextColor(255); doc.text(fi, W / 2, H - 3.4, { align: "center" }); }
   }
-  saveFile(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc.output("blob"));
+  pdfOut(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc);
 }
 
 /* Classic report for pre-printed letterhead: typewriter font, boxed patient block,
@@ -1900,7 +1883,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
   doc.text("*** End of Report ***", W / 2, y + 3, { align: "center" });
   const pages = doc.internal.getNumberOfPages();
   for (let i = 1; i <= pages; i++) { doc.setPage(i); if (opt.foot) opt.foot(); if (pages > 1) { doc.setFont(F, "normal"); doc.setFontSize(8.5); doc.setTextColor(80); doc.text("Page " + i + " of " + pages, W - M, H - BOT + 4, { align: "right" }); } }
-  saveFile(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc.output("blob"));
+  pdfOut(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc);
 }
 
 /* ---------------- PDF: bill ---------------- */
@@ -2625,6 +2608,30 @@ views.stock = {
 const reportUrl = id => location.origin + location.pathname.replace(/[^/]*$/, "") + "?r=" + id;
 const newToken = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join(""); };
 const PUB_KEYS = ["services","timings","homeCollection","watermark","name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept"];
+
+// Asks for the patient's 10 digit mobile number when it is missing, and saves it on the record.
+function ensureMobileFor(c) {
+  return new Promise(res => {
+    const have = String(c.patient.mobile || "").replace(/\D/g, "").slice(-10);
+    if (have.length === 10) return res(have);
+    const m = $("#modal");
+    m.innerHTML = `<div class="mback"><div class="mbox pop" role="dialog" aria-modal="true"><h3>Patient's mobile number</h3><p class="small muted" style="margin:6px 0 12px">Enter the 10 digit WhatsApp / mobile number. It is saved on this patient.</p><input id="wa_num" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digit number" style="width:100%"><div class="actions" style="margin-top:14px"><button class="btn" id="wa_ok" type="button">Continue</button><button class="btn ghost" id="wa_no" type="button">Cancel</button></div></div></div>`;
+    const inp = $("#wa_num"); inp.focus();
+    const close = v => { m.innerHTML = ""; res(v); };
+    const go = async () => { const v = inp.value.replace(/\D/g, ""); if (v.length !== 10) { toast("Enter exactly 10 digits.", "err"); return; } c.patient.mobile = v; await put("cases/" + c.id, stripId(c)); close(v); };
+    $("#wa_ok").onclick = go; $("#wa_no").onclick = () => close(null); inp.onkeydown = e => { if (e.key === "Enter") go(); };
+  });
+}
+// Opens WhatsApp chat with the patient with the report link already typed. The lab only has to press Send.
+async function waSendFor(c, saveFn) {
+  const mob = await ensureMobileFor(c); if (!mob) return;
+  const w = window.open("", "_blank");
+  const url = await publishReport(c, saveFn), m = money(c);
+  const msg = "Namaste " + pname(c.patient) + ", " + (S.lab.name || "hamari lab") + " mein aapki jaanch (" + (c.tests || []).map(t => t.code || t.name).join(", ") + ") ki report " + (c.status === "completed" ? "taiyaar hai" : "jaldi taiyaar hogi") + ". Reg No: " + c.regNo + "." + (url ? "\nReport dekhein / download karein: " + url : "") + (m.due > 0 ? "\nBaaki rashi: Rs. " + m.due + "." : "") + (S.lab.phone ? "\nSampark: " + S.lab.phone : "") + "\nDhanyavaad.";
+  const href = "https://wa.me/91" + mob + "?text=" + encodeURIComponent(msg);
+  if (w) w.location.href = href; else location.href = href;
+  toast("WhatsApp khul gaya. Message me report ka link hai. Bas Send dabaiye.");
+}
 // Saves a read-only copy of the report at reports/{shareId}; returns its link ("" if it couldn't be saved).
 async function publishReport(cw, saveCase) {
   try {
@@ -2673,6 +2680,68 @@ function renderPublic() {
   </div>`;
   $("#pubPdf").onclick = () => makeReportPDF({ ...c, id: PUB_ID }, true, L, reportUrl(PUB_ID));
 }
+
+
+/* ---------------- report viewer: opens after Save. Choose letterhead, print (all / chosen pages), download, WhatsApp ---------------- */
+views.view = {
+  html(id) {
+    const c = S.cases.find(x => x.id === id);
+    if (!c) return S.got.cases ? `<div class="card empty">This patient record was not found. <a href="#cases">Back to list</a></div>` : `<div class="card empty">Loading…</div>`;
+    const lh = S.rvLH !== undefined ? S.rvLH : defaultWithLH(S.lab || {});
+    return `<div class="top"><div><h1>Report · ${esc(pname(c.patient))}</h1><div class="sub">Reg No <b>${esc(c.regNo)}</b> · ${c.status === "completed" ? "Report ready" : "Draft (results still pending)"}</div></div><a class="btn ghost" href="#case-${esc(c.id)}">← Back to patient</a></div>
+      <div class="card rvbar">
+        <div class="seg" id="rv_lh" role="group" aria-label="Letterhead"><button type="button" data-lh="1" class="${lh ? "on" : ""}">With letterhead</button><button type="button" data-lh="0" class="${lh ? "" : "on"}">Without letterhead</button></div>
+        <div class="rvact"><button class="btn" id="rv_print" type="button">🖨 Print</button><button class="btn ghost" id="rv_dl" type="button">⬇ Download PDF</button><button class="btn ghost" id="rv_wa" type="button">WhatsApp</button><button class="btn ghost" id="rv_link" type="button">Copy link</button></div>
+      </div>
+      <div class="card" style="padding:8px" id="rv_stage"><div class="empty" id="rv_load">Preparing the report…</div></div>`;
+  },
+  async bind() {
+    const id = cur().arg, c0 = S.cases.find(x => x.id === id); if (!c0) return;
+    let lh = S.rvLH !== undefined ? S.rvLH : defaultWithLH(S.lab || {}) !== true, url = "", pdf = null, token = 0, blobUrl = "";
+    const c = clone(c0), saveFn = async () => put("cases/" + c.id, stripId(c));
+    const make = () => { let got = null; window.PDF_SINK = (n, d) => { got = { name: n, doc: d }; }; try { makeReportPDF(c, lh, undefined, url); } finally { window.PDF_SINK = null; } return got; };
+    const show = async () => {
+      const my = ++token; $("#rv_stage").innerHTML = `<div class="empty">Preparing the report…</div>`;
+      await new Promise(r => setTimeout(r, 30));
+      pdf = make(); if (my !== token) return;
+      if (!pdf) { $("#rv_stage").innerHTML = `<div class="empty">Could not make the report. Please try again.</div>`; return; }
+      if (blobUrl) URL.revokeObjectURL(blobUrl); blobUrl = URL.createObjectURL(pdf.doc.output("blob"));
+      const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      $("#rv_stage").innerHTML = phone ? `<div class="empty"><p>Your report is ready (${pdf.doc.getNumberOfPages()} page${pdf.doc.getNumberOfPages() > 1 ? "s" : ""}).</p><a class="btn" href="${blobUrl}" target="_blank" rel="noopener">Open report</a></div>` : `<iframe title="Report" src="${blobUrl}#view=FitH" style="width:100%;height:78vh;border:0;border-radius:8px;background:#fff"></iframe>`;
+    };
+    // The online report link (QR code on the report) is made first so the QR is printed on the report.
+    try { url = (await publishReport(c, saveFn)) || ""; } catch (e) { url = ""; }
+    await show();
+    $$("#rv_lh [data-lh]").forEach(b => b.onclick = async () => { lh = b.dataset.lh === "1"; S.rvLH = lh; $$("#rv_lh [data-lh]").forEach(x => x.classList.toggle("on", x === b)); await show(); });
+    $("#rv_dl").onclick = () => { if (pdf) saveFile(pdf.name, pdf.doc.output("blob")); };
+    $("#rv_wa").onclick = () => waSendFor(c, saveFn);
+    $("#rv_link").onclick = async () => { const u = url || await publishReport(c, saveFn); if (!u) { toast("Online link could not be made.", "err"); return; } try { await navigator.clipboard.writeText(u); toast("Report link copied. Paste it in WhatsApp or SMS."); } catch (e) { prompt("Copy this report link:", u); } };
+    $("#rv_print").onclick = () => {
+      if (!pdf) return; const total = pdf.doc.getNumberOfPages(), m = $("#modal");
+      m.innerHTML = `<div class="mback"><div class="mbox pop" role="dialog" aria-modal="true"><h3>Print report</h3><p class="small muted" style="margin:6px 0 10px">This report has ${total} page${total > 1 ? "s" : ""}. Which pages do you want to print?</p>
+        <label style="flex-direction:row;align-items:center;gap:8px;font-size:14px;margin-bottom:8px"><input type="radio" name="pp" value="all" checked style="width:auto"> All pages (1 - ${total})</label>
+        <label style="flex-direction:row;align-items:center;gap:8px;font-size:14px"><input type="radio" name="pp" value="some" style="width:auto"> Only these pages <input id="pp_txt" placeholder="e.g. 1,3 or 2-4" style="max-width:150px"></label>
+        <div class="actions" style="margin-top:16px"><button class="btn" id="pp_ok" type="button">Print</button><button class="btn ghost" id="pp_no" type="button">Cancel</button></div></div></div>`;
+      $("#pp_txt").onfocus = () => { document.querySelector("input[name=pp][value=some]").checked = true; };
+      $("#pp_no").onclick = () => { m.innerHTML = ""; };
+      $("#pp_ok").onclick = () => {
+        let keep = null;
+        if (document.querySelector("input[name=pp]:checked").value === "some") {
+          keep = new Set(); const txt = $("#pp_txt").value.replace(/\s+/g, "");
+          for (const part of txt.split(",").filter(Boolean)) { const mm = part.match(/^(\d+)(?:-(\d+))?$/); if (!mm) { toast("Write pages like 1,3 or 2-4.", "err"); return; } const a = +mm[1], b = +(mm[2] || mm[1]); if (a < 1 || b > total || a > b) { toast("Pages must be between 1 and " + total + ".", "err"); return; } for (let i = a; i <= b; i++) keep.add(i); }
+          if (!keep.size) { toast("Write the page numbers to print.", "err"); return; }
+        }
+        m.innerHTML = "";
+        const out = make(); if (!out) return;
+        if (keep) for (let i = total; i >= 1; i--) if (!keep.has(i)) out.doc.deletePage(i);
+        const u = URL.createObjectURL(out.doc.output("blob")), f = document.createElement("iframe");
+        f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; f.src = u; document.body.appendChild(f);
+        f.onload = () => setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(u, "_blank"); } setTimeout(() => { f.remove(); }, 60000); }, 500);
+        toast("Choose your printer in the print window.");
+      };
+    };
+  }
+};
 
 /* ---------------- letterhead previews ---------------- */
 function lhPreview(k, L) {
