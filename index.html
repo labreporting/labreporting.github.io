@@ -794,6 +794,9 @@ async function doInstall() {
 }
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; if (S.user) renderBanner(); });
 window.addEventListener("appinstalled", () => { deferredInstall = null; toast("App installed ✓"); renderBanner(); });
+// Mobile fields accept only digits, at most 10.
+document.addEventListener("input", e => { const t = e.target; if (t && t.id && /^(r_mobile|e_mobile|sg_mobile|dc_mobile|bk_mobile)$/.test(t.id)) { const v = t.value.replace(/\D/g, "").replace(/^(\+?91|0)(?=\d{10})/, "").slice(0, 10); if (v !== t.value) t.value = v; } });
+const badMobile = (v, need) => { const m = String(v || "").replace(/\D/g, ""); return (need || m) && m.length !== 10; };
 window.addEventListener("beforeunload", e => { if (typeof dirty !== "undefined" && dirty) { e.preventDefault(); e.returnValue = ""; } });
 /* ---- log out and remove this lab's data from the device (unless offline work is still waiting to upload) ---- */
 async function secureLogout() {
@@ -846,8 +849,10 @@ function renderBanner() {
   if (S.isStaff && msg === "TRIAL_ENDED") msg = "";
   if (msg === "TRIAL_ENDED") { msg = ""; trial = `<div class="banner trialbar end"><span>⏰ <b>Your ${TRIAL_DAYS}-day free demo has ended.</b> Your data is safe. Choose a plan to continue adding patients.</span><a class="btn sm" href="#activate">Subscribe now</a></div>`; }
   const off = isOffline() ? `<div class="banner offbar">📴 <b>You are offline.</b> You can keep working. Everything is saved on this device and uploads by itself when the internet returns. QR / online report links start working after that upload.</div>` : (S.syncing ? `<div class="banner instbar">🔄 Uploading your offline work…</div>` : "");
+  const lb = +localStorage.getItem("lastBackup") || 0, bk = !S.isStaff && !S.isAdmin && S.status === "ready" && S.cases.length >= 5 && Date.now() - lb > 7 * 864e5 && !sessionStorage.getItem("bkHide") ? `<div class="banner instbar"><span>💾 <b>Take a backup.</b> Download your full data once a week (Settings > Download backup) so your records are always safe.</span> <button class="btn sm ghost" id="bkHide" type="button">Later</button></div>` : "";
   const inst = canInstall() && !installHidden() && S.status === "ready" ? `<div class="banner instbar"><span>📲 <b>Install the app</b> on your ${/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) ? "phone" : "computer"} for one-tap access, like a normal app.</span><span class="actions" style="gap:8px"><button class="btn sm" id="instNow" type="button">Install</button><button class="btn ghost sm" id="instLater" type="button" aria-label="Hide for now">Not now</button></span></div>` : "";
-  $("#banner").innerHTML = off + notice + trial + inst + (msg ? `<div class="banner">${esc(msg)}</div>` : "");
+  $("#banner").innerHTML = off + bk + notice + trial + inst + (msg ? `<div class="banner">${esc(msg)}</div>` : "");
+  if ($("#bkHide")) $("#bkHide").onclick = () => { try { sessionStorage.setItem("bkHide", "1"); } catch (e) {} renderBanner(); };
   if ($("#instNow")) { $("#instNow").onclick = doInstall; $("#instLater").onclick = () => { try { localStorage.setItem("installHide", String(Date.now())); } catch (e) {} renderBanner(); }; }
   { const ni = $("#navInstall"); if (ni) ni.style.display = canInstall() ? "" : "none"; }
 }
@@ -970,7 +975,7 @@ views.register = {
             <label for="r_gender">Gender *<select id="r_gender"><option>Male</option><option>Female</option><option>Other</option></select></label>
           </div>
           <div class="row">
-            <label for="r_mobile">Mobile<input id="r_mobile" type="tel" inputmode="numeric" maxlength="15" placeholder="10-digit number"></label>
+            <label for="r_mobile">Mobile<input id="r_mobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit number"></label>
             <label for="r_doc">Referred by<input id="r_doc" list="docList" placeholder="Dr. name or Self"></label>
           </div>
           <datalist id="docList">${doctors.map(d => `<option value="${esc(d)}">`).join("")}</datalist>
@@ -1082,7 +1087,7 @@ async function saveReg(goResults) {
   if (!name || age === "") { toast("Enter the patient's name and age.", "err"); return; }
   if (!/^\d{1,3}(\.\d+)?$/.test(age) || +age > 120) { toast("Check the age. It looks wrong.", "err"); return; }
   const mob = $("#r_mobile").value.replace(/\D/g, "");
-  if (mob && mob.length < 10) { toast("Mobile number must be 10 digits (or leave it empty).", "err"); return; }
+  if (mob && mob.length !== 10) { toast("Mobile number must be exactly 10 digits (or leave it empty).", "err"); return; }
   const b = calcReg();
   if (!b.tests.length && !b.pkgs.length) { toast("Select at least one test or package.", "err"); return; }
   if (b.paid > b.net) { toast("Paid amount is more than the net amount.", "err"); return; }
@@ -1256,7 +1261,7 @@ views.case = {
                   <label for="e_gender">Gender<select id="e_gender">${["Male","Female","Other"].map(x => `<option ${p.gender===x?"selected":""}>${x}</option>`).join("")}</select></label>
                 </div>
                 <div class="row">
-                  <label for="e_mobile">Mobile<input id="e_mobile" value="${esc(p.mobile)}"></label>
+                  <label for="e_mobile">Mobile<input id="e_mobile" inputmode="numeric" maxlength="10" value="${esc(p.mobile)}"></label>
                   <label for="e_doc">Referred by<input id="e_doc" value="${esc(p.refDoctor)}"></label>
                 </div>
                 <div><button class="btn ghost sm" type="button" id="e_save">Save patient details</button></div>
@@ -1322,7 +1327,9 @@ views.case = {
       if (cw.status !== "completed") {
         const blank = []; (cw.tests || []).forEach(t => (t.params || []).forEach(pr => { if (!isHead(pr) && !isLocked(pr) && !String(pr.value ?? "").trim()) blank.push(t.name + " – " + pr.name); }));
         const warn = [];
-        if (blank.length) warn.push(blank.length + " result(s) are still empty:\n" + blank.slice(0, 6).join("\n") + (blank.length > 6 ? "\n…and " + (blank.length - 6) + " more" : ""));
+        if (blank.length) warn.push(blank.length + " result(s) are empty. They will NOT be printed on the report:\n" + blank.slice(0, 6).join("\n") + (blank.length > 6 ? "\n…and " + (blank.length - 6) + " more" : ""));
+        const odd = []; (cw.tests || []).forEach(t => (t.params || []).forEach(pr => { if (isHead(pr)) return; const n = num(pr.value); if (n === null) return; const { lo, hi } = rangeOf(pr, cw.patient && cw.patient.gender); if ((hi !== null && hi > 0 && n > hi * 3) || (lo !== null && lo > 0 && n < lo / 3)) odd.push(pr.name + " = " + pr.value + " (normal " + refText(pr, cw.patient && cw.patient.gender) + ")"); }));
+        if (odd.length) warn.push("Please re-check. These values are very far from normal (maybe a typing mistake, like a missing decimal point):\n" + odd.slice(0, 6).join("\n"));
         if (!(S.lab && S.lab.pathologist)) warn.push("Pathologist name is not set (Settings > Signatures). It will be missing on the report.");
         if (warn.length && !(await confirmBox(warn.join("\n\n") + "\n\nMark the report ready anyway?", "Mark ready"))) return;
       }
@@ -1367,6 +1374,7 @@ views.case = {
       if (await saveCase("Test added")) render();
     });
     $("#e_save").onclick = async () => {
+      if (badMobile($("#e_mobile").value)) { toast("Mobile number must be exactly 10 digits.", "err"); return; }
       Object.assign(cw.patient, { title: $("#e_title").value, name: $("#e_name").value.trim(), age: $("#e_age").value, ageUnit: $("#e_unit").value, gender: $("#e_gender").value, mobile: $("#e_mobile").value.trim(), refDoctor: $("#e_doc").value.trim() });
       if (!cw.patient.name) { toast("Name can't be empty.", "err"); return; }
       if (await saveCase("Patient details updated")) render();
@@ -2106,7 +2114,7 @@ views.doctors = {
         <h2>${docEdit ? "Edit doctor" : "Add doctor"}</h2>
         <div class="row">
           <label for="dc_name">Doctor / hospital name *<input id="dc_name" value="${esc(d.name || "")}" placeholder="e.g. Dr. R.K. Singh"></label>
-          <label for="dc_mobile">Mobile<input id="dc_mobile" value="${esc(d.mobile || "")}" inputmode="numeric"></label>
+          <label for="dc_mobile">Mobile<input id="dc_mobile" value="${esc(d.mobile || "")}" inputmode="numeric" maxlength="10"></label>
           <label for="dc_pct">Commission %<input id="dc_pct" type="number" min="0" max="100" step="any" value="${esc(d.commission ?? "")}" placeholder="e.g. 20"></label>
         </div>
         <div class="actions"><button class="btn" id="dc_save" type="button">${docEdit ? "Save changes" : "Add doctor"}</button>${docEdit ? `<button class="btn ghost" id="dc_cancel" type="button">Cancel</button>` : ""}</div>
@@ -2122,6 +2130,7 @@ views.doctors = {
   bind() {
     $$("#view input").forEach(i => i.addEventListener("input", () => dirty = true));
     $("#dc_save").onclick = async () => {
+      if (badMobile($("#dc_mobile").value)) { toast("Mobile number must be exactly 10 digits.", "err"); return; }
       const d = { name: $("#dc_name").value.trim(), mobile: $("#dc_mobile").value.trim(), commission: Math.min(100, Math.max(0, +$("#dc_pct").value || 0)) };
       if (!d.name) { toast("Enter the doctor's name.", "err"); return; }
       if (!docEdit && S.doctors.some(x => docKey(x.name) === docKey(d.name))) { toast("This doctor is already added.", "err"); return; }
@@ -2147,7 +2156,7 @@ views.bookings = {
     return `<div class="top"><div><h1>Home Collection</h1><div class="sub">Book sample pick-ups from patients' homes and keep track of them</div></div></div>
       <div class="kpis"><div class="kpi ik">${ic("clock", "c4")}<div><span>Today</span><b>${todayN}</b><em>pick-ups to do</em></div></div><div class="kpi ik">${ic("lab", "c2")}<div><span>Upcoming</span><b>${upN}</b><em>booked</em></div></div></div>
       <section class="card form" style="margin-bottom:16px"><h2>${bkEdit ? "Edit booking" : "New booking"}</h2>
-        <div class="row"><label for="bk_name">Patient name *<input id="bk_name" value="${esc(d.name || "")}"></label><label for="bk_mobile">Mobile *<input id="bk_mobile" inputmode="numeric" maxlength="15" value="${esc(d.mobile || "")}"></label></div>
+        <div class="row"><label for="bk_name">Patient name *<input id="bk_name" value="${esc(d.name || "")}"></label><label for="bk_mobile">Mobile *<input id="bk_mobile" inputmode="numeric" maxlength="10" inputmode="numeric" maxlength="15" value="${esc(d.mobile || "")}"></label></div>
         <label for="bk_addr">Home address *<input id="bk_addr" value="${esc(d.address || "")}" placeholder="House, street, landmark"></label>
         <div class="row"><label for="bk_date">Date *<input id="bk_date" type="date" value="${esc(d.date || today)}"></label><label for="bk_time">Time<input id="bk_time" type="time" value="${esc(d.time || "")}"></label><label for="bk_by">Collected by<input id="bk_by" value="${esc(d.by || "")}" placeholder="Phlebotomist name"></label></div>
         <label for="bk_tests">Tests / notes<input id="bk_tests" value="${esc(d.tests || "")}" placeholder="e.g. CBC, Sugar fasting (8 hrs fasting)"></label>
@@ -2171,6 +2180,7 @@ views.bookings = {
     $$("#view input").forEach(i => i.addEventListener("input", () => dirty = true));
     $$("#bk_f button").forEach(b => b.onclick = () => { bkFilter = b.dataset.k; render(); });
     $("#bk_save").onclick = async () => {
+      if (badMobile($("#bk_mobile").value, true)) { toast("Enter the 10 digit mobile number.", "err"); return; }
       const d = { name: $("#bk_name").value.trim(), mobile: $("#bk_mobile").value.trim(), address: $("#bk_addr").value.trim(), date: $("#bk_date").value, time: $("#bk_time").value, by: $("#bk_by").value.trim(), tests: $("#bk_tests").value.trim() };
       if (!d.name || !d.address || !d.date) { toast("Enter the patient name, address and date.", "err"); return; }
       const old = bkEdit ? S.bookings.find(x => x.id === bkEdit) : null;
@@ -2506,7 +2516,7 @@ async function publishReport(cw, saveCase) {
     if (!S.user || !S.db) return "";
     if (!cw.shareId) { cw.shareId = newToken(); if (!(await saveCase())) { delete cw.shareId; return ""; } }
     const L = S.lab || {}, lab = {}; PUB_KEYS.forEach(k => { if (L[k] !== undefined) lab[k] = L[k]; });
-    const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: cw.patient || {}, remarks: cw.remarks || "", advice: cw.advice && ((cw.advice.on && String(cw.advice.text || "").trim()) || cw.advice.sum) ? { on: !!(cw.advice.on && String(cw.advice.text || "").trim()), sum: !!cw.advice.sum, text: cw.advice.on ? cw.advice.text : "" } : null,
+    const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: (() => { const q = { ...(cw.patient || {}) }; const m = String(q.mobile || "").replace(/\D/g, ""); q.mobile = m.length >= 6 ? "XXXXXX" + m.slice(-4) : ""; delete q.address; return q; })(), remarks: cw.remarks || "", advice: cw.advice && ((cw.advice.on && String(cw.advice.text || "").trim()) || cw.advice.sum) ? { on: !!(cw.advice.on && String(cw.advice.text || "").trim()), sum: !!cw.advice.sum, text: cw.advice.on ? cw.advice.text : "" } : null,
       tests: (cw.tests || []).map(t => ({ name: t.name, code: t.code || "", category: t.category || "", method: t.method || "", note: t.note || "", params: pickRows(t.params) })).filter(t => t.params.length) };
     await waitSave(S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.labUid || S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() })));
     return reportUrl(cw.shareId);
@@ -2702,7 +2712,7 @@ views.settings = {
       } catch (e) { toast(errMsg(e), "err"); }
     };
     $("#bk_json").onclick = async () => {
-      try { saveFile("Lab_Backup_" + today() + ".json", JSON.stringify({ exportedAt: new Date().toISOString(), lab: S.lab, tests: S.tests, packages: S.packages, doctors: S.doctors, expenses: S.expenses, cases: await allCases() }, null, 1)); }
+      try { localStorage.setItem("lastBackup", String(Date.now())); saveFile("Lab_Backup_" + today() + ".json", JSON.stringify({ exportedAt: new Date().toISOString(), lab: S.lab, tests: S.tests, packages: S.packages, doctors: S.doctors, expenses: S.expenses, cases: await allCases() }, null, 1)); }
       catch (e) { toast(errMsg(e), "err"); }
     };
   }
@@ -2870,10 +2880,10 @@ const loginView = {
           <label for="sg_lab">Lab name<input id="sg_lab" required placeholder="e.g. Lakshmi Pathology Centre"></label>
           <div class="row">
             <label for="sg_owner">Owner name<input id="sg_owner" required></label>
-            <label for="sg_mobile">Mobile<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="15" required></label>
+            <label for="sg_mobile">Mobile<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digit mobile number" required></label>
           </div>
           <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
-          <label for="sg_pass">Password (at least 6 characters)${pw("sg_pass", "new-password")}</label>
+          <label for="sg_pass">Password (8+ characters, letters and numbers)${pw("sg_pass", "new-password")}</label>
           <label for="sg_agree" style="flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;font-weight:400"><input id="sg_agree" type="checkbox" required style="margin-top:3px"><span>I accept the <a href="terms.html" target="_blank" rel="noopener">Terms</a>, <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="dpa.html" target="_blank" rel="noopener">Data Processing Agreement</a>. I understand my lab is responsible for patient data and for the correctness of reports.</span></label>
           <button class="btn wide" type="submit" id="sg_btn">${demo ? "Start free demo" : "Create account"}</button>
         </form>
@@ -2911,11 +2921,16 @@ const loginView = {
     if (loginMode === "signup" || loginMode === "demo") {
       $("#toLogin").onclick = e => { e.preventDefault(); loginMode = "login"; render(); };
       $("#signForm").onsubmit = async e => {
-        e.preventDefault(); $("#sg_btn").disabled = true;
+        e.preventDefault();
+        if (badMobile($("#sg_mobile").value, true)) { toast("Mobile number must be exactly 10 digits.", "err"); return; }
+        const pw0 = $("#sg_pass").value;
+        if (pw0.length < 8 || !/[A-Za-z]/.test(pw0) || !/\d/.test(pw0)) { toast("Password must be at least 8 characters with letters and numbers.", "err"); return; }
+        $("#sg_btn").disabled = true;
         const prof = { labName: $("#sg_lab").value.trim(), ownerName: $("#sg_owner").value.trim(), mobile: $("#sg_mobile").value.trim(), email: $("#sg_email").value.trim().toLowerCase() };
         try {
           const cred = await firebase.auth().createUserWithEmailAndPassword(prof.email, $("#sg_pass").value);
           await S.db.doc("users/" + cred.user.uid).set({ ...prof, consent: { terms: true, privacy: true, dpa: true, version: "2026-12" }, consentAt: firebase.firestore.FieldValue.serverTimestamp(), createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+          try { cred.user.sendEmailVerification(); } catch (e) {}
           loginMode = "login";   // the 3-day demo starts automatically for a new account (see the plan listener)
         } catch (err) { $("#sg_btn").disabled = false; toast(authErr(err), "err"); }
       };
@@ -2924,9 +2939,16 @@ const loginView = {
     $("#toSignup") && ($("#toSignup").onclick = e => { e.preventDefault(); loginMode = "signup"; render(); });
     $("#toDemo") && ($("#toDemo").onclick = () => { loginMode = "demo"; render(); });
     $("#loginForm").onsubmit = async e => {
-      e.preventDefault(); $("#lg_btn").disabled = true;
-      try { await firebase.auth().signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); }
-      catch (err) { $("#lg_btn").disabled = false; toast(authErr(err), "err"); }
+      e.preventDefault();
+      const lk = JSON.parse(localStorage.getItem("loginFail") || "{}");
+      if (lk.until && Date.now() < lk.until) { toast("Too many wrong tries. Wait " + Math.ceil((lk.until - Date.now()) / 60000) + " minute(s) and try again.", "err"); return; }
+      $("#lg_btn").disabled = true;
+      try { await firebase.auth().signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); localStorage.removeItem("loginFail"); }
+      catch (err) {
+        $("#lg_btn").disabled = false;
+        if (/wrong-password|invalid-credential|user-not-found|invalid-login/.test(err.code || "")) { const f = JSON.parse(localStorage.getItem("loginFail") || "{}"); f.n = (f.n || 0) + 1; if (f.n >= 5) { f.until = Date.now() + 5 * 60000; f.n = 0; } localStorage.setItem("loginFail", JSON.stringify(f)); }
+        toast(authErr(err), "err");
+      }
     };
     $("#lg_reset").onclick = async e => {
       e.preventDefault();

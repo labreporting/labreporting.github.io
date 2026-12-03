@@ -109,9 +109,9 @@ service cloud.firestore {
     // (no listing), only the lab that made it can write it, and only while its plan is active.
     match /reports/{id} {
       allow get: if true;
-      allow create: if signedIn() && ((request.resource.data.owner == request.auth.uid && active(request.auth.uid))
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['owner', 'lab', 'case', 'updatedAt']) && ((request.resource.data.owner == request.auth.uid && active(request.auth.uid))
         || (isStaffWriter(request.resource.data.owner) && active(request.resource.data.owner)));
-      allow update: if signedIn() && request.resource.data.owner == resource.data.owner
+      allow update: if signedIn() && request.resource.data.keys().hasOnly(['owner', 'lab', 'case', 'updatedAt']) && request.resource.data.owner == resource.data.owner
         && ((resource.data.owner == request.auth.uid && active(request.auth.uid))
             || (isStaffWriter(resource.data.owner) && active(resource.data.owner)));
       allow delete: if signedIn() && (resource.data.owner == request.auth.uid || isStaffWriter(resource.data.owner));
