@@ -612,10 +612,10 @@ function saveFile(filename, data) {
 
 /* ---------------- domain ---------------- */
 function money(c) {
-  const sub = (c.tests || []).reduce((a, t) => a + (+t.price || 0), 0) + (c.packages || []).reduce((a, k) => a + (+k.price || 0), 0);
+  const sub = (c.tests || []).reduce((a, t) => a + Math.max(0, +t.price || 0), 0) + (c.packages || []).reduce((a, k) => a + Math.max(0, +k.price || 0), 0);
   const disc = Math.min(sub, Math.max(0, +c.discount || 0));
   const net = sub - disc;
-  const paid = (c.payments || []).reduce((a, p) => a + (+p.amount || 0), 0);
+  const paid = (c.payments || []).reduce((a, p) => a + Math.max(0, +p.amount || 0), 0);
   return { sub, disc, net, paid, due: Math.max(0, r2(net - paid)) };
 }
 function rangeOf(p, gender) {
@@ -794,6 +794,8 @@ async function doInstall() {
 }
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; if (S.user) renderBanner(); });
 window.addEventListener("appinstalled", () => { deferredInstall = null; toast("App installed ✓"); renderBanner(); });
+// Amount / quantity boxes never keep a negative number (the browser's min= is not enforced when a button is clicked).
+document.addEventListener("change", e => { const t = e.target; if (t && t.tagName === "INPUT" && t.type === "number" && t.min !== "" && +t.min >= 0 && t.value !== "" && +t.value < +t.min) { t.value = t.min; toast("This value cannot be below " + t.min + ".", "err"); } });
 // Mobile fields accept only digits, at most 10.
 document.addEventListener("input", e => { const t = e.target; if (t && t.id && /^(r_mobile|e_mobile|sg_mobile|dc_mobile|bk_mobile)$/.test(t.id)) { const v = t.value.replace(/\D/g, "").replace(/^(\+?91|0)(?=\d{10})/, "").slice(0, 10); if (v !== t.value) t.value = v; } });
 const badMobile = (v, need) => { const m = String(v || "").replace(/\D/g, ""); return (need || m) && m.length !== 10; };
@@ -1438,7 +1440,9 @@ const LH_DESIGNS = {
 };
 const lhDesign = L => LH_DESIGNS[L.lhDesign] ? L.lhDesign : "ribbon";
 // Logo: the lab's own upload, else the default logo; none if switched off.
-const labLogo = L => L.noLogo ? "" : (L.logo || window.DEFAULT_LOGO || "");
+// Only real embedded pictures are allowed as logo / signature (stops script tricks in report pages).
+const safeImg = u => /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(String(u || "")) ? u : "";
+const labLogo = L => L.noLogo ? "" : (safeImg(L.logo) || window.DEFAULT_LOGO || "");
 const DEFAULT_SERVICES = "Haematology | Biochemistry | Serology | Microbiology | Immunology | Hormones";
 const DEFAULT_TAGLINE = "Fully Computerised Pathology Laboratory";
 const labServices = L => String(L.services ?? DEFAULT_SERVICES).trim();
@@ -2333,7 +2337,7 @@ views.expenses = {
   bind() {
     $$("#view input, #view select").forEach(i => i.addEventListener("input", () => dirty = true));
     $("#ex_save").onclick = async () => {
-      const e = { date: $("#ex_date").value || today(), amount: r2(+$("#ex_amt").value || 0), category: $("#ex_cat").value, note: $("#ex_note").value.trim(), createdAt: new Date().toISOString() };
+      const e = { date: $("#ex_date").value || today(), amount: Math.max(0, r2(+$("#ex_amt").value || 0)), category: $("#ex_cat").value, note: $("#ex_note").value.trim(), createdAt: new Date().toISOString() };
       if (!(e.amount > 0)) { toast("Enter an amount above zero.", "err"); return; }
       if (await put("expenses/" + newId(), e)) { dirty = false; toast("Expense of " + inr(e.amount) + " added"); render(); }
     };
@@ -2617,8 +2621,8 @@ views.settings = {
         <div class="row">${f("pathologist", "Pathologist name", "Dr. …")}${f("pathologistQual", "Pathologist qualification", "MBBS, MD (Pathology)")}</div>
         <div class="row">${f("technician", "Technician name", "")}${f("technicianQual", "Technician qualification", "DMLT")}</div>
         <div class="row">
-          <div class="sigup"><span class="small muted">Lab Incharge signature (optional)</span><div class="sigbox" id="sigPathBox">${L.sigPath ? `<img src="${L.sigPath}" alt="">` : "No signature"}</div><div class="actions"><label class="btn ghost sm" for="s_sigPath" style="cursor:pointer">Upload</label><input id="s_sigPath" type="file" accept="image/*" style="display:none"><button class="btn ghost sm" type="button" data-sigclr="sigPath">Remove</button></div></div>
-          <div class="sigup"><span class="small muted">Technician signature (optional)</span><div class="sigbox" id="sigTechBox">${L.sigTech ? `<img src="${L.sigTech}" alt="">` : "No signature"}</div><div class="actions"><label class="btn ghost sm" for="s_sigTech" style="cursor:pointer">Upload</label><input id="s_sigTech" type="file" accept="image/*" style="display:none"><button class="btn ghost sm" type="button" data-sigclr="sigTech">Remove</button></div></div>
+          <div class="sigup"><span class="small muted">Lab Incharge signature (optional)</span><div class="sigbox" id="sigPathBox">${L.sigPath ? `<img src="${safeImg(L.sigPath)}" alt="">` : "No signature"}</div><div class="actions"><label class="btn ghost sm" for="s_sigPath" style="cursor:pointer">Upload</label><input id="s_sigPath" type="file" accept="image/*" style="display:none"><button class="btn ghost sm" type="button" data-sigclr="sigPath">Remove</button></div></div>
+          <div class="sigup"><span class="small muted">Technician signature (optional)</span><div class="sigbox" id="sigTechBox">${L.sigTech ? `<img src="${safeImg(L.sigTech)}" alt="">` : "No signature"}</div><div class="actions"><label class="btn ghost sm" for="s_sigTech" style="cursor:pointer">Upload</label><input id="s_sigTech" type="file" accept="image/*" style="display:none"><button class="btn ghost sm" type="button" data-sigclr="sigTech">Remove</button></div></div>
         </div>
         <p class="small muted" style="margin:0">Sign on white paper with a dark pen, take a photo, crop it close and upload.</p>
         ${f("footer", "Footer note on reports (leave empty for the standard note)", "Note: Pathological Test have technical limitations. For any disparity repeated examination are required.")}
@@ -3112,7 +3116,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   // Some networks / antivirus block Firestore's streaming connection; this lets it fall back to a slower but working method.
   try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
   try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
-  if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
+  if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; if (PUB.data && PUB.data.lab) { const l = PUB.data.lab; l.logo = safeImg(l.logo); l.sigPath = safeImg(l.sigPath); l.sigTech = safeImg(l.sigTech); } render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
   db.doc("app/settings").onSnapshot(s => { S.app = s.exists ? s.data() : {}; applyTheme(); if (!dirty) render(); }, () => {});
   $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await secureLogout(); };
@@ -3135,7 +3139,11 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
         if (navigator.onLine === false) { const m = JSON.parse(localStorage.getItem(stKey) || "null"); if (m && m.ownerUid) { S.labUid = m.ownerUid; S.isStaff = true; S.staffRole = m.role || "staff"; S.staffLab = m.labName || ""; } throw new Error("offline"); }
         const em = user.email.toLowerCase(), lk = await db.doc("staffLinks/" + em).get();
         if (S.user !== user) return;
-        if (lk.exists && lk.data().ownerUid && lk.data().ownerUid !== user.uid) {
+        // An account that has its own plan is a lab owner. It is never moved into another lab,
+        // so nobody can pull an owner into their lab by adding that owner's email as "staff".
+        let ownsLab = false; try { ownsLab = (await db.doc("licenses/" + user.uid).get()).exists; } catch (e) {}
+        if (S.user !== user) return;
+        if (!ownsLab && lk.exists && lk.data().ownerUid && lk.data().ownerUid !== user.uid) {
           if (!user.emailVerified) {
             try { await user.reload(); } catch (e) {}
             if (!auth.currentUser.emailVerified) { S.status = "verify"; staffVerifyScreen(user, lk.data().labName); return; }
