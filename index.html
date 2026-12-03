@@ -77,6 +77,7 @@ h2{font-size:16px;margin:0 0 12px;text-wrap:balance}
 .grid-reg .sticky-tests{position:sticky;top:84px}.grid-reg .sticky-tests .pick{max-height:calc(100vh - 330px);min-height:260px}
 body.staffmode [data-r="activate"],body.staffmode [data-r="settings"],body.staffmode [data-r="staff"],body.staffmode [data-r="summary"],body.staffmode [data-r="expenses"]{display:none}
 .advbox{margin-top:16px;border:1px dashed var(--line);border-radius:12px;padding:12px}.advpub .advb{border-top:1px solid var(--line);padding:10px 0}.advpub .advb:first-of-type{border-top:0}.advpub p{margin:4px 0}.advpub p i{font-style:normal;font-weight:700;margin-right:4px}.advpub p.eat i{color:#167a3c}.advpub p.avoid i{color:#be1e1e}.advpub p.note{color:var(--muted);font-style:italic}
+.banner.offbar{background:#fff1d6;color:#7a4a00;border-color:transparent}
 .banner.instbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--accent-soft);color:var(--accent);border-color:transparent}
 .legal a{color:inherit;text-decoration:underline}
 .tkt{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}.tkt-h{display:flex;justify-content:space-between;gap:8px;align-items:center}.tkt p{margin:6px 0 0;white-space:pre-line}.tkt-r{margin-top:10px;background:var(--accent-soft);border-radius:10px;padding:10px 12px}.tkt-r p{margin:2px 0 0}
@@ -573,10 +574,21 @@ function errMsg(e) {
   if (c === "unauthenticated") return "You are logged out. Log in again.";
   return "Could not save. Check your internet and try again.";
 }
+/* ---------------- offline: writes are saved on this device first and uploaded when the internet returns ---------------- */
+// Firestore keeps the write on the device and sends it later, but its promise only finishes once the server confirms.
+// So when offline (or the server is slow) we stop waiting and treat the save as done.
+let queuedToast = 0;
+function waitSave(p) {
+  return Promise.race([p, new Promise(res => setTimeout(() => {
+    res("queued"); p.catch(() => {});
+    if (Date.now() - queuedToast > 20000) { queuedToast = Date.now(); toast(navigator.onLine === false ? "Saved on this device. It will upload when the internet is back." : "Saved. Still uploading…", "info"); }
+  }, navigator.onLine === false ? 350 : 9000))]);
+}
+const isOffline = () => navigator.onLine === false;
 async function put(path, data) {
   if (S.isStaff && S.staffRole === "viewer") { toast("You have view-only access. Ask the lab owner to change your role.", "warn"); return false; }
   if (!S.db) { toast("Database is not connected, so nothing can be saved.", "err"); return false; }
-  try { await S.db.doc(lp(path)).set(clean(data)); return true; }
+  try { await waitSave(S.db.doc(lp(path)).set(clean(data))); return true; }
   catch (e) {
     if (e && e.code === "unavailable") { try { await new Promise(r => setTimeout(r, 600 + Math.random()*600)); await S.db.doc(lp(path)).set(clean(data)); return true; } catch (e2) { e = e2; } }
     toast(errMsg(e), "err"); return false;
@@ -584,7 +596,7 @@ async function put(path, data) {
 }
 async function del(path) {
   if (!S.db) return false;
-  try { await S.db.doc(lp(path)).delete(); return true; } catch (e) { toast(errMsg(e), "err"); return false; }
+  try { await waitSave(S.db.doc(lp(path)).delete()); return true; } catch (e) { toast(errMsg(e), "err"); return false; }
 }
 function saveFile(filename, data) {
   try {
@@ -717,7 +729,12 @@ async function saveCaseWithRegNo(id, c) {
   } catch (e) {
     if (e && e.code === "permission-denied") { toast(errMsg(e), "err"); return false; }
     // Offline or busy: do not guess a number (that could repeat one). Ask to try again.
-    toast("Could not get a Reg No (check the internet). Nothing was saved. Please press Save again.", "err"); return false;
+    if (isOffline() || (e && (e.code === "unavailable" || e.code === "failed-precondition"))) {
+      // No internet: take the next number on this device. It is checked and reserved when the internet returns.
+      c.regNo = nextRegNo(); c.offlineReg = true;
+      try { await waitSave(S.db.doc(lp("cases/" + id)).set(clean({ ...c, serial: (S.cases.length || 0) + 1 }))); return true; } catch (e2) { toast(errMsg(e2), "err"); return false; }
+    }
+    toast("Could not get a Reg No. Nothing was saved. Please press Save again.", "err"); return false;
   }
 }
 const pname = p => [p.title, p.name].filter(Boolean).join(" ");
@@ -775,6 +792,27 @@ async function doInstall() {
 }
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; if (S.user) renderBanner(); });
 window.addEventListener("appinstalled", () => { deferredInstall = null; toast("App installed ✓"); renderBanner(); });
+/* ---- back online: upload queued work, then check Reg Nos that were taken offline ---- */
+async function fixOfflineRegs() {
+  if (!S.user || !S.db || isOffline()) return;
+  const mine = S.cases.filter(c => c.offlineReg);
+  for (const c of mine) {
+    try {
+      const clash = S.cases.some(x => x.id !== c.id && x.regNo === c.regNo && String(x.createdAt) <= String(c.createdAt));
+      if (clash) await reassignRegNo(c);                                   // another report already has this number: give this one a new one
+      else await S.db.runTransaction(async tx => { const r = S.db.doc(lp("regs/" + c.regNo)), s = await tx.get(r); if (s.exists && s.data().caseId !== c.id) throw new Error("taken"); tx.set(r, { caseId: c.id, at: new Date().toISOString() }); });
+      await S.db.doc(lp("cases/" + c.id)).update({ offlineReg: firebase.firestore.FieldValue.delete() });
+    } catch (e) { if (e && e.message === "taken") { try { await reassignRegNo(c); await S.db.doc(lp("cases/" + c.id)).update({ offlineReg: firebase.firestore.FieldValue.delete() }); } catch (x) {} } }
+  }
+}
+window.addEventListener("offline", () => { renderBanner(); });
+window.addEventListener("online", async () => {
+  if (!S.user || !S.db) return;
+  S.syncing = true; renderBanner();
+  try { await Promise.race([S.db.waitForPendingWrites(), new Promise((_, r) => setTimeout(r, 20000))]); toast("Back online. All offline work is uploaded ✓"); } catch (e) {}
+  S.syncing = false; renderBanner();
+  setTimeout(fixOfflineRegs, 2500);
+});
 if ("serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
 function renderBanner() {
@@ -794,8 +832,9 @@ function renderBanner() {
   if (!S.isAdmin && !S.isStaff && S.licState === "active" && isTrial() && S.status !== "loading") { const left = Math.max(1, Math.ceil((tsMs(S.license.validUntil) - Date.now()) / DAY)); trial = `<div class="banner trialbar"><span>🎁 <b>Free demo:</b> ${left} day${left === 1 ? "" : "s"} left. Subscribe now to keep using the software after the demo.</span><a class="btn sm" href="#activate">Subscribe</a></div>`; }
   if (S.isStaff && msg === "TRIAL_ENDED") msg = "";
   if (msg === "TRIAL_ENDED") { msg = ""; trial = `<div class="banner trialbar end"><span>⏰ <b>Your ${TRIAL_DAYS}-day free demo has ended.</b> Your data is safe. Choose a plan to continue adding patients.</span><a class="btn sm" href="#activate">Subscribe now</a></div>`; }
+  const off = isOffline() ? `<div class="banner offbar">📴 <b>You are offline.</b> You can keep working. Everything is saved on this device and uploads by itself when the internet returns. QR / online report links start working after that upload.</div>` : (S.syncing ? `<div class="banner instbar">🔄 Uploading your offline work…</div>` : "");
   const inst = canInstall() && !installHidden() && S.status === "ready" ? `<div class="banner instbar"><span>📲 <b>Install the app</b> on your ${/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) ? "phone" : "computer"} for one-tap access, like a normal app.</span><span class="actions" style="gap:8px"><button class="btn sm" id="instNow" type="button">Install</button><button class="btn ghost sm" id="instLater" type="button" aria-label="Hide for now">Not now</button></span></div>` : "";
-  $("#banner").innerHTML = notice + trial + inst + (msg ? `<div class="banner">${esc(msg)}</div>` : "");
+  $("#banner").innerHTML = off + notice + trial + inst + (msg ? `<div class="banner">${esc(msg)}</div>` : "");
   if ($("#instNow")) { $("#instNow").onclick = doInstall; $("#instLater").onclick = () => { try { localStorage.setItem("installHide", String(Date.now())); } catch (e) {} renderBanner(); }; }
   { const ni = $("#navInstall"); if (ni) ni.style.display = canInstall() ? "" : "none"; }
 }
@@ -1326,7 +1365,7 @@ views.case = {
         const b = S.db.batch();
         b.delete(S.db.doc(lp("cases/" + cw.id)));
         if (cw.shareId) b.delete(S.db.doc("reports/" + cw.shareId));
-        await b.commit();
+        await waitSave(b.commit());
         dirty = false; toast("Record deleted. Its online report link no longer works."); location.hash = "cases";
       } catch (e) { toast(errMsg(e), "err"); }
     };
@@ -1873,7 +1912,7 @@ views.tests = {
     $("#loadDefaults") && ($("#loadDefaults").onclick = async () => {
       const list = window.DEFAULT_TESTS || []; if (!list.length) { toast("default-tests.js is missing.", "err"); return; }
       $("#loadDefaults").disabled = true;
-      try { const b = S.db.batch(); list.forEach(t => { const { id, ...rest } = t; b.set(S.db.doc(lp("tests/" + id)), rest); }); await b.commit(); toast("Tests added. Check the rates before use."); }
+      try { const b = S.db.batch(); list.forEach(t => { const { id, ...rest } = t; b.set(S.db.doc(lp("tests/" + id)), rest); }); await waitSave(b.commit()); toast("Tests added. Check the rates before use."); }
       catch (e) { $("#loadDefaults").disabled = false; toast(errMsg(e), "err"); }
     });
     $$("tr[data-tid]").forEach(tr => { const go = () => location.hash = "test-" + tr.dataset.tid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
@@ -1887,7 +1926,7 @@ views.tests = {
         const b = S.db.batch();
         plan.upd.forEach(([cur, d]) => { const { id, price, code, ...std } = d; const { id: cid, ...rest } = cur; b.set(S.db.doc(lp("tests/" + cid)), clean({ ...rest, ...std, price: rest.price ?? price, code: rest.code || code })); });
         plan.add.forEach(d => { const { id, ...rest } = d; b.set(S.db.doc(lp("tests/" + id)), clean(rest)); });
-        await b.commit();
+        await waitSave(b.commit());
         successPop({ title: "Tests updated", msg: `${plan.upd.length} tests now have the correct normal ranges${plan.add.length ? ` and ${plan.add.length} new tests were added` : ""}. Please check the rates of the new tests.`, actions: [{ label: "OK", primary: true }] });
       } catch (e) { btn.disabled = false; toast(errMsg(e), "err"); }
     };
@@ -2283,7 +2322,7 @@ async function deductStock(cw) {
     const b = S.db.batch(), now = new Date().toISOString();
     ids.forEach(id => { b.update(S.db.doc(lp("items/" + id)), { usedTests: inc(use[id]) }); b.set(S.db.doc(lp("stocklog/" + newId())), { itemId: id, tests: use[id], date: today(), type: "report", regNo: cw.regNo || "", caseId: cw.id, createdAt: now }); });
     b.update(S.db.doc(lp("cases/" + cw.id)), { stockDone: true });
-    await b.commit(); cw.stockDone = true;
+    await waitSave(b.commit()); cw.stockDone = true;
     toast("Stock updated: " + ids.map(id => (S.items.find(x => x.id === id) || {}).name + " −" + use[id]).join(", "));
     const low = ids.map(id => S.items.find(x => x.id === id)).filter(it => it && itemLeft(it) - use[it.id] <= 0);
     if (low.length) setTimeout(() => toast("Out of stock: " + low.map(x => x.name).join(", ") + ". Add stock on the Stock / Kits page.", "warn"), 1800);
@@ -2385,7 +2424,7 @@ views.stock = {
     $$("[data-tab]").forEach(b => b.onclick = () => { stockUI.tab = b.dataset.tab; render(); });
     $("#k_cancel") && ($("#k_cancel").onclick = () => open(null));
     $$("#view .form input, #view .form select").forEach(i => i.addEventListener("input", () => dirty = true));
-    const batchGo = async (fn, msg) => { try { const b = S.db.batch(); fn(b); await b.commit(); dirty = false; stockUI.form = null; toast(msg); render(); } catch (e) { toast(errMsg(e), "err"); } };
+    const batchGo = async (fn, msg) => { try { const b = S.db.batch(); fn(b); await waitSave(b.commit()); dirty = false; stockUI.form = null; toast(msg); render(); } catch (e) { toast(errMsg(e), "err"); } };
     $("#k_save") && ($("#k_save").onclick = async () => {
       const name = $("#k_name").value.trim(), tpk = +$("#k_tpk").value, per = +$("#k_per").value || 1, min = Math.max(0, +$("#k_min").value || 0);
       const testIds = $$(".kitchk input:checked").map(x => x.value);
@@ -2444,7 +2483,7 @@ async function publishReport(cw, saveCase) {
     const L = S.lab || {}, lab = {}; PUB_KEYS.forEach(k => { if (L[k] !== undefined) lab[k] = L[k]; });
     const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: cw.patient || {}, remarks: cw.remarks || "", advice: cw.advice && ((cw.advice.on && String(cw.advice.text || "").trim()) || cw.advice.sum) ? { on: !!(cw.advice.on && String(cw.advice.text || "").trim()), sum: !!cw.advice.sum, text: cw.advice.on ? cw.advice.text : "" } : null,
       tests: (cw.tests || []).map(t => ({ name: t.name, code: t.code || "", category: t.category || "", method: t.method || "", note: t.note || "", params: pickRows(t.params) })).filter(t => t.params.length) };
-    await S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.labUid || S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() }));
+    await waitSave(S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.labUid || S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() })));
     return reportUrl(cw.shareId);
   } catch (e) { console.warn("publishReport", e); return ""; }
 }
@@ -3007,6 +3046,8 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   firebase.initializeApp(cfg);
   const auth = firebase.auth(), db = firebase.firestore();
   S.db = db;
+  // Keep a copy of the lab's data on this device so the website opens and works without internet.
+  try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
   if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
   db.doc("app/settings").onSnapshot(s => { S.app = s.exists ? s.data() : {}; applyTheme(); if (!dirty) render(); }, () => {});
@@ -3022,7 +3063,9 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     S.status = "loading"; render();
     // Staff members log in with their own account and work inside the lab owner's data.
     if (!S.isAdmin && user.email) {
+      const stKey = "staffmap:" + user.uid;
       try {
+        if (navigator.onLine === false) { const m = JSON.parse(localStorage.getItem(stKey) || "null"); if (m && m.ownerUid) { S.labUid = m.ownerUid; S.isStaff = true; S.staffRole = m.role || "staff"; S.staffLab = m.labName || ""; } throw new Error("offline"); }
         const em = user.email.toLowerCase(), lk = await db.doc("staffLinks/" + em).get();
         if (S.user !== user) return;
         if (lk.exists && lk.data().ownerUid && lk.data().ownerUid !== user.uid) {
@@ -3033,12 +3076,12 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
           }
           const sd = await db.doc("labs/" + lk.data().ownerUid + "/staff/" + em).get();
           if (S.user !== user) return;
-          if (sd.exists) { S.labUid = lk.data().ownerUid; S.isStaff = true; S.staffRole = sd.data().role || "staff"; S.staffLab = lk.data().labName || ""; render(); }
-        }
+          if (sd.exists) { S.labUid = lk.data().ownerUid; S.isStaff = true; S.staffRole = sd.data().role || "staff"; S.staffLab = lk.data().labName || ""; try { localStorage.setItem(stKey, JSON.stringify({ ownerUid: S.labUid, role: S.staffRole, labName: S.staffLab })); } catch (e) {} render(); }
+        } else { try { localStorage.removeItem(stKey); } catch (e) {} }
       } catch (e) {}
     }
     timer = setTimeout(() => { if (S.status === "loading") { S.status = "slow"; renderBanner(); } }, 10000);
-    const settle = (k, snap) => { if (!snap.metadata.fromCache) S.got[k] = true;
+    const settle = (k, snap) => { if (!snap.metadata.fromCache || navigator.onLine === false) S.got[k] = true;
       if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; } };
     const fail = e => { clearTimeout(timer); S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
     // Plan listener. If it fails once (e.g. the login token is still settling right after sign-up),
