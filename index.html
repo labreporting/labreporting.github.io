@@ -574,7 +574,7 @@ function errMsg(e) {
   if (c === "permission-denied") return "Your plan is not active, so changes can't be saved. Open Plan & Activation and enter an activation code.";
   if (c === "resource-exhausted") return "Firebase daily free limit reached. Try again tomorrow or upgrade the Firebase plan.";
   if (c === "unauthenticated") return "You are logged out. Log in again.";
-  return "Could not save. Check your internet and try again.";
+  return "Could not save" + (c ? " (" + c + ")" : "") + ". Check your internet and try again. If it keeps happening, open Help & Support > Check my connection.";
 }
 /* ---------------- offline: writes are saved on this device first and uploaded when the internet returns ---------------- */
 // Firestore keeps the write on the device and sends it later, but its promise only finishes once the server confirms.
@@ -586,7 +586,7 @@ function waitSave(p) {
     // Show a small "uploading" strip at the top (not a popup) until the server confirms.
     S.syncing = true; if (typeof renderBanner === "function") renderBanner();
     const done = () => { S.syncing = false; if (typeof renderBanner === "function") renderBanner(); };
-    p.then(done, done);
+    p.then(done, e => { done(); console.error("Save failed after delay:", e); toast("A save did not reach the server and was undone: " + errMsg(e), "err"); });
     if (Date.now() - queuedToast > 600000) { queuedToast = Date.now(); toast(navigator.onLine === false ? "Saved on this device. It will upload when the internet is back." : "Saved. Still uploading…", "info"); }
   }, navigator.onLine === false ? 350 : 9000))]);
 }
@@ -2370,6 +2370,10 @@ views.help = {
           <label for="h_msg">Your message *<textarea id="h_msg" rows="5" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
           <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, "Namaste, mujhe " + (S.app.appName || "Lab Reporting") + " me help chahiye. Lab: " + (S.lab.name || S.profile.labName || "")) || "#")}">WhatsApp us</a>` : ""}</div>
         </section>
+        <section class="card form"><h2>Check my connection</h2>
+          <p class="small muted" style="margin:-6px 0 0">If saving is slow, fails, or old data comes back after saving, press this. It tests your internet, plan and saving, and shows what is wrong.</p>
+          <div class="actions"><button class="btn ghost" id="h_diag" type="button">Check my connection</button></div><div id="h_diag_out" class="small" style="line-height:1.7"></div>
+        </section>
         <section class="card"><h2>Your messages</h2>
           ${T.length ? T.map(t => `<div class="tkt"><div class="tkt-h"><b>${esc(t.subject || "Message")}</b><span class="pill ${t.status === "resolved" ? "completed" : "pending"}">${t.status === "resolved" ? "Resolved" : t.reply ? "Replied" : "Open"}</span></div><div class="small muted">${esc(fmtDT(t.createdAt))}</div><p>${esc(t.message)}</p>${t.reply ? `<div class="tkt-r"><b>Reply from support</b><p>${esc(t.reply)}</p></div>` : ""}</div>`).join("") : `<div class="empty">No messages yet.</div>`}
         </section>
@@ -2377,6 +2381,17 @@ views.help = {
   },
   bind() {
     $$("#view textarea").forEach(i => i.addEventListener("input", () => dirty = true));
+    $("#h_diag") && ($("#h_diag").onclick = async () => {
+      const box = $("#h_diag_out"), lines = []; const show = () => box.innerHTML = lines.map(l => `<div>${esc(l)}</div>`).join("");
+      const step = async (name, fn) => { const t0 = Date.now(); try { const r = await Promise.race([fn(), new Promise((_, rj) => setTimeout(() => rj({ code: "timeout (more than 12 seconds)" }), 12000))]); lines.push("✅ " + name + " (" + (Date.now() - t0) + " ms)" + (r ? " - " + r : "")); } catch (e) { lines.push("❌ " + name + ": " + ((e && (e.code || e.message)) || e)); } show(); };
+      $("#h_diag").disabled = true; lines.push("Internet: " + (navigator.onLine ? "connected" : "OFFLINE")); lines.push("Logged in as: " + (S.user && S.user.email) + (S.isStaff ? " (staff)" : "")); show();
+      const base = S.labUid || S.user.uid;
+      await step("Read plan", async () => { const s = await S.db.doc("licenses/" + base).get({ source: "server" }); return s.exists ? "valid till " + new Date(s.data().validUntil && s.data().validUntil.toDate ? s.data().validUntil.toDate() : s.data().validUntil).toLocaleDateString("en-IN") + (s.data().suspended ? " (PAUSED)" : "") : "no plan found"; });
+      await step("Read your data from server", async () => { const s = await S.db.collection("labs/" + base + "/cases").limit(1).get({ source: "server" }); return "ok"; });
+      await step("Save a test record to server", async () => { await S.db.doc("labs/" + base + "/diag/ping").set({ at: new Date().toISOString() }); return "saved"; });
+      await step("Read it back", async () => { const s = await S.db.doc("labs/" + base + "/diag/ping").get({ source: "server" }); return s.exists ? "found" : "missing"; });
+      lines.push("If any line shows ❌, send this screen to the software team."); show(); $("#h_diag").disabled = false;
+    });
     $("#h_send").onclick = async () => {
       const msg = $("#h_msg").value.trim(); if (!msg) { toast("Write your message first.", "err"); return; }
       const b = $("#h_send"); b.disabled = true;
@@ -3219,7 +3234,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   // Keep a copy of the lab's data on this device so the website opens and works without internet.
   // Some networks / antivirus block Firestore's streaming connection; this lets it fall back to a slower but working method.
   try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
-  try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
+  try { db.enablePersistence({ synchronizeTabs: false }).catch(() => {}); } catch (e) {}
   if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; if (PUB.data && PUB.data.lab) { const l = PUB.data.lab; l.logo = safeImg(l.logo); l.sigPath = safeImg(l.sigPath); l.sigTech = safeImg(l.sigTech); } render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
   db.doc("app/settings").onSnapshot(s => { S.app = s.exists ? s.data() : {}; applyTheme(); if (!dirty) render(); }, () => {});
