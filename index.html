@@ -3109,6 +3109,8 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   const auth = firebase.auth(), db = firebase.firestore();
   S.db = db;
   // Keep a copy of the lab's data on this device so the website opens and works without internet.
+  // Some networks / antivirus block Firestore's streaming connection; this lets it fall back to a slower but working method.
+  try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
   try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
   if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
@@ -3146,7 +3148,11 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
       } catch (e) {}
     }
     timer = setTimeout(() => { if (S.status === "loading") { S.status = "slow"; renderBanner(); } }, 10000);
-    const settle = (k, snap) => { if (!snap.metadata.fromCache || navigator.onLine === false) S.got[k] = true;
+    const seen = {};
+    const readyCheck = () => { if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; renderBanner(); } };
+    // After 4 seconds, data already saved on this device is good enough to show (the server copy replaces it when it arrives).
+    setTimeout(() => { if (seen.cases && seen.tests && seen.lab) { S.got.cases = S.got.tests = S.got.lab = true; readyCheck(); if (S.status === "ready") render(); } }, 4000);
+    const settle = (k, snap) => { seen[k] = true; if (!snap.metadata.fromCache || navigator.onLine === false || snap.exists || snap.size > 0) S.got[k] = true;
       if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; } };
     const fail = e => { clearTimeout(timer); S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
     // Plan listener. If it fails once (e.g. the login token is still settling right after sign-up),
