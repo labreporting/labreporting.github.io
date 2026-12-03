@@ -1217,8 +1217,8 @@ views.case = {
           <button class="btn ghost" id="c_pdf2" title="Top and bottom left blank for your pre-printed letterhead paper">Report – without letterhead</button>
           <button class="btn ghost" id="c_bill">Download bill</button>
           <button class="btn ghost" id="c_lab" title="Sticker labels for sample tubes, with barcode">Print sample labels</button>
-          ${p.mobile && String(p.mobile).replace(/\D/g, "").length >= 10 ? `<button class="btn ghost" id="c_wa" type="button">WhatsApp patient</button>` : ""}
-          ${p.mobile && String(p.mobile).replace(/\D/g, "").length >= 10 ? `<button class="btn ghost" id="c_sms" type="button">SMS patient</button>` : ""}
+          <button class="btn ghost" id="c_wa" type="button">WhatsApp patient</button>
+          <button class="btn ghost" id="c_sms" type="button">SMS patient</button>
           <button class="btn ghost" id="c_link" type="button">Copy report link</button>
         </div>
       </div>
@@ -1336,7 +1336,7 @@ views.case = {
       if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase()) {
       await deductStock(cw); render();
       successPop({ title: "Report ready", msg: pname(p) + "  ·  Reg No " + cw.regNo + ". Download the report or send it to the patient.",
-        actions: [{ label: "Download report (with letterhead)", primary: true, fn: () => pdfWith(true) }, { label: "Without letterhead (pre-printed pad)", fn: () => pdfWith(false) }].concat($("#c_wa") ? [{ label: "Send on WhatsApp", fn: () => $("#c_wa") && $("#c_wa").click() }] : []).concat([{ label: "Close" }]) });
+        actions: [{ label: "Download report (with letterhead)", primary: true, fn: () => pdfWith(true) }, { label: "Without letterhead (pre-printed pad)", fn: () => pdfWith(false) }].concat([{ label: "Send on WhatsApp", fn: () => sendWA() }]).concat([{ label: "Close" }]) });
     } };
     $("#c_reopen") && ($("#c_reopen").onclick = async () => { cw.status = "pending"; if (await saveCase("Marked as pending")) render(); });
     const linkNow = async () => { if (dirty) { if (!(await saveCase())) return null; } const url = await publishReport(cw, saveCase); if (!url) toast("Online report link is off. Publish the latest Firestore rules (see README) to turn on QR links.", "warn"); return url; };
@@ -1344,17 +1344,31 @@ views.case = {
     $("#c_pdf").onclick = () => pdfWith(true);
     $("#c_pdf2").onclick = () => pdfWith(false);
     $("#c_link").onclick = async () => { const url = await linkNow(); if (!url) return; try { await navigator.clipboard.writeText(url); toast("Report link copied. Paste it in WhatsApp or SMS."); } catch (e) { prompt("Copy this report link:", url); } };
-    $("#c_wa") && ($("#c_wa").onclick = async () => {
-      const w = window.open("", "_blank");
-      const url = await linkNow();
-      const mob = String(p.mobile).replace(/\D/g, ""), m = money(cw);
-      const msg = "Namaste " + pname(p) + ", " + (S.lab.name || "hamari lab") + " mein aapki jaanch (" + (cw.tests || []).map(t => t.code || t.name).join(", ") + ") ki report " + (cw.status === "completed" ? "taiyaar hai" : "jaldi taiyaar hogi") + ". Reg No: " + cw.regNo + "." + (url ? "\nReport dekhein / download karein: " + url : "") + (m.due > 0 ? "\nBaaki rashi: Rs. " + m.due + "." : "") + (S.lab.phone ? "\nSampark: " + S.lab.phone : "");
-      const href = "https://wa.me/" + (mob.length === 10 ? "91" : "") + mob + "?text=" + encodeURIComponent(msg);
-      if (w) w.location.href = href; else location.href = href;
+    // Asks for the patient's 10 digit mobile number when it is missing, and saves it on the record.
+    const ensureMobile = () => new Promise(res => {
+      const have = String(cw.patient.mobile || "").replace(/\D/g, "").slice(-10);
+      if (have.length === 10) return res(have);
+      const m = $("#modal");
+      m.innerHTML = `<div class="mback"><div class="mbox pop" role="dialog" aria-modal="true"><h3>Patient's mobile number</h3><p class="small muted" style="margin:6px 0 12px">Enter the 10 digit WhatsApp / mobile number. It is saved on this patient.</p><input id="wa_num" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digit number" style="width:100%"><div class="actions" style="margin-top:14px"><button class="btn" id="wa_ok" type="button">Continue</button><button class="btn ghost" id="wa_no" type="button">Cancel</button></div></div></div>`;
+      const inp = $("#wa_num"); inp.focus();
+      const close = v => { m.innerHTML = ""; res(v); };
+      const go = async () => { const v = inp.value.replace(/\D/g, ""); if (v.length !== 10) { toast("Enter exactly 10 digits.", "err"); return; } cw.patient.mobile = v; await put("cases/" + cw.id, stripId(cw)); close(v); };
+      $("#wa_ok").onclick = go; $("#wa_no").onclick = () => close(null); inp.onkeydown = e => { if (e.key === "Enter") go(); };
     });
+    const sendWA = async () => {
+      const mob = await ensureMobile(); if (!mob) return;
+      const w = window.open("", "_blank");
+      const url = await linkNow(); const m = money(cw);
+      const msg = "Namaste " + pname(cw.patient) + ", " + (S.lab.name || "hamari lab") + " mein aapki jaanch (" + (cw.tests || []).map(t => t.code || t.name).join(", ") + ") ki report " + (cw.status === "completed" ? "taiyaar hai" : "jaldi taiyaar hogi") + ". Reg No: " + cw.regNo + "." + (url ? "\nReport dekhein / download karein: " + url : "") + (m.due > 0 ? "\nBaaki rashi: Rs. " + m.due + "." : "") + (S.lab.phone ? "\nSampark: " + S.lab.phone : "") + "\nDhanyavaad.";
+      const href = "https://wa.me/91" + mob + "?text=" + encodeURIComponent(msg);
+      if (w) w.location.href = href; else location.href = href;
+      toast("WhatsApp khul gaya. Message me report ka link hai. PDF file bhi bhejni ho to 📎 se attach karein.");
+    };
+    $("#c_wa") && ($("#c_wa").onclick = sendWA);
     $("#c_sms") && ($("#c_sms").onclick = async () => {
+      const mob = await ensureMobile(); if (!mob) return;
       const url = await linkNow(); if (url === null) return;
-      const mob = String(p.mobile).replace(/\D/g, "").slice(-10), m = money(cw);
+      const m = money(cw);
       const msg = "Dear " + pname(p) + ", your report from " + (S.lab.name || "our lab") + " (Reg " + cw.regNo + ") is " + (cw.status === "completed" ? "ready" : "being prepared") + "." + (url ? " View/download: " + url : "") + (m.due > 0 ? " Balance due: Rs " + m.due + "." : "");
       location.href = "sms:+91" + mob + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?") + "body=" + encodeURIComponent(msg);
     });
