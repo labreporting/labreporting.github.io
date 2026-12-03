@@ -1,6 +1,6 @@
 // Offline-capable service worker: the website opens and works without internet.
 const V = "lab-v1";
-const CORE = ["./", "index.html", "default-tests.js", "features.js", "advice.js", "logo.js", "codes.js", "firebase-config.js", "manifest.webmanifest", "favicon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const CORE = ["./", "index.html", "default-tests.js", "features.js", "advice.js", "logo.js", "codes.js", "firebase-config.js", "manifest.webmanifest", "dpa.html", "favicon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const LIBS = [
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js",

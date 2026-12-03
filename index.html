@@ -9,6 +9,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b6e78">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -469,7 +471,7 @@ tr.phead td{background:#f1f7f6;color:#0c4842;font-weight:800;font-size:.74rem;le
       <a href="#" id="navInstall" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/></svg><span>Install app</span></a>
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Lab Settings</span></a>
     </nav>
-    <div class="foot"><div id="planBox" class="small"></div><div class="small legal" style="margin-bottom:6px;opacity:.8"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="refund.html" target="_blank" rel="noopener">Refund</a></div><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
+    <div class="foot"><div id="planBox" class="small"></div><div class="small legal" style="margin-bottom:6px;opacity:.8"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="refund.html" target="_blank" rel="noopener">Refund</a> · <a href="dpa.html" target="_blank" rel="noopener">Data Agreement</a></div><div id="whoami"></div><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
   </aside>
   <main>
     <header class="topbar">
@@ -792,6 +794,16 @@ async function doInstall() {
 }
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; if (S.user) renderBanner(); });
 window.addEventListener("appinstalled", () => { deferredInstall = null; toast("App installed ✓"); renderBanner(); });
+/* ---- log out and remove this lab's data from the device (unless offline work is still waiting to upload) ---- */
+async function secureLogout() {
+  const db = S.db; let pending = false;
+  try { await Promise.race([db.waitForPendingWrites(), new Promise((_, r) => setTimeout(r, 2500))]); } catch (e) { pending = true; }
+  try { Object.keys(localStorage).filter(k => k.startsWith("staffmap:")).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  if (pending) { if (!(await confirmBox("Some offline work has not uploaded yet. If you log out now, it stays safe on this device and uploads when you log in again with internet. Log out?", "Log out"))) return; await firebase.auth().signOut(); return; }
+  await firebase.auth().signOut();
+  try { await db.terminate(); await db.clearPersistence(); } catch (e) {}
+  location.reload();
+}
 /* ---- back online: upload queued work, then check Reg Nos that were taken offline ---- */
 async function fixOfflineRegs() {
   if (!S.user || !S.db || isOffline()) return;
@@ -2849,10 +2861,11 @@ const loginView = {
           </div>
           <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
           <label for="sg_pass">Password (at least 6 characters)${pw("sg_pass", "new-password")}</label>
+          <label for="sg_agree" style="flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;font-weight:400"><input id="sg_agree" type="checkbox" required style="margin-top:3px"><span>I accept the <a href="terms.html" target="_blank" rel="noopener">Terms</a>, <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="dpa.html" target="_blank" rel="noopener">Data Processing Agreement</a>. I understand my lab is responsible for patient data and for the correctness of reports.</span></label>
           <button class="btn wide" type="submit" id="sg_btn">${demo ? "Start free demo" : "Create account"}</button>
         </form>
         <div class="auth-alt">Already have an account? <a href="#" id="toLogin">Log in</a></div>${help}
-        <div class="auth-help legal">By creating an account you agree to our <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. See also <a href="refund.html" target="_blank" rel="noopener">Refund Policy</a>.</div>
+        <div class="auth-help legal">By creating an account you agree to our <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. See also <a href="refund.html" target="_blank" rel="noopener">Refund Policy</a> and <a href="dpa.html" target="_blank" rel="noopener">Data Agreement</a>.</div>
       </div></section></div>`;
     return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
         <h1>Welcome back</h1><div class="sub">Log in to your lab account</div>
@@ -2866,7 +2879,7 @@ const loginView = {
         ${S.app.demoOn === false ? "" : `<button class="btn demo wide" type="button" id="toDemo"><b>Start 3-day free demo</b><small>No payment needed. Try every feature for ${TRIAL_DAYS} days.</small></button>`}
         ${(() => { let pl = []; try { pl = appPlans(); } catch (e) {} if (!pl.length) return ""; const m = Math.min(...pl.map(p => p.price / (p.days / 30))); return `<p class="small muted" style="text-align:center;margin:12px 0 0">Plans start at just <b>₹${Math.round(m)}/month</b> after the demo</p>`; })()}
         <div class="auth-alt">New lab? <a href="#" id="toSignup">Create an account</a></div>${help}
-        <div class="auth-help legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="refund.html" target="_blank" rel="noopener">Refund</a></div>
+        <div class="auth-help legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="refund.html" target="_blank" rel="noopener">Refund</a> · <a href="dpa.html" target="_blank" rel="noopener">Data Agreement</a></div>
       </div></section></div>`;
   },
   bind() {
@@ -2889,7 +2902,7 @@ const loginView = {
         const prof = { labName: $("#sg_lab").value.trim(), ownerName: $("#sg_owner").value.trim(), mobile: $("#sg_mobile").value.trim(), email: $("#sg_email").value.trim().toLowerCase() };
         try {
           const cred = await firebase.auth().createUserWithEmailAndPassword(prof.email, $("#sg_pass").value);
-          await S.db.doc("users/" + cred.user.uid).set({ ...prof, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+          await S.db.doc("users/" + cred.user.uid).set({ ...prof, consent: { terms: true, privacy: true, dpa: true, version: "2026-12" }, consentAt: firebase.firestore.FieldValue.serverTimestamp(), createdAt: firebase.firestore.FieldValue.serverTimestamp() });
           loginMode = "login";   // the 3-day demo starts automatically for a new account (see the plan listener)
         } catch (err) { $("#sg_btn").disabled = false; toast(authErr(err), "err"); }
       };
@@ -3051,7 +3064,10 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
   db.doc("app/settings").onSnapshot(s => { S.app = s.exists ? s.data() : {}; applyTheme(); if (!dirty) render(); }, () => {});
-  $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await auth.signOut(); };
+  $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await secureLogout(); };
+  // Auto logout after 30 minutes without use (protects patient data on shared computers).
+  let idleT; const bump = () => { clearTimeout(idleT); if (S.user) idleT = setTimeout(async () => { if (S.user && !dirty) { toast("Logged out after 30 minutes of no use."); await secureLogout(); } else bump(); }, 30 * 60 * 1000); };
+  ["click", "keydown", "touchstart", "mousemove"].forEach(ev => window.addEventListener(ev, bump, { passive: true })); bump();
   let unsubs = [], timer = null;
   auth.onAuthStateChanged(async user => {
     unsubs.forEach(u => u()); unsubs = []; clearTimeout(timer);
