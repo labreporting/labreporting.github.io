@@ -1479,6 +1479,16 @@ function mkDoc(opts) {
     return out;
   };
   doc.text = function (txt, x, y, o, ...rest) {
+    // A single line must never run outside its space: shrink it a little, and if it is still too long cut it with "...".
+    const lim0 = (o && o.maxWidth) || doc._fitMax || 0; doc._fitMax = 0;
+    if (lim0 && !Array.isArray(txt)) {
+      let s = String(txt); const fs0 = doc.getFontSize(); let fs1 = fs0;
+      while (doc.getTextWidth(s) > lim0 && fs1 > fs0 * 0.6) { fs1 -= fs0 * 0.04; doc.setFontSize(fs1); }
+      while (s.length > 1 && doc.getTextWidth(s) > lim0) s = s.slice(0, -2).trimEnd() + "\u2026";
+      if (/\u2026/.test(s) && !DEVA.test(s)) s = s.replace(/\u2026$/, "...");
+      const o2 = o ? { ...o } : o; if (o2) delete o2.maxWidth;
+      try { return doc.text(s, x, y, o2, ...rest); } finally { doc.setFontSize(fs0); }
+    }
     const lines = Array.isArray(txt) ? txt.map(String) : [String(txt)];
     if (!lines.some(l => DEVA.test(l)) || typeof x !== "number") return oText(txt, x, y, o, ...rest);
     o = o || {};
@@ -1531,12 +1541,12 @@ function drawLetterhead(doc, L, key, tabText) {
   const W = 210, M = 14, d = LH_DESIGNS[key], [r, g, b] = d.color;
   const name = L.name || "Your Lab Name", tag = L.tagline || DEFAULT_TAGLINE, svc = labServices(L).toUpperCase(), ini = (name.trim().charAt(0) || "L").toUpperCase();
   const contact = [L.phone && "Ph: " + L.phone, L.email].filter(Boolean).join("   |   ");
-  const fit = (size, maxW, font, style, txt) => { doc.setFont(font, style); let s = size; doc.setFontSize(s); while (doc.getTextWidth(txt || name) > maxW && s > 11) { s -= 0.5; doc.setFontSize(s); } };
+  const fit = (size, maxW, font, style, txt) => { doc.setFont(font, style); let s = size; doc.setFontSize(s); while (doc.getTextWidth(txt || name) > maxW && s > 8) { s -= 0.5; doc.setFontSize(s); } doc._fitMax = maxW; };
   const img = labLogo(L);
   const logo = (cx, cy, rad, bg, fg, square) => {
     if (img) { try { doc.setFillColor(255, 255, 255); doc.roundedRect(cx - rad - 1.2, cy - rad - 1.2, rad * 2 + 2.4, rad * 2 + 2.4, 2.5, 2.5, "F"); doc.addImage(img, imgFmt(img), cx - rad, cy - rad, rad * 2, rad * 2); return; } catch (e) { /* bad image: fall back to the initial */ } }
     doc.setFillColor(...bg); square ? doc.roundedRect(cx - rad, cy - rad, rad * 2, rad * 2, 3, 3, "F") : doc.circle(cx, cy, rad, "F"); doc.setTextColor(...fg); doc.setFont("helvetica", "bold"); doc.setFontSize(rad * 1.9); doc.text(ini, cx, cy + 0.3, { align: "center", baseline: "middle" }); };
-  const rightCol = (y0, color) => { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...color); const lines = (L.address ? doc.splitTextToSize(L.address, 68) : []).slice(0, L.phone && L.email ? 2 : 3); if (L.phone) lines.push("Ph: " + L.phone); if (L.email) lines.push(L.email); lines.slice(0, 4).forEach((ln, i) => doc.text(ln, W - M, y0 + i * 4.3, { align: "right" })); };
+  const rightCol = (y0, color) => { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...color); const all = L.address ? doc.splitTextToSize(String(L.address).replace(/\s*\n\s*/g, ", "), 68) : [], cap = L.phone && L.email ? 2 : 3, lines = all.slice(0, cap); if (all.length > cap) lines[cap - 1] = lines[cap - 1].replace(/[\s,]*$/, "") + "..."; if (L.phone) lines.push("Ph: " + L.phone); if (L.email) lines.push(L.email); lines.slice(0, 4).forEach((ln, i) => doc.text(ln, W - M, y0 + i * 4.3, { align: "right", maxWidth: 70 })); };
   const services = (y, color, maxW, size) => { if (!svc) return; doc.setFont("helvetica", "bold"); let s = size || 7.6; doc.setFontSize(s); while (doc.getTextWidth(svc) > maxW && s > 5.5) { s -= 0.2; doc.setFontSize(s); } doc.setTextColor(...color); doc.text(svc, W / 2, y, { align: "center" }); };
   doc.setLineWidth(0.3);
   if (key === "ribbon") {
@@ -1562,7 +1572,7 @@ function drawLetterhead(doc, L, key, tabText) {
     const line = [String(L.address || "").replace(/\s*\n\s*/g, ", "), L.phone ? "MO: " + L.phone : ""].filter(Boolean).join("  ").toUpperCase();
     doc.setFont("helvetica", "bold"); doc.setFontSize(8.2); doc.setTextColor(20, 30, 30);
     let fs = 8.2; while (doc.getTextWidth(line) > W - 2 * M - 30 && fs > 6) { fs -= 0.3; doc.setFontSize(fs); }
-    doc.text(line, W / 2, 35.4, { align: "center" });
+    doc.text(line, W / 2, 35.4, { align: "center", maxWidth: W - 2 * M - 30 });
     // REPORT tab
     doc.setFillColor(110, 205, 170); doc.rect(W / 2 - 11, 39.5, 22, 5, "F"); doc.triangle(W / 2 - 14, 39.5, W / 2 - 11, 39.5, W / 2 - 11, 44.5, "F"); doc.triangle(W / 2 + 14, 39.5, W / 2 + 11, 39.5, W / 2 + 11, 44.5, "F");
     doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.text(tabText || "REPORT", W / 2, 43.2, { align: "center" });
@@ -1584,16 +1594,16 @@ function drawLetterhead(doc, L, key, tabText) {
     doc.setFillColor(217, 130, 15); doc.rect(0, 38, W, 1.2, "F");
     if (svc) services(43.6, [r, g, b], W - 2 * M);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(r, g, b);
-    const addr = L.address ? doc.splitTextToSize(L.address.replace(/\s*\n\s*/g, ", "), W - 2 * M)[0] : "";
-    if (addr && contact) { doc.text(addr, W / 2, 31.6, { align: "center" }); doc.text(contact, W / 2, 35.6, { align: "center" }); }
-    else doc.text(addr || contact, W / 2, 33.6, { align: "center" });
+    const addr = L.address ? L.address.replace(/\s*\n\s*/g, ", ") : "", mw = W - 2 * M;
+    if (addr && contact) { doc.text(addr, W / 2, 31.6, { align: "center", maxWidth: mw }); doc.text(contact, W / 2, 35.6, { align: "center", maxWidth: mw }); }
+    else doc.text(addr || contact, W / 2, 33.6, { align: "center", maxWidth: mw });
   } else if (key === "elegant") {
     fit(24, 140, "times", "bold"); doc.setTextColor(r, g, b); doc.text(name, W / 2, 15, { align: "center" });
     let y = 15;
     doc.setFont("times", "italic"); doc.setFontSize(10.5); doc.setTextColor(80); y += 6.5; doc.text(tag, W / 2, y, { align: "center", maxWidth: 140 });
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(60);
-    if (L.address) { y += 5.5; doc.text(doc.splitTextToSize(L.address.replace(/\s*\n\s*/g, ", "), 140)[0], W / 2, y, { align: "center" }); }
-    if (contact) { y += 4.3; doc.text(contact, W / 2, y, { align: "center" }); }
+    if (L.address) { y += 5.5; doc.text(L.address.replace(/\s*\n\s*/g, ", "), W / 2, y, { align: "center", maxWidth: 150 }); }
+    if (contact) { y += 4.3; doc.text(contact, W / 2, y, { align: "center", maxWidth: 150 }); }
     const ry = 36.5, cx = W / 2;
     doc.setDrawColor(r, g, b); doc.setLineWidth(0.8); doc.line(M, ry, W - M, ry); doc.setLineWidth(0.25); doc.line(M, ry + 1.5, W - M, ry + 1.5);
     doc.setFillColor(255, 255, 255); doc.rect(cx - 5, ry - 2.5, 10, 5.5, "F");
@@ -1616,10 +1626,10 @@ function drawLetterFooter(doc, L, key, sign) {
   if (sign) {
     doc.setDrawColor(150); doc.setLineWidth(0.2); doc.line(M, H - 26, M + 52, H - 26); doc.line(W - M - 52, H - 26, W - M, H - 26);
     doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(30);
-    doc.text(L.technician || "Lab Technician", M, H - 21.5); doc.text(L.pathologist || "Pathologist", W - M, H - 21.5, { align: "right" });
+    doc.text(L.technician || "Lab Technician", M, H - 21.5, { maxWidth: 80 }); doc.text(L.pathologist || "Pathologist", W - M, H - 21.5, { align: "right", maxWidth: 80 });
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(100);
-    if (L.technicianQual) doc.text(L.technicianQual, M, H - 17.5);
-    if (L.pathologistQual) doc.text(L.pathologistQual, W - M, H - 17.5, { align: "right" });
+    if (L.technicianQual) doc.text(L.technicianQual, M, H - 17.5, { maxWidth: 80 });
+    if (L.pathologistQual) doc.text(L.pathologistQual, W - M, H - 17.5, { align: "right", maxWidth: 80 });
   }
   const note = L.footer || "This report is for the use of the referring doctor. Please correlate clinically.";
   if (key === "elegant") {
@@ -1639,7 +1649,7 @@ function pdfPatientBox(doc, c, W, M, y, rightRows) {
   doc.setFontSize(8.8);
   const draw = (rows, x) => rows.forEach((r, i) => {
     doc.setFont("helvetica", "normal"); doc.setTextColor(100); doc.text(r[0], x, y + 5.5 + i * 4.6);
-    doc.setFont("helvetica", "bold"); doc.setTextColor(25); doc.text(": " + String(r[1] || "-"), x + 25, y + 5.5 + i * 4.6);
+    doc.setFont("helvetica", "bold"); doc.setTextColor(25); doc.text(": " + String(r[1] || "-"), x + 25, y + 5.5 + i * 4.6, { maxWidth: x < W / 2 ? 58 : 56 });
   });
   draw(L1, M + 3); draw(rightRows, W / 2 + 6);
 }
