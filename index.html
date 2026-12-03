@@ -1457,6 +1457,50 @@ function patientHistory(c) {
 function stripId(o) { const c = clone(o); delete c.id; return c; }
 
 /* ---------------- PDF: report ---------------- */
+
+/* ---- Hindi (Devanagari) text in PDFs ----
+   jsPDF's built-in fonts cannot draw Hindi. So any text with Hindi letters is drawn by the browser (which shapes it
+   correctly) and placed in the PDF as a sharp picture; English text is left as normal PDF text. */
+const DEVA = /[ऀ-ॿ]/, DEVA_FONT = '"Noto Sans Devanagari","Nirmala UI","Mangal","Kohinoor Devanagari","Lohit Devanagari",sans-serif', PXMM = 11.8;
+const _dcv = document.createElement("canvas").getContext("2d");
+function devaMeasure(doc, s) {
+  const bold = /bold/i.test(doc.getFont().fontStyle || ""), mm = doc.getFontSize() * 0.3528;
+  _dcv.font = (bold ? "700 " : "400 ") + Math.round(mm * PXMM) + "px " + DEVA_FONT;
+  return _dcv.measureText(s).width / PXMM;                       // width in mm
+}
+function mkDoc(opts) {
+  const { jsPDF } = window.jspdf, doc = new jsPDF(opts);
+  const oText = doc.text.bind(doc), oSplit = doc.splitTextToSize.bind(doc), oWidth = doc.getTextWidth.bind(doc);
+  doc.getTextWidth = s => DEVA.test(String(s)) ? devaMeasure(doc, String(s)) : oWidth(s);
+  doc.splitTextToSize = (s, w, o) => {
+    if (!DEVA.test(String(s))) return oSplit(s, w, o);
+    const out = [];
+    String(s).split(/\r?\n/).forEach(par => { let line = ""; par.split(/\s+/).filter(Boolean).forEach(word => { const t = line ? line + " " + word : word; if (line && devaMeasure(doc, t) > w) { out.push(line); line = word; } else line = t; }); out.push(line); });
+    return out;
+  };
+  doc.text = function (txt, x, y, o, ...rest) {
+    const lines = Array.isArray(txt) ? txt.map(String) : [String(txt)];
+    if (!lines.some(l => DEVA.test(l)) || typeof x !== "number") return oText(txt, x, y, o, ...rest);
+    o = o || {};
+    const fs = doc.getFontSize(), mm = fs * 0.3528, pxs = Math.round(mm * PXMM), bold = /bold/i.test(doc.getFont().fontStyle || "");
+    const lh = mm * Math.max(1.4, doc.getLineHeightFactor ? doc.getLineHeightFactor() : 1.15);
+    let color = "#000000"; try { const c = doc.getTextColor(); if (typeof c === "string" && c[0] === "#") color = c; } catch (e) {}
+    lines.forEach((ln, i) => {
+      const yy = y + i * lh;
+      if (!DEVA.test(ln)) { oText(ln, x, yy, o, ...rest); return; }
+      _dcv.font = (bold ? "700 " : "400 ") + pxs + "px " + DEVA_FONT;
+      const wpx = Math.ceil(_dcv.measureText(ln).width) + 6, hpx = Math.ceil(pxs * 1.7), base = Math.round(pxs * 1.2);
+      const cv = document.createElement("canvas"); cv.width = wpx; cv.height = hpx;
+      const g = cv.getContext("2d"); g.font = _dcv.font; g.fillStyle = color; g.textBaseline = "alphabetic"; g.fillText(ln, 3, base);
+      const wmm = wpx / PXMM, hmm = hpx / PXMM, bmm = base / PXMM;
+      let left = x - 3 / PXMM; if (o.align === "center") left = x - wmm / 2; else if (o.align === "right") left = x - wmm + 3 / PXMM;
+      const topY = o.baseline === "top" || o.baseline === "hanging" ? yy - (bmm - mm * 0.85) : o.baseline === "middle" ? yy - bmm + mm * 0.35 : yy - bmm;
+      doc.addImage(cv.toDataURL("image/png"), "PNG", left, topY, wmm, hmm);
+    });
+    return doc;
+  };
+  return doc;
+}
 function pdfReady() { if (!window.jspdf || !window.jspdf.jsPDF) { toast("PDF tools didn't load. Check your internet and reload the page.", "err"); return false; } return true; }
 /* ---------- 4 built-in letterhead designs (for printing on plain A4 paper) ---------- */
 const LH_DESIGNS = {
@@ -1609,7 +1653,7 @@ function pdfLayout(L) {
 const defaultWithLH = L => L.letterhead === false;
 function makeReportPDF(c, withLH, Lx, url) {
   if (!pdfReady()) return;
-  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = mkDoc({ unit: "mm", format: "a4" });
   const L = Lx || S.lab || {};
   if (withLH === undefined) withLH = defaultWithLH(L);
   const key = lhDesign(L);
@@ -1920,7 +1964,7 @@ function makeLabelPDF(c) {
   const groups = {};
   (c.tests || []).forEach(t => { const st = (S.tests.find(x => x.id === t.testId) || {}).sample || t.sample || "Sample"; (groups[st] = groups[st] || []).push(t.code || t.name); });
   const keys = Object.keys(groups); if (!keys.length) keys.push("Sample");
-  const W = 50, H = 25, doc = new jsPDF({ unit: "mm", format: [W, H], orientation: "landscape" });
+  const W = 50, H = 25, doc = mkDoc({ unit: "mm", format: [W, H], orientation: "landscape" });
   let bars = null; try { bars = window.code128 ? window.code128(String(c.regNo || c.id || "")).widths : null; } catch (e) { }
   keys.forEach((k, i) => {
     if (i) doc.addPage([W, H], "landscape");
@@ -1938,7 +1982,7 @@ function makeLabelPDF(c) {
 
 function makeBillPDF(c, withLH) {
   if (!pdfReady()) return;
-  const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = mkDoc({ unit: "mm", format: "a4" });
   const W = 210, H = 297, M = 14, L = S.lab || {}, m = money(c);
   if (withLH === undefined) withLH = defaultWithLH(L);
   const key = lhDesign(L), pre = pdfLayout(L);
