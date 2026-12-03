@@ -2,7 +2,7 @@
 // Loaded automatically for a new lab, and by "Update standard tests" on the Tests & Rates page.
 // Rates are examples only — each lab sets its own rate; updating never changes a lab's rates.
 // Every lab should still check ranges against its own analyser / kit insert.
-window.STD_TESTS_VER = 4;   // raise when ranges/parameters change, so labs see "Update standard tests"
+window.STD_TESTS_VER = 5;   // raise when ranges/parameters change, so labs see "Update standard tests"
 (function () {
   // n = number result: (name, unit, low, high, lowFemale, highFemale, referenceText)
   const n = (name, unit = "", low = "", high = "", lowF = "", highF = "", ref = "") => ({ name, unit, low: String(low), high: String(high), lowF: String(lowF), highF: String(highF), ref });
@@ -154,7 +154,7 @@ window.STD_TESTS_VER = 4;   // raise when ranges/parameters change, so labs see 
 
     /* ---------- SEROLOGY ---------- */
     t("widal", "Widal Test (Slide)", SER, 150, "WIDAL", "Serum", "Slide agglutination", [
-      x("S. Typhi O", "< 1:80", TITRE), x("S. Typhi H", "< 1:160", TITRE), x("S. Paratyphi AH", "< 1:80", TITRE), x("S. Paratyphi BH", "< 1:80", TITRE)],
+      x("S. Typhi O", "< 1:80", TITRE), x("S. Typhi H", "< 1:160", TITRE), x("S. Paratyphi AH", "< 1:80", TITRE), x("S. Paratyphi BH", "< 1:80", TITRE), x("Interpretation", "Negative", PN)],
       "Titres of 1:160 and above for O antigen are significant. A rising titre on repeat test is more meaningful."),
     t("typhidot", "Typhi Dot (IgM / IgG)", SER, 400, "TYPHI", "Serum", "Rapid card", [x("Typhoid IgM", "Negative", PN), x("Typhoid IgG", "Negative", PN)]),
     t("crp", "CRP (Quantitative)", SER, 350, "CRP", "Serum", "Turbidimetry", [n("C-Reactive Protein", "mg/L", 0, 6, "", "", "< 6")]),

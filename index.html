@@ -1216,6 +1216,8 @@ views.case = {
     const c = S.cases.find(x => x.id === id);
     if (!c) return S.got.cases ? `<div class="card empty">This patient record was not found. It may have been deleted. <a href="#cases">Back to list</a></div>` : `<div class="card empty">Loading…</div>`;
     cw = clone(c);
+    // Titre tests (Widal etc.) get an "Interpretation" line so the overall Positive / Negative can be given after the titres.
+    (cw.tests || []).forEach(t => { const ps = t.params || []; if (ps.some(x => /^<\s*1\s*:\s*\d+/.test(String(x.ref || "").trim())) && !ps.some(x => /^interpretation$/i.test(x.name))) ps.push({ name: "Interpretation", unit: "", low: "", high: "", lowF: "", highF: "", ref: "Negative", options: "Negative, Positive", value: "" }); });
     const p = cw.patient || {}, m = money(cw);
     const g = p.gender;
     const prevCases = patientHistory(cw);
