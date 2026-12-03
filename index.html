@@ -794,6 +794,7 @@ async function doInstall() {
 }
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferredInstall = e; if (S.user) renderBanner(); });
 window.addEventListener("appinstalled", () => { deferredInstall = null; toast("App installed ✓"); renderBanner(); });
+window.addEventListener("beforeunload", e => { if (typeof dirty !== "undefined" && dirty) { e.preventDefault(); e.returnValue = ""; } });
 /* ---- log out and remove this lab's data from the device (unless offline work is still waiting to upload) ---- */
 async function secureLogout() {
   const db = S.db; let pending = false;
@@ -1079,6 +1080,9 @@ function renderBill() {
 async function saveReg(goResults) {
   const name = $("#r_name").value.trim(), age = $("#r_age").value.trim();
   if (!name || age === "") { toast("Enter the patient's name and age.", "err"); return; }
+  if (!/^\d{1,3}(\.\d+)?$/.test(age) || +age > 120) { toast("Check the age. It looks wrong.", "err"); return; }
+  const mob = $("#r_mobile").value.replace(/\D/g, "");
+  if (mob && mob.length < 10) { toast("Mobile number must be 10 digits (or leave it empty).", "err"); return; }
   const b = calcReg();
   if (!b.tests.length && !b.pkgs.length) { toast("Select at least one test or package.", "err"); return; }
   if (b.paid > b.net) { toast("Paid amount is more than the net amount.", "err"); return; }
@@ -1311,9 +1315,18 @@ views.case = {
       $("#c_adv").oninput = e => { adv().text = e.target.value; dirty = true; };
       $("#c_advgen").onclick = async () => { if (String(cw.advice.text || "").trim() && !(await confirmBox("Replace the text with new advice written from the current results? Your edits will be lost.", "Replace"))) return; gen(); };
     }
+    clearInterval(S.autoT); S.autoT = setInterval(async () => { if (dirty && cw && !isOffline() && location.hash.indexOf("case") >= 0 && cw.status !== "completed") { if (await put("cases/" + cw.id, stripId(cw))) { dirty = false; toast("Draft auto-saved"); } } }, 45000);
     const saveCase = async (msg) => { const ok = await put("cases/" + cw.id, stripId(cw)); if (ok) { dirty = false; if (msg) toast(msg); } return ok; };
     $("#c_save") && ($("#c_save").onclick = () => saveCase("Draft saved"));
-    $("#c_done").onclick = async () => { if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase()) {
+    $("#c_done").onclick = async () => {
+      if (cw.status !== "completed") {
+        const blank = []; (cw.tests || []).forEach(t => (t.params || []).forEach(pr => { if (!isHead(pr) && !isLocked(pr) && !String(pr.value ?? "").trim()) blank.push(t.name + " – " + pr.name); }));
+        const warn = [];
+        if (blank.length) warn.push(blank.length + " result(s) are still empty:\n" + blank.slice(0, 6).join("\n") + (blank.length > 6 ? "\n…and " + (blank.length - 6) + " more" : ""));
+        if (!(S.lab && S.lab.pathologist)) warn.push("Pathologist name is not set (Settings > Signatures). It will be missing on the report.");
+        if (warn.length && !(await confirmBox(warn.join("\n\n") + "\n\nMark the report ready anyway?", "Mark ready"))) return;
+      }
+      if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase()) {
       await deductStock(cw); render();
       successPop({ title: "Report ready", msg: pname(p) + "  ·  Reg No " + cw.regNo + ". Download the report or send it to the patient.",
         actions: [{ label: "Download report (with letterhead)", primary: true, fn: () => pdfWith(true) }, { label: "Without letterhead (pre-printed pad)", fn: () => pdfWith(false) }].concat($("#c_wa") ? [{ label: "Send on WhatsApp", fn: () => $("#c_wa") && $("#c_wa").click() }] : []).concat([{ label: "Close" }]) });
