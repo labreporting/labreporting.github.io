@@ -581,9 +581,18 @@ function loginHtml() {
     </div></section></div>`;
 }
 /* ---------------- authenticator (TOTP 2-step login) ---------------- */
-let _authMod;
-const authMod = () => _authMod || (_authMod = import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"));
-const authD = () => S.auth._delegate || S.auth;
+// The authenticator uses its own copy of the Firebase login module, set up under the same app name,
+// so it shares the logged-in user with the rest of this page (mixing the two copies directly does not work).
+let _core;
+function mfaCore() {
+  return _core || (_core = (async () => {
+    const V = "https://www.gstatic.com/firebasejs/10.12.2/";
+    const [ap, m] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-auth.js")]);
+    const app = ap.initializeApp(window.FIREBASE_CONFIG, "admin-console");
+    const auth = m.getAuth(app); await auth.authStateReady();
+    return { m, auth };
+  })().catch(e => { _core = null; throw e; }));
+}
 // Asks for the 6-digit code from the authenticator app. Resolves with the code, or null if cancelled.
 function askCode(msg) {
   return new Promise(res => {
@@ -603,24 +612,24 @@ function askCode(msg) {
     w.querySelector("#mf_ok").onclick = () => { if (i.value.length === 6) done(i.value); else toast("Type all 6 digits.", "err"); };
   });
 }
-// Runs a sign-in. If the account has an authenticator, asks for the code too (up to 5 tries).
-async function mfaSignIn(doSignIn) {
-  let m; try { m = await authMod(); } catch (e) { m = null; }
-  if (!m) { await S.auth.signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); return true; }
-  try { await doSignIn(m, authD()); return true; }
-  catch (err) {
-    if (err.code !== "auth/multi-factor-auth-required") throw err;
-    const resolver = m.getMultiFactorResolver(authD(), err);
-    const hint = resolver.hints.find(h => h.factorId === "totp");
-    if (!hint) { const e = new Error("This account uses a 2-step method that this page does not support."); e.code = "x/unsupported"; throw e; }
-    for (let t = 0; t < 5; t++) {
-      const code = await askCode(t ? "That code was wrong or expired. Try the new code." : "");
-      if (!code) { const e = new Error("cancelled"); e.code = "x/cancelled"; throw e; }
-      try { await resolver.resolveSignIn(m.TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code)); return true; }
-      catch (e2) { if (e2.code !== "auth/invalid-verification-code") throw e2; }
-    }
-    const e = new Error("Too many wrong codes. Log in again."); e.code = "x/toomany"; throw e;
+// Email + password login. If the account has an authenticator, asks for the code too (up to 5 tries).
+async function mfaSignIn() {
+  const email = $("#lg_email").value.trim(), pass = $("#lg_pass").value;
+  try { await S.auth.signInWithEmailAndPassword(email, pass); return; }
+  catch (err) { if (err.code !== "auth/multi-factor-auth-required") throw err; }
+  const { m, auth } = await mfaCore();
+  let resolver;
+  try { await m.signInWithEmailAndPassword(auth, email, pass); location.reload(); return new Promise(() => {}); }
+  catch (err) { if (err.code !== "auth/multi-factor-auth-required") throw err; resolver = m.getMultiFactorResolver(auth, err); }
+  const hint = resolver.hints.find(h => h.factorId === "totp");
+  if (!hint) { const e = new Error("This account uses a 2-step method that this page does not support."); e.code = "x/unsupported"; throw e; }
+  for (let t = 0; t < 5; t++) {
+    const code = await askCode(t ? "That code was wrong or expired. Try the new code." : "");
+    if (!code) { const e = new Error("cancelled"); e.code = "x/cancelled"; throw e; }
+    try { await resolver.resolveSignIn(m.TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code)); location.reload(); return new Promise(() => {}); }
+    catch (e2) { if (e2.code !== "auth/invalid-verification-code") throw e2; }
   }
+  const e = new Error("Too many wrong codes. Log in again."); e.code = "x/toomany"; throw e;
 }
 function qrSvg(text) {
   const q = window.makeQR(text, "M"), n = q.n; let d = "";
@@ -633,9 +642,10 @@ async function mfaPaint() {
   catch (e) { box.innerHTML = `<h2 style="margin:0 0 6px;font-size:18px">Authenticator (2-step login)</h2><p class="small" style="color:#b91c1c;margin:0 0 8px">Could not load: ${esc(e.message || e.code || "unknown error")}</p><button class="btn ghost" id="mfa_retry" type="button" style="border:1px solid #c5d3d7">Try again</button>`; const r = $("#mfa_retry"); if (r) r.onclick = mfaPaint; }
 }
 async function mfaPaint2(box) {
-  let m; try { m = await authMod(); } catch (e) { throw new Error("security module did not load (check internet, then reload with Ctrl+Shift+R)"); }
-  const u = authD().currentUser; if (!u) throw new Error("not logged in, please log in again");
-  let f; try { f = m.multiFactor(u).enrolledFactors.filter(x => x.factorId === "totp"); } catch (e) { throw new Error("step=read-status " + (e.code || "") + " " + (e.message || "") + " | keys=" + Object.keys(m).filter(k => /multi|totp/i.test(k)).join(",")); }
+  let core; try { core = await mfaCore(); } catch (e) { throw new Error("security module did not load (check internet, then reload with Ctrl+Shift+R)"); }
+  const m = core.m, u = core.auth.currentUser;
+  if (!u) throw new Error("please log out, log in again, then open this page");
+  let f; try { f = m.multiFactor(u).enrolledFactors.filter(x => x.factorId === "totp"); } catch (e) { throw new Error("step=read-status " + (e.code || "") + " " + (e.message || "")); }
   S.mfaOn = f.length > 0;
   if (f.length) {
     box.innerHTML = `<h2 style="margin:0 0 4px;font-size:18px">Authenticator (2-step login)</h2>
@@ -688,7 +698,7 @@ function bindLogin() {
   };
   $("#loginForm").onsubmit = async e => {
     e.preventDefault(); $("#lg_btn").disabled = true;
-    try { await mfaSignIn((m, au) => m.signInWithEmailAndPassword(au, $("#lg_email").value.trim(), $("#lg_pass").value)); }
+    try { await mfaSignIn(); }
     catch (err) { $("#lg_btn").disabled = false; loginErr(err); }
   };
 }
@@ -1135,7 +1145,7 @@ render();
     if (!user) { S.status = "login"; render(); return; }
     if (!admins.includes(String(user.email || "").toLowerCase())) { toast("This account is not an admin. Lab owners should use the lab website.", "err"); await auth.signOut(); return; }
     S.status = "loading"; render();
-    authMod().then(m => { if (!m.multiFactor(authD().currentUser).enrolledFactors.length) setTimeout(() => toast("Secure your admin login: turn on Authenticator in Software Settings.", "warn"), 2500); }).catch(() => {});
+    mfaCore().then(({ m, auth }) => { const u = auth.currentUser; if (u && !m.multiFactor(u).enrolledFactors.length) setTimeout(() => toast("Secure your admin login: turn on Authenticator in Software Settings.", "warn"), 2500); }).catch(() => {});
     const fail = e => { S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
     const ready = () => { if (S.status === "loading") S.status = "ready"; onData(); };
     unsubs.push(db.collection("codes").orderBy("createdAt", "desc").limit(1000).onSnapshot(s => { S.codes = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, fail));
