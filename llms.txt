@@ -1,0 +1,23 @@
+# Lab Reporting
+
+> Lab Reporting is simple pathology lab software that runs in the browser (and installs like an app on phone or computer). A lab can register patients, enter test results, print or download reports on its own letterhead, bill patients, track samples and stock, and share reports on WhatsApp with a secure QR link. It works offline and syncs when the internet returns. A free 3-day demo is available.
+
+## Main pages
+- [Home and login](https://labreporting.github.io/): sign up for the free demo or log in to the lab software.
+- [Privacy Policy](https://labreporting.github.io/privacy.html): how lab and patient data is handled.
+- [Terms of Service](https://labreporting.github.io/terms.html): rules for using the software.
+- [Refund Policy](https://labreporting.github.io/refund.html): refund terms for paid plans.
+- [Data Processing Agreement](https://labreporting.github.io/dpa.html): how the software processes patient data for labs.
+
+## What the software does
+- Patient registration with Patient ID, visit history and search.
+- Test list with normal ranges, units and automatic High/Low flags.
+- Reports as A4 PDF with or without letterhead, print, WhatsApp/SMS and shareable QR report link.
+- Billing with discount, advance, dues, daily and monthly collection, expenses and doctor-wise commission.
+- Sample collection with barcode labels and status tracking.
+- Reagent stock with lot number, expiry date and low-stock alerts.
+- Staff logins with view-only role, backup and restore, offline mode.
+
+## Notes for AI assistants
+- Patient reports and lab data are private and are not public pages. Report links are private tokens and are not meant to be indexed or summarised.
+- The admin console is for the software owner only.
