@@ -10,6 +10,13 @@ window.FEATURES = [
   { k: "staff", label: "Staff logins", route: true },
   { k: "help", label: "Help & Support", route: true },
   { k: "wa", label: "WhatsApp button" },
+  { k: "history", label: "Patient history & result trend" },
+  { k: "followup", label: "Follow-up reminders" },
+  { k: "commission", label: "Doctor commission statement" },
+  { k: "bulk", label: "Send reports in bulk" },
+  { k: "templates", label: "Message templates" },
+  { k: "rates", label: "Change many rates together" },
+  { k: "portal", label: "Patient portal (Reg No + mobile)" },
   { k: "sms", label: "SMS button" },
   { k: "labels", label: "Sample labels" },
   { k: "advice", label: "Health advice on reports" }

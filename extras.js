@@ -84,6 +84,7 @@
     const hist = historyCases(cw), c = cw;
     const names = []; [c].concat(hist).forEach(x => (x.tests || []).forEach(t => (t.params || []).forEach(p => { if (!p.head && isNum(p.value) && !names.includes(p.name)) names.push(p.name); })));
     const rec = c.recallAt ? `<span class="pill pending">Reminder on ${esc2(fmtDate(c.recallAt))}</span>` : "";
+    if (!featOn("history") && !featOn("followup")) return base + `<section class="card" id="xtraCard" style="margin-top:16px"><div id="critBox"></div></section>`;
     const card = `<section class="card form" id="xtraCard" style="margin-top:16px">
       <h2>History &amp; follow-up</h2>
       <div id="critBox"></div>
@@ -121,7 +122,7 @@
   function recallDue() { const lim = addMonthsDays(7); return S.cases.filter(c => c.recallAt && !c.recallDone && c.recallAt <= lim).sort((a, b) => a.recallAt.localeCompare(b.recallAt)); }
   function addMonthsDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
   views.dashboard.html = function () {
-    const base = dashHtml0.call(views.dashboard), l = recallDue(); if (!l.length) return base;
+    const base = dashHtml0.call(views.dashboard), l = featOn("followup") ? recallDue() : []; if (!l.length) return base;
     const card = `<section class="card" style="margin-top:16px"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">🔔 Follow-ups due</h2><span class="pill pending">${l.length}</span></div>
       <div class="tbl-wrap"><table><tbody>${l.slice(0, 8).map(c => `<tr><td><b>${esc2(pname(c.patient))}</b><div class="small muted">${esc2((c.tests || []).map(t => t.code || t.name).join(", "))}</div></td><td class="small">${esc2(fmtDate(c.recallAt))}${c.recallAt < today() ? ' <span class="pill due">Overdue</span>' : ""}</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" data-rwa="${esc2(c.id)}" type="button">WhatsApp reminder</button> <button class="btn ghost sm" data-rok="${esc2(c.id)}" type="button">Done</button></td></tr>`).join("")}</tbody></table></div></section>`;
     return base + card;
@@ -152,7 +153,7 @@
     return rows;
   };
   views.doctors.html = function () {
-    const base = docHtml0.call(views.doctors), rows = cmRows(), tot = rows.reduce((a, r) => a + r.com, 0);
+    const base = docHtml0.call(views.doctors); if (!featOn("commission")) return base; const rows = cmRows(), tot = rows.reduce((a, r) => a + r.com, 0);
     const card = `<section class="card" style="margin-top:16px"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">Commission statement</h2><div class="actions"><input type="month" id="cm_m" value="${esc2(cmMonth)}" style="max-width:170px" aria-label="Month"><button class="btn ghost sm" id="cm_csv" type="button">Download CSV</button></div></div>
       ${rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Doctor</th><th class="num">Patients</th><th class="num">Business</th><th class="num">%</th><th class="num">Commission</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc2(r.d.name)}</b></td><td class="num">${r.n}</td><td class="num">${inr(r.biz)}</td><td class="num">${r.pct}%</td><td class="num"><b>${inr(r.com)}</b></td><td style="text-align:right">${r.com > 0 && mob10(r.d.mobile).length === 10 ? `<button class="btn ghost sm" data-cmwa="${esc2(r.d.id)}" type="button">Send on WhatsApp</button>` : ""}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="4"><b>Total commission</b></td><td class="num"><b>${inr(tot)}</b></td><td></td></tr></tfoot></table></div>` : `<div class="empty">Add doctors above to see their commission.</div>`}</section>`;
     return base + card;
@@ -176,7 +177,7 @@
   const casesBind0 = views.cases.bind;
   views.cases.bind = function (a) {
     casesBind0.call(views.cases, a);
-    const top = document.querySelector("#view .top"); if (!top || document.getElementById("bulkBtn")) return;
+    const top = document.querySelector("#view .top"); if (!top || document.getElementById("bulkBtn") || !(featOn("bulk") || S.isAdmin)) return;
     const b = document.createElement("button"); b.className = "btn ghost"; b.id = "bulkBtn"; b.type = "button"; b.textContent = "Send reports in bulk";
     top.insertBefore(b, top.lastElementChild && top.lastElementChild.tagName === "A" ? top.lastElementChild : null);
     b.onclick = () => openBulk();
@@ -200,6 +201,7 @@
   /* ================= settings: message templates + portal link ================= */
   const setHtml0 = views.settings.html, setBind0 = views.settings.bind;
   views.settings.html = function () {
+    if (!featOn("templates") && !featOn("portal")) return setHtml0.call(views.settings);
     const base = setHtml0.call(views.settings), L = S.lab || {}, uid = S.labUid || (S.user && S.user.uid) || "";
     const portal = location.origin + location.pathname.replace(/[^/]*$/, "") + "?p=" + encodeURIComponent(uid);
     const card = `<section class="card form" style="max-width:760px;margin-top:16px" id="tplCard">
@@ -230,7 +232,7 @@
   /* ================= change all rates (Tests & Rates) ================= */
   const testsHtml0 = views.tests.html, testsBind0 = views.tests.bind;
   views.tests.html = function () {
-    const base = testsHtml0.call(views.tests); if (!S.tests.length) return base;
+    const base = testsHtml0.call(views.tests); if (!S.tests.length || !featOn("rates")) return base;
     const cats = [...new Set(S.tests.map(t => t.category || "Other"))];
     const card = `<section class="card form" style="margin-top:16px" id="rateCard"><h2>Change many rates together</h2>
       <p class="small muted" style="margin:-6px 0 0">Raise or lower the rates of many tests in one step. You see the result first and nothing changes until you confirm.</p>
@@ -324,7 +326,7 @@
     const url = await pub0(c, saveFn);
     try {
       const mb = mob10(c.patient && c.patient.mobile);
-      if (url && c.shareId && mb.length === 10 && c.regNo && S.db && S.user) {
+      if (url && c.shareId && mb.length === 10 && c.regNo && S.db && S.user && featOn("portal")) {
         const owner = S.labUid || S.user.uid, key = await portalKey(owner, c.regNo, mb);
         await waitSave(S.db.doc("portal/" + key).set({ owner, shareId: c.shareId, updatedAt: new Date().toISOString() }));
       }
@@ -341,6 +343,7 @@
       <div class="actions" style="margin-top:14px"><button class="btn wide" id="pt_go" type="button">Show my report</button></div>
       <p class="small muted" id="pt_msg" style="margin-top:10px"></p></div></div>`;
     const msg = document.getElementById("pt_msg");
+    if ((S.app.features || {}).portal === false) { document.getElementById("pt_go").disabled = true; msg.textContent = "This service is not available right now. Please ask the lab for your report."; }
     document.getElementById("pt_mob").addEventListener("input", e => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); });
     document.getElementById("pt_go").onclick = async () => {
       const reg = document.getElementById("pt_reg").value.trim(), mb = document.getElementById("pt_mob").value.replace(/\D/g, "");
