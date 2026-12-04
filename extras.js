@@ -1,0 +1,362 @@
+/* Extra features for the lab website (loaded after the main page script):
+   patient history + trend, follow-up reminders, critical-value alert, doctor commission statement,
+   bulk send, message templates, change all rates, daily closing, patient portal. */
+(function () {
+  "use strict";
+  const g = window;
+  if (typeof views === "undefined" || typeof S === "undefined") return;
+
+  const esc2 = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const mob10 = v => String(v || "").replace(/\D/g, "").slice(-10);
+  const isNum = v => v !== null && v !== undefined && String(v).trim() !== "" && isFinite(Number(v));
+
+  /* ================= message templates (WhatsApp / SMS) ================= */
+  const DEF_WA = "Namaste {name}, {lab} mein aapki jaanch ({tests}) ki report {status}. Reg No: {regno}.\nReport dekhein / download karein: {link}{due}\nSampark: {phone}\nDhanyavaad.";
+  const DEF_SMS = "Dear {name}, your report from {lab} (Reg {regno}) is {status}. View/download: {link}{due}";
+  const DEF_RECALL = "Namaste {name}, {lab} ki taraf se yaad dila rahe hain ki aapki jaanch ({tests}) dobara karane ka samay ho gaya hai. Kripya lab aayein. Sampark: {phone}";
+  g.fillTpl = function (kind, c, url) {
+    const L = S.lab || {}, m = money(c), done = c.status === "completed";
+    const tpl = (kind === "sms" ? L.smsTpl : kind === "recall" ? L.recallTpl : L.waTpl) || (kind === "sms" ? DEF_SMS : kind === "recall" ? DEF_RECALL : DEF_WA);
+    const hi = kind === "sms" ? " Balance due: Rs " + m.due + "." : "\nBaaki rashi: Rs. " + m.due + ".";
+    const map = {
+      name: pname(c.patient), lab: L.name || "our lab", tests: (c.tests || []).map(t => t.code || t.name).join(", "),
+      status: kind === "sms" ? (done ? "ready" : "being prepared") : (done ? "taiyaar hai" : "jaldi taiyaar hogi"),
+      regno: c.regNo, link: url || "", due: m.due > 0 ? hi : "", phone: L.phone || ""
+    };
+    return tpl.replace(/\{(\w+)\}/g, (a, k) => (k in map ? map[k] : a)).replace(/[ \t]+\n/g, "\n").trim();
+  };
+
+  /* ================= critical values ================= */
+  const CRIT = [
+    [/^h(a)?emoglobin|^hb$/i, 7, 20], [/platelet/i, "plt"], [/glucose|sugar|^fbs|^ppbs|^rbs/i, 50, 400],
+    [/potassium/i, 2.8, 6.2], [/sodium/i, 120, 160], [/^(total )?calcium/i, 6.5, 13], [/creatinine/i, null, 5],
+    [/bilirubin.*total|total bilirubin/i, null, 15], [/^inr/i, null, 5], [/total (leucocyte|wbc)|^tlc|wbc count/i, 2000, 50000]
+  ];
+  g.critOf = function (pr, gender) {
+    if (!pr || pr.head || !isNum(pr.value)) return "";
+    const v = Number(pr.value), name = String(pr.name || "");
+    for (const r of CRIT) {
+      if (!r[0].test(name)) continue;
+      if (r[1] === "plt") { const lakh = v < 1000; const lo = lakh ? 0.2 : 20000; return v < lo ? "L" : ""; }
+      if (/leucocyte|wbc|tlc/i.test(name) && v < 100) return "";            // value given in thousands: skip
+      if (r[1] !== null && v < r[1]) return "L";
+      if (r[2] !== null && v > r[2]) return "H";
+      return "";
+    }
+    return "";
+  };
+  g.critList = function (c) {
+    const out = [];
+    (c.tests || []).forEach(t => (t.params || []).forEach(pr => { const f = critOf(pr, c.patient && c.patient.gender); if (f) out.push({ name: pr.name, value: pr.value, unit: pr.unit || "", f }); }));
+    return out;
+  };
+
+  /* ================= patient history, trend, follow-up (case page) ================= */
+  function historyCases(c) {
+    const p = c.patient || {}, mob = mob10(p.mobile), nm = String(p.name || "").trim().toLowerCase();
+    if (mob.length < 10) return [];
+    return S.cases.filter(x => x.id !== c.id && mob10(x.patient && x.patient.mobile) === mob && String(x.patient && x.patient.name || "").trim().toLowerCase() === nm)
+      .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  }
+  function seriesFor(c, pname_) {
+    const pts = [];
+    [c].concat(historyCases(c)).forEach(x => (x.tests || []).forEach(t => (t.params || []).forEach(p => { if (p.name === pname_ && isNum(p.value)) pts.push({ d: String(x.createdAt || x.date || "").slice(0, 10), v: Number(p.value), p }); })));
+    return pts.sort((a, b) => a.d.localeCompare(b.d));
+  }
+  function trendSvg(pts, lo, hi) {
+    if (pts.length < 2) return `<p class="small muted">Need at least two results of this test to draw a trend.</p>`;
+    const W = 560, H = 190, pl = 44, pr_ = 34, pt = 14, pb = 30;
+    let mn = Math.min(...pts.map(p => p.v)), mx = Math.max(...pts.map(p => p.v));
+    if (lo !== null) mn = Math.min(mn, lo); if (hi !== null) mx = Math.max(mx, hi);
+    if (mn === mx) { mn -= 1; mx += 1; } const padv = (mx - mn) * 0.1; mn -= padv; mx += padv;
+    const X = i => pl + (W - pl - pr_) * (pts.length === 1 ? 0.5 : i / (pts.length - 1)), Y = v => pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn));
+    const band = lo !== null && hi !== null ? `<rect x="${pl}" y="${Y(hi)}" width="${W - pl - pr_}" height="${Math.max(2, Y(lo) - Y(hi))}" fill="#16a34a" opacity=".12"/>` : "";
+    const line = pts.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p.v).toFixed(1)).join(" ");
+    const dots = pts.map((p, i) => { const out = (lo !== null && p.v < lo) || (hi !== null && p.v > hi); return `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4.5" fill="${out ? "#dc2626" : "#0b6e78"}"/><text x="${X(i).toFixed(1)}" y="${(Y(p.v) - 9).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#16312f">${esc2(p.v)}</text><text x="${X(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#6b7f7d">${esc2(fmtDate(p.d))}</text>`; }).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:640px" role="img" aria-label="Trend chart">${band}<line x1="${pl}" y1="${H - pb}" x2="${W - pr_}" y2="${H - pb}" stroke="#cfdad8"/><path d="${line}" fill="none" stroke="#0b6e78" stroke-width="2.2"/>${dots}</svg>${lo !== null && hi !== null ? `<div class="small muted">Green band = normal range (${esc2(lo)} - ${esc2(hi)})</div>` : ""}`;
+  }
+  function addMonths(n) { const d = new Date(); d.setMonth(d.getMonth() + n); return ymd(d); }
+
+  const caseHtml0 = views.case.html, caseBind0 = views.case.bind;
+  views.case.html = function (id) {
+    const base = caseHtml0.call(views.case, id);
+    if (typeof cw === "undefined" || !cw || cw.id !== id) return base;
+    const hist = historyCases(cw), c = cw;
+    const names = []; [c].concat(hist).forEach(x => (x.tests || []).forEach(t => (t.params || []).forEach(p => { if (!p.head && isNum(p.value) && !names.includes(p.name)) names.push(p.name); })));
+    const rec = c.recallAt ? `<span class="pill pending">Reminder on ${esc2(fmtDate(c.recallAt))}</span>` : "";
+    const card = `<section class="card form" id="xtraCard" style="margin-top:16px">
+      <h2>History &amp; follow-up</h2>
+      <div id="critBox"></div>
+      <div class="row">
+        <label for="x_recall">Remind this patient to repeat the test after<select id="x_recall"><option value="">No reminder</option>${[1, 2, 3, 6, 12].map(n => `<option value="${n}"${String(c.recallMonths || "") === String(n) ? " selected" : ""}>${n} month${n > 1 ? "s" : ""}</option>`).join("")}</select></label>
+        <div style="align-self:end">${rec}</div>
+      </div>
+      <h3 style="margin:8px 0 0;font-size:14px">Earlier reports of this patient</h3>
+      ${hist.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Reg No</th><th>Tests</th><th>Status</th><th></th></tr></thead><tbody>${hist.slice(0, 12).map(x => `<tr><td class="small">${esc2(fmtDate(x.createdAt))}</td><td class="num" style="text-align:left">${esc2(x.regNo)}</td><td class="small">${esc2((x.tests || []).map(t => t.code || t.name).join(", "))}</td><td><span class="pill ${x.status === "completed" ? "completed" : "pending"}">${x.status === "completed" ? "Ready" : "Pending"}</span></td><td><a class="btn ghost sm" href="#case-${esc2(x.id)}">Open</a></td></tr>`).join("")}</tbody></table></div>` : `<p class="small muted" style="margin:0">No earlier report found for this patient. (Matched by name and mobile number.)</p>`}
+      ${names.length ? `<label for="x_trend">Trend of a result<select id="x_trend">${names.map(n => `<option>${esc2(n)}</option>`).join("")}</select></label><div id="x_chart"></div>` : ""}
+    </section>`;
+    return base + card;
+  };
+  views.case.bind = function (arg) {
+    caseBind0.call(views.case, arg);
+    if (typeof cw === "undefined" || !cw) return;
+    const upd = () => {
+      const box = document.getElementById("critBox"); if (!box) return;
+      const l = critList(cw);
+      box.innerHTML = l.length ? `<div class="banner" style="background:#fde8e8;color:#8a1c1c;border-color:transparent;margin:0 0 10px">🚨 <b>Critical value${l.length > 1 ? "s" : ""}:</b> ${l.map(x => esc2(x.name) + " " + esc2(x.value) + " " + esc2(x.unit) + " (" + (x.f === "L" ? "very low" : "very high") + ")").join(", ")}. <b>Inform the doctor / patient at once.</b></div>` : "";
+    };
+    upd();
+    document.querySelectorAll("#resBox [data-ti]").forEach(el => el.addEventListener("input", upd));
+    const rc = document.getElementById("x_recall");
+    if (rc) rc.onchange = () => { const n = +rc.value; if (n) { cw.recallMonths = n; cw.recallAt = addMonths(n); delete cw.recallDone; } else { delete cw.recallMonths; delete cw.recallAt; delete cw.recallDone; } dirty = true; toast(n ? "Reminder set for " + fmtDate(cw.recallAt) + ". Press Save." : "Reminder removed. Press Save."); };
+    const tr = document.getElementById("x_trend");
+    if (tr) {
+      const draw = () => { const pts = seriesFor(cw, tr.value); let lo = null, hi = null; if (pts.length) { const r = rangeOf(pts[pts.length - 1].p, cw.patient && cw.patient.gender); lo = r.lo; hi = r.hi; } document.getElementById("x_chart").innerHTML = trendSvg(pts, lo, hi); };
+      tr.onchange = draw; draw();
+    }
+  };
+
+  /* ================= dashboard: follow-ups due ================= */
+  const dashHtml0 = views.dashboard.html, dashBind0 = views.dashboard.bind;
+  function recallDue() { const lim = addMonthsDays(7); return S.cases.filter(c => c.recallAt && !c.recallDone && c.recallAt <= lim).sort((a, b) => a.recallAt.localeCompare(b.recallAt)); }
+  function addMonthsDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
+  views.dashboard.html = function () {
+    const base = dashHtml0.call(views.dashboard), l = recallDue(); if (!l.length) return base;
+    const card = `<section class="card" style="margin-top:16px"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">🔔 Follow-ups due</h2><span class="pill pending">${l.length}</span></div>
+      <div class="tbl-wrap"><table><tbody>${l.slice(0, 8).map(c => `<tr><td><b>${esc2(pname(c.patient))}</b><div class="small muted">${esc2((c.tests || []).map(t => t.code || t.name).join(", "))}</div></td><td class="small">${esc2(fmtDate(c.recallAt))}${c.recallAt < today() ? ' <span class="pill due">Overdue</span>' : ""}</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" data-rwa="${esc2(c.id)}" type="button">WhatsApp reminder</button> <button class="btn ghost sm" data-rok="${esc2(c.id)}" type="button">Done</button></td></tr>`).join("")}</tbody></table></div></section>`;
+    return base + card;
+  };
+  views.dashboard.bind = function (a) {
+    if (dashBind0) dashBind0.call(views.dashboard, a);
+    document.querySelectorAll("[data-rwa]").forEach(b => b.onclick = async () => {
+      const c = S.cases.find(x => x.id === b.dataset.rwa); if (!c) return;
+      const mob = await ensureMobileFor(clone(c)); if (!mob) return;
+      const href = "https://wa.me/91" + mob + "?text=" + encodeURIComponent(fillTpl("recall", c, ""));
+      window.open(href, "_blank");
+    });
+    document.querySelectorAll("[data-rok]").forEach(b => b.onclick = async () => {
+      const c = S.cases.find(x => x.id === b.dataset.rok); if (!c) return; const cc = clone(c); cc.recallDone = true;
+      if (await put("cases/" + cc.id, stripId(cc))) { toast("Follow-up marked done"); render(); }
+    });
+  };
+
+  /* ================= doctor commission statement ================= */
+  const docHtml0 = views.doctors.html, docBind0 = views.doctors.bind;
+  let cmMonth = ymd(new Date()).slice(0, 7);
+  const cmRows = () => {
+    const rows = S.doctors.map(d => {
+      const key = docKey(d.name), l = S.cases.filter(c => String(c.date || "").slice(0, 7) === cmMonth && docKey(c.patient && c.patient.refDoctor) === key);
+      const biz = l.reduce((a, c) => a + money(c).net, 0), pct = +d.commission || 0;
+      return { d, n: l.length, biz, pct, com: Math.round(biz * pct / 100) };
+    });
+    return rows;
+  };
+  views.doctors.html = function () {
+    const base = docHtml0.call(views.doctors), rows = cmRows(), tot = rows.reduce((a, r) => a + r.com, 0);
+    const card = `<section class="card" style="margin-top:16px"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">Commission statement</h2><div class="actions"><input type="month" id="cm_m" value="${esc2(cmMonth)}" style="max-width:170px" aria-label="Month"><button class="btn ghost sm" id="cm_csv" type="button">Download CSV</button></div></div>
+      ${rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Doctor</th><th class="num">Patients</th><th class="num">Business</th><th class="num">%</th><th class="num">Commission</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc2(r.d.name)}</b></td><td class="num">${r.n}</td><td class="num">${inr(r.biz)}</td><td class="num">${r.pct}%</td><td class="num"><b>${inr(r.com)}</b></td><td style="text-align:right">${r.com > 0 && mob10(r.d.mobile).length === 10 ? `<button class="btn ghost sm" data-cmwa="${esc2(r.d.id)}" type="button">Send on WhatsApp</button>` : ""}</td></tr>`).join("")}</tbody><tfoot><tr><td colspan="4"><b>Total commission</b></td><td class="num"><b>${inr(tot)}</b></td><td></td></tr></tfoot></table></div>` : `<div class="empty">Add doctors above to see their commission.</div>`}</section>`;
+    return base + card;
+  };
+  views.doctors.bind = function (a) {
+    docBind0.call(views.doctors, a);
+    const m = document.getElementById("cm_m"); if (m) m.onchange = () => { if (m.value) { cmMonth = m.value; render(); } };
+    const csv = document.getElementById("cm_csv"); if (csv) csv.onclick = () => {
+      const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const rows = [["Doctor", "Month", "Patients", "Business", "Commission %", "Commission"]].concat(cmRows().map(r => [r.d.name, cmMonth, r.n, r.biz, r.pct, r.com]));
+      saveFile("Doctor_Commission_" + cmMonth + ".csv", "﻿" + rows.map(r => r.map(q).join(",")).join("\n"));
+    };
+    document.querySelectorAll("[data-cmwa]").forEach(b => b.onclick = () => {
+      const r = cmRows().find(x => x.d.id === b.dataset.cmwa); if (!r) return;
+      const msg = "Namaste " + r.d.name + ", " + (S.lab.name || "hamari lab") + " ki taraf se " + cmMonth + " ka hisaab: aapke " + r.n + " patient, kul business " + inr(r.biz) + ", commission (" + r.pct + "%) " + inr(r.com) + ". Dhanyavaad.";
+      window.open("https://wa.me/91" + mob10(r.d.mobile) + "?text=" + encodeURIComponent(msg), "_blank");
+    });
+  };
+
+  /* ================= bulk send (Reports page) ================= */
+  const casesBind0 = views.cases.bind;
+  views.cases.bind = function (a) {
+    casesBind0.call(views.cases, a);
+    const top = document.querySelector("#view .top"); if (!top || document.getElementById("bulkBtn")) return;
+    const b = document.createElement("button"); b.className = "btn ghost"; b.id = "bulkBtn"; b.type = "button"; b.textContent = "Send reports in bulk";
+    top.insertBefore(b, top.lastElementChild && top.lastElementChild.tagName === "A" ? top.lastElementChild : null);
+    b.onclick = () => openBulk();
+  };
+  const sentSet = new Set();
+  function openBulk(day) {
+    day = day || today(); const m = document.getElementById("modal");
+    const l = S.cases.filter(c => c.status === "completed" && c.date === day);
+    m.innerHTML = `<div class="mback"><div class="mbox pop big" role="dialog" aria-modal="true" style="max-width:640px;text-align:left"><button class="tx mx" type="button" data-x="1" aria-label="Close">&times;</button><h3>Send reports in bulk</h3>
+      <div class="actions" style="margin:6px 0 10px"><input type="date" id="bk_day" value="${esc2(day)}" style="max-width:170px"><span class="small muted">${l.length} ready report${l.length === 1 ? "" : "s"} on this day. Press <b>WhatsApp</b> for each patient, then Send.</span></div>
+      <div style="max-height:52vh;overflow:auto">${l.length ? l.map(c => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line,#e5eceb)"><div><b>${esc2(pname(c.patient))}</b><div class="small muted">${esc2(c.regNo)} · ${esc2(c.patient && c.patient.mobile || "no mobile")}</div></div><button class="btn ${sentSet.has(c.id) ? "ghost" : ""} sm" data-bwa="${esc2(c.id)}" type="button">${sentSet.has(c.id) ? "✓ Opened again" : "WhatsApp"}</button></div>`).join("") : `<div class="empty">No ready reports for this day.</div>`}</div></div></div>`;
+    m.onclick = e => { if (e.target.classList.contains("mback") || (e.target.dataset && e.target.dataset.x)) m.innerHTML = ""; };
+    document.getElementById("bk_day").onchange = e => openBulk(e.target.value);
+    m.querySelectorAll("[data-bwa]").forEach(b => b.onclick = async () => {
+      const c = S.cases.find(x => x.id === b.dataset.bwa); if (!c) return; const cc = clone(c);
+      const keep = m.innerHTML; await waSendFor(cc, async () => put("cases/" + cc.id, stripId(cc)));
+      sentSet.add(c.id); openBulk(day);
+    });
+  }
+
+  /* ================= settings: message templates + portal link ================= */
+  const setHtml0 = views.settings.html, setBind0 = views.settings.bind;
+  views.settings.html = function () {
+    const base = setHtml0.call(views.settings), L = S.lab || {}, uid = S.labUid || (S.user && S.user.uid) || "";
+    const portal = location.origin + location.pathname.replace(/[^/]*$/, "") + "?p=" + encodeURIComponent(uid);
+    const card = `<section class="card form" style="max-width:760px;margin-top:16px" id="tplCard">
+      <h2>Messages &amp; patient portal</h2>
+      <p class="small muted" style="margin:-6px 0 0">Write your own message. Use these words and they are filled in automatically: <b>{name} {lab} {tests} {status} {regno} {link} {due} {phone}</b>. Leave empty to use the standard message.</p>
+      <label for="t_wa">WhatsApp report message<textarea id="t_wa" rows="4" placeholder="${esc2(DEF_WA)}">${esc2(L.waTpl || "")}</textarea></label>
+      <label for="t_sms">SMS report message<textarea id="t_sms" rows="3" placeholder="${esc2(DEF_SMS)}">${esc2(L.smsTpl || "")}</textarea></label>
+      <label for="t_rc">Follow-up reminder message<textarea id="t_rc" rows="3" placeholder="${esc2(DEF_RECALL)}">${esc2(L.recallTpl || "")}</textarea></label>
+      <div class="actions"><button class="btn" id="t_save" type="button">Save messages</button><button class="btn ghost" id="t_reset" type="button">Use standard messages</button></div>
+      <hr style="border:0;border-top:1px solid var(--line,#e5eceb);margin:6px 0">
+      <h3 style="margin:0;font-size:15px">Patient portal link</h3>
+      <p class="small muted" style="margin:0">Give this link to your patients (or put it on your visiting card / board). They enter their Reg No and mobile number and download their report themselves. It works for reports made after this feature was added, and each report needs a mobile number.</p>
+      <div class="actions"><input id="t_portal" value="${esc2(portal)}" readonly style="flex:1;min-width:240px"><button class="btn ghost" id="t_copy" type="button">Copy link</button></div>
+    </section>`;
+    return base + card;
+  };
+  views.settings.bind = function (a) {
+    setBind0.call(views.settings, a);
+    const sv = document.getElementById("t_save"); if (!sv) return;
+    const save = async (wa, sms, rc) => {
+      try { await waitSave(S.db.doc(lp("config/lab")).set({ waTpl: wa, smsTpl: sms, recallTpl: rc }, { merge: true })); S.lab.waTpl = wa; S.lab.smsTpl = sms; S.lab.recallTpl = rc; toast("Messages saved"); return true; } catch (e) { toast(errMsg(e), "err"); return false; }
+    };
+    sv.onclick = () => save(document.getElementById("t_wa").value.trim(), document.getElementById("t_sms").value.trim(), document.getElementById("t_rc").value.trim());
+    document.getElementById("t_reset").onclick = async () => { if (await save("", "", "")) render(); };
+    document.getElementById("t_copy").onclick = async () => { const v = document.getElementById("t_portal").value; try { await navigator.clipboard.writeText(v); toast("Portal link copied"); } catch (e) { prompt("Copy this link:", v); } };
+  };
+
+  /* ================= change all rates (Tests & Rates) ================= */
+  const testsHtml0 = views.tests.html, testsBind0 = views.tests.bind;
+  views.tests.html = function () {
+    const base = testsHtml0.call(views.tests); if (!S.tests.length) return base;
+    const cats = [...new Set(S.tests.map(t => t.category || "Other"))];
+    const card = `<section class="card form" style="margin-top:16px" id="rateCard"><h2>Change many rates together</h2>
+      <p class="small muted" style="margin:-6px 0 0">Raise or lower the rates of many tests in one step. You see the result first and nothing changes until you confirm.</p>
+      <div class="row">
+        <label for="rt_cat">Which tests<select id="rt_cat"><option value="">All tests</option>${cats.map(c => `<option>${esc2(c)}</option>`).join("")}</select></label>
+        <label for="rt_mode">What to do<select id="rt_mode"><option value="up">Increase by %</option><option value="down">Decrease by %</option><option value="round">Round to nearest 10</option></select></label>
+        <label for="rt_pct" id="rt_pl">Percent<input id="rt_pct" type="number" min="0" max="200" step="any" value="10"></label>
+      </div>
+      <div id="rt_prev" class="small muted"></div>
+      <div class="actions"><button class="btn" id="rt_go" type="button">Apply new rates</button></div></section>`;
+    return base + card;
+  };
+  views.tests.bind = function (a) {
+    testsBind0.call(views.tests, a);
+    const cat = document.getElementById("rt_cat"); if (!cat) return;
+    const calc = () => {
+      const mode = document.getElementById("rt_mode").value, p = Math.max(0, +document.getElementById("rt_pct").value || 0);
+      document.getElementById("rt_pl").style.display = mode === "round" ? "none" : "";
+      const list = S.tests.filter(t => !cat.value || (t.category || "Other") === cat.value);
+      const nv = t => { const o = +t.price || 0; return mode === "round" ? Math.round(o / 10) * 10 : Math.max(0, Math.round(mode === "up" ? o * (1 + p / 100) : o * (1 - p / 100))); };
+      const ch = list.filter(t => nv(t) !== (+t.price || 0));
+      document.getElementById("rt_prev").innerHTML = ch.length ? `${ch.length} test${ch.length > 1 ? "s" : ""} will change. Example: <b>${esc2(ch[0].name)}</b> ${inr(+ch[0].price || 0)} → <b>${inr(nv(ch[0]))}</b>` : "No rate will change with these choices.";
+      return { ch, nv };
+    };
+    ["rt_cat", "rt_mode", "rt_pct"].forEach(i => document.getElementById(i).addEventListener("input", calc)); calc();
+    document.getElementById("rt_go").onclick = async () => {
+      const { ch, nv } = calc(); if (!ch.length) { toast("Nothing to change.", "warn"); return; }
+      if (!(await confirmBox("Change the rate of " + ch.length + " test" + (ch.length > 1 ? "s" : "") + "?\n\nOld bills and reports are not changed.", "Apply"))) return;
+      try { for (let i = 0; i < ch.length; i += 400) { const b = S.db.batch(); ch.slice(i, i + 400).forEach(t => b.set(S.db.doc(lp("tests/" + t.id)), { price: nv(t) }, { merge: true })); await waitSave(b.commit()); } toast(ch.length + " rates changed ✓"); } catch (e) { toast(errMsg(e), "err"); }
+    };
+  };
+
+  /* ================= daily closing ================= */
+  views.closing = {
+    day: null,
+    data() {
+      const day = this.day || today();
+      const cs = S.cases.filter(c => c.date === day), net = cs.reduce((a, c) => a + money(c).net, 0), disc = cs.reduce((a, c) => a + money(c).disc, 0);
+      const modes = {}; let coll = 0;
+      S.cases.forEach(c => (c.payments || []).forEach(p => { if (p.at && ymd(p.at) === day) { const k = p.mode || "Cash"; modes[k] = (modes[k] || 0) + (+p.amount || 0); coll += +p.amount || 0; } }));
+      const exp = S.expenses.filter(e => e.date === day), expT = exp.reduce((a, e) => a + (+e.amount || 0), 0);
+      const dueNew = cs.reduce((a, c) => a + money(c).due, 0);
+      return { day, cs, net, disc, modes, coll, exp, expT, dueNew };
+    },
+    html() {
+      const d = this.data();
+      return `<div class="top"><div><h1>Daily Closing</h1><div class="sub">The day's money in one page. Check it at closing time.</div></div><div class="actions"><input type="date" id="cl_day" value="${esc2(d.day)}" style="max-width:170px"><button class="btn" id="cl_pdf" type="button">Download / Print</button></div></div>
+        <div class="kpis">
+          <div class="kpi"><div><span>Patients</span><b>${d.cs.length}</b><small>${d.cs.filter(c => c.status === "completed").length} reports ready</small></div></div>
+          <div class="kpi"><div><span>Billed (net)</span><b>${inr(d.net)}</b><small>Discount ${inr(d.disc)}</small></div></div>
+          <div class="kpi"><div><span>Collected</span><b>${inr(d.coll)}</b><small>${Object.entries(d.modes).map(([k, v]) => esc2(k) + " " + inr(v)).join(" · ") || "No payment"}</small></div></div>
+          <div class="kpi"><div><span>Expenses</span><b>${inr(d.expT)}</b><small>${d.exp.length} entr${d.exp.length === 1 ? "y" : "ies"}</small></div></div>
+          <div class="kpi"><div><span>Money in hand</span><b>${inr(d.coll - d.expT)}</b><small>Collected − expenses</small></div></div>
+        </div>
+        <section class="card" style="margin-top:16px"><h2>Patients of the day</h2>${d.cs.length ? `<div class="tbl-wrap"><table><thead><tr><th>Reg No</th><th>Patient</th><th>Tests</th><th class="num">Bill</th><th class="num">Paid</th><th class="num">Due</th></tr></thead><tbody>${d.cs.map(c => { const m = money(c); return `<tr><td class="num" style="text-align:left">${esc2(c.regNo)}</td><td><b>${esc2(pname(c.patient))}</b></td><td class="small">${esc2((c.tests || []).map(t => t.code || t.name).join(", "))}</td><td class="num">${inr(m.net)}</td><td class="num">${inr(m.paid)}</td><td class="num">${m.due > 0 ? `<b style="color:#b42318">${inr(m.due)}</b>` : "-"}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">No patient on this day.</div>`}</section>
+        ${d.exp.length ? `<section class="card" style="margin-top:16px"><h2>Expenses</h2><div class="tbl-wrap"><table><tbody>${d.exp.map(e => `<tr><td>${esc2(e.category || "")}</td><td class="small muted">${esc2(e.note || "")}</td><td class="num">${inr(e.amount)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}`;
+    },
+    bind() {
+      const me = this;
+      document.getElementById("cl_day").onchange = e => { me.day = e.target.value || today(); render(); };
+      document.getElementById("cl_pdf").onclick = () => {
+        if (!pdfReady()) return; const d = me.data(), doc = mkDoc({ unit: "mm", format: "a4" }), L = S.lab || {};
+        doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.text(L.name || "Lab", 105, 18, { align: "center", maxWidth: 180 });
+        doc.setFontSize(12); doc.text("Daily Closing Report - " + fmtDate(d.day), 105, 26, { align: "center" });
+        doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+        const rows = [["Patients", String(d.cs.length)], ["Billed (net)", rsPdf(d.net)], ["Discount given", rsPdf(d.disc)]].concat(Object.entries(d.modes).map(([k, v]) => ["Collected - " + k, rsPdf(v)])).concat([["Total collected", rsPdf(d.coll)], ["Expenses", rsPdf(d.expT)], ["Money in hand", rsPdf(d.coll - d.expT)]]);
+        doc.autoTable({ startY: 33, head: [["Summary", "Amount"]], body: rows, theme: "grid", headStyles: { fillColor: [11, 110, 120] }, styles: { fontSize: 10 }, columnStyles: { 1: { halign: "right" } } });
+        doc.autoTable({ startY: doc.lastAutoTable.finalY + 8, head: [["Reg No", "Patient", "Tests", "Bill", "Paid", "Due"]], body: d.cs.map(c => { const m = money(c); return [c.regNo, pname(c.patient), (c.tests || []).map(t => t.code || t.name).join(", "), rsPdf(m.net), rsPdf(m.paid), rsPdf(m.due)]; }), theme: "grid", headStyles: { fillColor: [11, 110, 120] }, styles: { fontSize: 8.5 }, columnStyles: { 3: { halign: "right" }, 4: { halign: "right" }, 5: { halign: "right" } } });
+        saveFile("Daily_Closing_" + d.day + ".pdf", doc.output("blob"));
+      };
+    }
+  };
+  // menu item (after Summary) and access rules
+  const nav = document.getElementById("nav");
+  if (nav && !nav.querySelector('[data-r="closing"]')) {
+    const a = document.createElement("a"); a.href = "#closing"; a.setAttribute("data-r", "closing");
+    a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Daily Closing</span>';
+    const sm = nav.querySelector('[data-r="summary"]'); if (sm && sm.nextSibling) nav.insertBefore(a, sm.nextSibling); else nav.appendChild(a);
+  }
+  const st = document.createElement("style"); st.textContent = 'body.staffmode [data-r="closing"]{display:none}'; document.head.appendChild(st);
+
+  /* ================= patient portal ================= */
+  const PORTAL = (() => { try { return (new URLSearchParams(location.search).get("p") || "").replace(/[^A-Za-z0-9_-]/g, ""); } catch (e) { return ""; } })();
+  async function portalKey(owner, regNo, mobile) {
+    const data = new TextEncoder().encode(owner + "|" + String(regNo).trim().toLowerCase() + "|" + mobile);
+    const h = await crypto.subtle.digest("SHA-256", data); return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, "0")).join("");
+  }
+  // every report that is shared also gets a portal entry, so the patient can find it with Reg No + mobile
+  const pub0 = publishReport;
+  publishReport = async function (c, saveFn) {
+    const url = await pub0(c, saveFn);
+    try {
+      const mb = mob10(c.patient && c.patient.mobile);
+      if (url && c.shareId && mb.length === 10 && c.regNo && S.db && S.user) {
+        const owner = S.labUid || S.user.uid, key = await portalKey(owner, c.regNo, mb);
+        await waitSave(S.db.doc("portal/" + key).set({ owner, shareId: c.shareId, updatedAt: new Date().toISOString() }));
+      }
+    } catch (e) { console.warn("portal", e); }
+    return url;
+  };
+  function renderPortal() {
+    document.body.classList.add("auth", "pub");
+    const v = document.getElementById("view"); document.getElementById("banner").innerHTML = "";
+    v.innerHTML = `<div class="pubwrap"><div class="card" style="max-width:460px;margin:40px auto">
+      <h1 style="margin:0 0 4px">Download your report</h1><p class="muted" style="margin:0 0 14px">Enter the details written on your bill.</p>
+      <label for="pt_reg">Registration No<input id="pt_reg" placeholder="e.g. 261204-001" autocomplete="off"></label>
+      <label for="pt_mob" style="margin-top:10px">Mobile number<input id="pt_mob" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digit number" autocomplete="off"></label>
+      <div class="actions" style="margin-top:14px"><button class="btn wide" id="pt_go" type="button">Show my report</button></div>
+      <p class="small muted" id="pt_msg" style="margin-top:10px"></p></div></div>`;
+    const msg = document.getElementById("pt_msg");
+    document.getElementById("pt_mob").addEventListener("input", e => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10); });
+    document.getElementById("pt_go").onclick = async () => {
+      const reg = document.getElementById("pt_reg").value.trim(), mb = document.getElementById("pt_mob").value.replace(/\D/g, "");
+      if (!reg || mb.length !== 10) { msg.textContent = "Enter the Reg No and the 10 digit mobile number."; return; }
+      msg.textContent = "Looking for your report…";
+      try {
+        const key = await portalKey(PORTAL, reg, mb), s = await S.db.doc("portal/" + key).get();
+        if (!s.exists) { msg.textContent = "No report found. Check the Reg No and mobile number, or ask the lab."; return; }
+        location.href = location.pathname + "?r=" + encodeURIComponent(s.data().shareId);
+      } catch (e) { msg.textContent = "Could not connect. Check your internet and try again."; }
+    };
+  }
+  if (PORTAL) {
+    const r0 = render;
+    render = function () { if (typeof PUB !== "undefined" && PUB) return r0(); renderPortal(); };
+  }
+
+  if (typeof render === "function" && (PORTAL || S.user)) { try { render(); } catch (e) {} }
+})();

@@ -6,6 +6,7 @@ window.FEATURES = [
   { k: "stock", label: "Stock / Kits", route: true },
   { k: "expenses", label: "Expenses", route: true },
   { k: "summary", label: "Summary & reports", route: true },
+  { k: "closing", label: "Daily Closing", route: true },
   { k: "staff", label: "Staff logins", route: true },
   { k: "help", label: "Help & Support", route: true },
   { k: "wa", label: "WhatsApp button" },

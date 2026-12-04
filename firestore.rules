@@ -117,6 +117,16 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.owner == request.auth.uid || isStaffWriter(resource.data.owner));
     }
 
+    // Patient portal: a patient who knows the lab link, Reg No and mobile number can find their report.
+    // The document name is a long hash of those three, so nothing can be listed or guessed in practice.
+    match /portal/{key} {
+      allow get: if true;
+      allow create, update: if signedIn() && request.resource.data.keys().hasOnly(['owner', 'shareId', 'updatedAt'])
+        && ((request.resource.data.owner == request.auth.uid && active(request.auth.uid))
+            || (isStaffWriter(request.resource.data.owner) && active(request.resource.data.owner)));
+      allow delete: if signedIn() && (resource.data.owner == request.auth.uid || isStaffWriter(resource.data.owner));
+    }
+
     // Online payments (Razorpay). A lab owner records their own payment as "pending";
     // the admin checks it in the Razorpay dashboard and activates the plan from the admin panel.
     match /payments/{id} {

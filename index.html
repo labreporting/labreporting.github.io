@@ -785,7 +785,7 @@ function render() {
   { const M = S.app.maintenance; if (M && M.on && S.user && !S.isAdmin && S.status !== "login") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto;max-width:480px;text-align:center"><h1>🛠 Under maintenance</h1><p class="muted" style="white-space:pre-line">${esc(M.msg || "We are making the software better. Please try again in a little while.")}</p><div class="actions" style="justify-content:center"><button class="btn ghost" id="mt_re" type="button">Check again</button></div></div>`; $("#mt_re").onclick = () => location.reload(); renderBanner(); return; } }
   (window.FEATURES || []).filter(f => f.route).forEach(f => { const a = document.querySelector(`#nav [data-r="${f.k}"]`); if (a) a.style.display = featOn(f.k) ? "" : "none"; });
   if (S.user && (window.FEATURES || []).some(f => f.route && f.k === r.name && !featOn(f.k)) && !S.isAdmin) { location.hash = "dashboard"; return; }
-  if (S.isStaff && ["activate", "settings", "staff", "summary", "expenses"].includes(r.name)) { location.hash = "dashboard"; return; }
+  if (S.isStaff && ["activate", "settings", "staff", "summary", "expenses", "closing"].includes(r.name)) { location.hash = "dashboard"; return; }
   const fn = views[r.name] || views.dashboard;
   const navKey = { case: "cases", view: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
@@ -1370,6 +1370,8 @@ views.case = {
         if (blank.length) warn.push(blank.length + " result(s) are empty. They will NOT be printed on the report:\n" + blank.slice(0, 6).join("\n") + (blank.length > 6 ? "\n…and " + (blank.length - 6) + " more" : ""));
         const odd = []; (cw.tests || []).forEach(t => (t.params || []).forEach(pr => { if (isHead(pr)) return; const n = num(pr.value); if (n === null) return; const { lo, hi } = rangeOf(pr, cw.patient && cw.patient.gender); if ((hi !== null && hi > 0 && n > hi * 3) || (lo !== null && lo > 0 && n < lo / 3)) odd.push(pr.name + " = " + pr.value + " (normal " + refText(pr, cw.patient && cw.patient.gender) + ")"); }));
         if (odd.length) warn.push("Please re-check. These values are very far from normal (maybe a typing mistake, like a missing decimal point):\n" + odd.slice(0, 6).join("\n"));
+        const crit = window.critList ? critList(cw) : [];
+        if (crit.length) warn.push("🚨 CRITICAL values (inform the doctor / patient at once):\n" + crit.map(x => x.name + " " + x.value + " " + x.unit + (x.f === "L" ? " (very low)" : " (very high)")).join("\n"));
         if (!(S.lab && S.lab.pathologist)) warn.push("Pathologist name is not set (Settings > Signatures). It will be missing on the report.");
         if (warn.length && !(await confirmBox(warn.join("\n\n") + "\n\nMark the report ready anyway?", "Mark ready"))) return;
       }
@@ -1389,7 +1391,7 @@ views.case = {
       const mob = await ensureMobile(); if (!mob) return;
       const url = await linkNow(); if (url === null) return;
       const m = money(cw);
-      const msg = "Dear " + pname(p) + ", your report from " + (S.lab.name || "our lab") + " (Reg " + cw.regNo + ") is " + (cw.status === "completed" ? "ready" : "being prepared") + "." + (url ? " View/download: " + url : "") + (m.due > 0 ? " Balance due: Rs " + m.due + "." : "");
+      const msg = window.fillTpl ? fillTpl("sms", cw, url) : "Report: " + (url || "");
       location.href = "sms:+91" + mob + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?") + "body=" + encodeURIComponent(msg);
     });
     $("#c_bill").onclick = () => makeBillPDF(cw);
@@ -2636,7 +2638,7 @@ async function waSendFor(c, saveFn) {
   const mob = await ensureMobileFor(c); if (!mob) return;
   const w = window.open("", "_blank");
   const url = await publishReport(c, saveFn), m = money(c);
-  const msg = "Namaste " + pname(c.patient) + ", " + (S.lab.name || "hamari lab") + " mein aapki jaanch (" + (c.tests || []).map(t => t.code || t.name).join(", ") + ") ki report " + (c.status === "completed" ? "taiyaar hai" : "jaldi taiyaar hogi") + ". Reg No: " + c.regNo + "." + (url ? "\nReport dekhein / download karein: " + url : "") + (m.due > 0 ? "\nBaaki rashi: Rs. " + m.due + "." : "") + (S.lab.phone ? "\nSampark: " + S.lab.phone : "") + "\nDhanyavaad.";
+  const msg = window.fillTpl ? fillTpl("wa", c, url) : "Namaste " + pname(c.patient) + ", report taiyaar hai. " + (url || "");
   const href = "https://wa.me/91" + mob + "?text=" + encodeURIComponent(msg);
   if (w) w.location.href = href; else location.href = href;
   toast("WhatsApp khul gaya. Message me report ka link hai. Bas Send dabaiye.");
@@ -2727,7 +2729,7 @@ views.view = {
     $("#rv_wa").onclick = () => waSendFor(c, saveFn);
     $("#rv_sms").onclick = async () => {
       const mob = await ensureMobileFor(c); if (!mob) return; const u = url || await publishReport(c, saveFn), m = money(c);
-      const msg = "Dear " + pname(c.patient) + ", your report from " + (S.lab.name || "our lab") + " (Reg " + c.regNo + ") is " + (c.status === "completed" ? "ready" : "being prepared") + "." + (u ? " View/download: " + u : "") + (m.due > 0 ? " Balance due: Rs " + m.due + "." : "");
+      const msg = window.fillTpl ? fillTpl("sms", c, u) : "Report: " + (u || "");
       location.href = "sms:+91" + mob + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?") + "body=" + encodeURIComponent(msg);
     };
     $("#rv_link").onclick = async () => { const u = url || await publishReport(c, saveFn); if (!u) { toast("Online link could not be made.", "err"); return; } try { await navigator.clipboard.writeText(u); toast("Report link copied. Paste it in WhatsApp or SMS."); } catch (e) { prompt("Copy this report link:", u); } };
@@ -3411,5 +3413,6 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   });
 })();
 </script>
+<script src="extras.js"></script>
 </body>
 </html>
