@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Admin console">
 <meta name="robots" content="noindex">
 <title>Admin Console</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -787,6 +789,7 @@ views.control = {
     $("#c_save").onclick = async () => {
       const features = {}; window.FEATURES.forEach(f => { features[f.k] = $("#f_" + f.k).checked; });
       const d = { features, maintenance: { on: $("#c_mt").checked, msg: $("#c_mtm").value.trim() }, demoOn: $("#c_demo").checked, loginTitle: $("#c_lt").value.trim(), loginSub: $("#c_ls").value.trim(), themeColor: reset || $("#c_col").value === "#0b6e78" ? "" : $("#c_col").value };
+      if (d.gaId && !/^G-[A-Z0-9]{6,}$/.test(d.gaId)) { toast("Analytics ID should look like G-XXXXXXXXXX", "err"); return; }
       try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; successPop({ title: "Website updated ✓", msg: "The changes are live for all labs now." + (d.maintenance.on ? "\n\nMaintenance mode is ON: labs cannot work until you switch it off." : ""), actions: [{ label: "OK", primary: true }] }); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
   }
@@ -951,6 +954,7 @@ views.settings = {
           <label for="a_biz">Business / company name (shown in policies)<input id="a_biz" value="${esc(A.bizName || "")}" placeholder="e.g. Kumar Software Solutions"></label>
           <label for="a_mail">Support email (shown in policies)<input id="a_mail" type="email" value="${esc(A.supportEmail || "")}" placeholder="support@example.com"></label>
         </div>
+        <label for="a_ga">Google Analytics ID (optional, like G-XXXXXXXXXX. Only page names are tracked, never patient data)<input id="a_ga" value="${esc(A.gaId || "")}" placeholder="G-XXXXXXXXXX"></label>
         <label for="a_addr">Business address (shown in policies)<input id="a_addr" value="${esc(A.bizAddress || "")}" placeholder="Shop / office address, city, state, PIN"></label>
         <p class="small muted" style="margin:0">Your policy pages: <a target="_blank" rel="noopener" href="${esc(labUrl() + "privacy.html")}">Privacy</a> · <a target="_blank" rel="noopener" href="${esc(labUrl() + "terms.html")}">Terms</a> · <a target="_blank" rel="noopener" href="${esc(labUrl() + "refund.html")}">Refund</a>. Give these links to Razorpay.</p>
         <p class="small muted" style="margin:0">Plans, prices and online payment are on the <a href="#plans">Plans &amp; Pricing</a> page.</p>
@@ -961,7 +965,7 @@ views.settings = {
   bind() {
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     $("#a_save").onclick = async () => {
-      const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
+      const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), gaId: $("#a_ga").value.trim().toUpperCase(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
       try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; toast("Settings saved"); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
   }

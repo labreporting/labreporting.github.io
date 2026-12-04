@@ -2,15 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>if (location.protocol === "http:" && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname)) location.replace("https:" + location.href.substring(location.protocol.length));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pathology Lab Reporting</title>
+<title>Lab Reporting - Pathology Lab Software for Reports, Billing &amp; QR Reports</title>
+<meta name="description" content="Simple pathology lab software: register patients, enter results, print reports with your letterhead, bill, send reports on WhatsApp and share QR online reports. Works offline. 3-day free demo.">
+<link rel="canonical" href="https://labreporting.github.io/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Lab Reporting"><meta property="og:title" content="Lab Reporting - Pathology Lab Software"><meta property="og:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab. Works offline. 3-day free demo."><meta property="og:url" content="https://labreporting.github.io/"><meta property="og:image" content="https://labreporting.github.io/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Lab Reporting - Pathology Lab Software"><meta name="twitter:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab."><meta name="twitter:image" content="https://labreporting.github.io/og-image.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b6e78">
-<meta name="robots" content="noindex, nofollow">
+<meta name="robots" content="index, follow">
+<script>if (/[?&](r|p)=/.test(location.search)) document.querySelector('meta[name=robots]').setAttribute("content", "noindex, nofollow");</script>
 <meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -807,6 +815,7 @@ function render() {
   if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
   $("#view").innerHTML = fn.html(r.arg);
   fn.bind && fn.bind(r.arg);
+  try { gaTrack(r.name); } catch (e) {}
   if (!S.isAdmin) [["wa", "#c_wa"], ["sms", "#c_sms"], ["labels", "#c_lab"]].forEach(([k, sel]) => { if (!featOn(k)) $$(sel).forEach(b => b.style.display = "none"); });
 }
 /* ---------------- install as an app (desktop and phone) ---------------- */
@@ -865,6 +874,18 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update().catch(() => {}); setInterval(() => r.update().catch(() => {}), 30 * 60 * 1000); }).catch(() => {}));
 }
 
+// Optional Google Analytics (the software owner sets the ID in the admin panel). Only page names are sent,
+// never patient names, report links or any lab data.
+let gaOn = false;
+function gaTrack(name) {
+  const id = S.app && S.app.gaId; if (!id || !/^G-[A-Z0-9]{6,}$/.test(id) || PUB || (typeof PORTAL !== "undefined" && PORTAL)) return;
+  if (!gaOn) {
+    gaOn = true; window.dataLayer = window.dataLayer || []; window.gtag = function () { window.dataLayer.push(arguments); };
+    const s = document.createElement("script"); s.async = true; s.src = "https://www.googletagmanager.com/gtag/js?id=" + id; document.head.appendChild(s);
+    gtag("js", new Date()); gtag("config", id, { send_page_view: false, anonymize_ip: true, allow_google_signals: false, allow_ad_personalization_signals: false });
+  }
+  gtag("event", "page_view", { page_title: name, page_location: location.origin + location.pathname + "#" + name, page_path: "/" + name });
+}
 function renderBanner() {
   let msg = "";
   if (S.status === "loading") msg = "Loading your lab data…";
@@ -2361,7 +2382,8 @@ views.help = {
       <div class="grid2">
         <section class="card form"><h2>Send a message</h2>
           <label for="h_sub">Subject<select id="h_sub">${["Question about the software", "Problem / error", "Plan, payment or activation", "New feature request", "Other"].map(x => `<option>${x}</option>`).join("")}</select></label>
-          <label for="h_msg">Your message *<textarea id="h_msg" rows="5" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
+          <input id="hp_help" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+          <label for="h_msg">Your message *<textarea id="h_msg" rows="5" maxlength="2900" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
           <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, "Namaste, mujhe " + (S.app.appName || "Lab Reporting") + " me help chahiye. Lab: " + (S.lab.name || S.profile.labName || "")) || "#")}">WhatsApp us</a>` : ""}</div>
         </section>
         <section class="card form"><h2>Check my connection</h2>
@@ -2388,6 +2410,9 @@ views.help = {
     });
     $("#h_send").onclick = async () => {
       const msg = $("#h_msg").value.trim(); if (!msg) { toast("Write your message first.", "err"); return; }
+      if (msg.length < 5) { toast("Please write a little more so we can help.", "err"); return; }
+      if ($("#hp_help") && $("#hp_help").value) return;
+      { const last = +localStorage.getItem("lastSupport") || 0; if (Date.now() - last < 60000) { toast("Please wait a minute before sending another message.", "warn"); return; } localStorage.setItem("lastSupport", String(Date.now())); }
       const b = $("#h_send"); b.disabled = true;
       try {
         const id = newId();
@@ -3105,6 +3130,7 @@ const loginView = {
             <label for="sg_owner">Owner name<input id="sg_owner" required></label>
             <label for="sg_mobile">Mobile<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digit mobile number" required></label>
           </div>
+          <input id="hp_site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
           <label for="sg_pass">Password (8+ characters, letters and numbers)${pw("sg_pass", "new-password")}</label>
           <label for="sg_agree" style="flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;font-weight:400"><input id="sg_agree" type="checkbox" required style="margin-top:3px"><span>I accept the <a href="terms.html" target="_blank" rel="noopener">Terms</a>, <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="dpa.html" target="_blank" rel="noopener">Data Processing Agreement</a>. I understand my lab is responsible for patient data and for the correctness of reports.</span></label>
@@ -3145,6 +3171,9 @@ const loginView = {
       $("#toLogin").onclick = e => { e.preventDefault(); loginMode = "login"; render(); };
       $("#signForm").onsubmit = async e => {
         e.preventDefault();
+        if ($("#hp_site") && $("#hp_site").value) return;                       // a robot filled the hidden field
+        { const sf = JSON.parse(localStorage.getItem("signupTries") || "[]").filter(t => Date.now() - t < 3600000); if (sf.length >= 4) { toast("Too many sign-ups from this device. Try again after some time.", "err"); return; } sf.push(Date.now()); localStorage.setItem("signupTries", JSON.stringify(sf)); }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($("#sg_email").value.trim())) { toast("Enter a correct email address.", "err"); return; }
         if (badMobile($("#sg_mobile").value, true)) { toast("Mobile number must be exactly 10 digits.", "err"); return; }
         const pw0 = $("#sg_pass").value;
         if (pw0.length < 8 || !/[A-Za-z]/.test(pw0) || !/\d/.test(pw0)) { toast("Password must be at least 8 characters with letters and numbers.", "err"); return; }
