@@ -635,7 +635,7 @@ async function mfaPaint() {
 async function mfaPaint2(box) {
   let m; try { m = await authMod(); } catch (e) { throw new Error("security module did not load (check internet, then reload with Ctrl+Shift+R)"); }
   const u = authD().currentUser; if (!u) throw new Error("not logged in, please log in again");
-  const f = m.multiFactor(u).enrolledFactors.filter(x => x.factorId === "totp");
+  let f; try { f = m.multiFactor(u).enrolledFactors.filter(x => x.factorId === "totp"); } catch (e) { throw new Error("step=read-status " + (e.code || "") + " " + (e.message || "") + " | keys=" + Object.keys(m).filter(k => /multi|totp/i.test(k)).join(",")); }
   S.mfaOn = f.length > 0;
   if (f.length) {
     box.innerHTML = `<h2 style="margin:0 0 4px;font-size:18px">Authenticator (2-step login)</h2>
