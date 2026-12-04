@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account security - Lab Reporting</title>
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png"><meta name="theme-color" content="#0b6e78">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#17303a;background:radial-gradient(120% 90% at 0% 0%,#138894 0%,#0b6e78 38%,#084b53 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 14px}
+.brand{display:flex;align-items:center;gap:12px;color:#fff;margin-bottom:18px}
+.brand img{width:52px;height:52px;border-radius:50%;background:#fff;padding:3px}
+.brand b{font-size:20px;display:block;line-height:1.2}.brand span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.card{background:#fff;border-radius:18px;padding:30px 28px;width:100%;max-width:430px;box-shadow:0 20px 60px rgba(0,0,0,.28)}
+h1{margin:0 0 6px;font-size:24px}.sub{margin:0 0 20px;color:#52696f;font-size:15px}
+label{display:block;font-size:13px;font-weight:600;color:#3b565d;margin:14px 0 6px}
+.pw{position:relative}.pw input{padding-right:64px}
+input{width:100%;font:inherit;padding:13px 14px;border:1px solid #c5d3d7;border-radius:10px;background:#f1f5f6;outline:none}
+input:focus{border-color:#0b6e78;background:#fff;box-shadow:0 0 0 3px rgba(11,110,120,.15)}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:#0b6e78;font-weight:700;cursor:pointer;padding:8px 10px;font-size:13px}
+.bar{height:6px;border-radius:99px;background:#e1e9eb;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#d64545;transition:.25s}
+.hint{font-size:13px;color:#52696f;margin-top:6px}
+ul.rules{list-style:none;padding:0;margin:12px 0 0;font-size:13px;color:#52696f}ul.rules li{padding-left:22px;position:relative;margin:3px 0}
+ul.rules li:before{content:"○";position:absolute;left:2px;color:#9bb0b5}ul.rules li.ok{color:#0a7a3d}ul.rules li.ok:before{content:"✓";color:#0a7a3d;font-weight:700}
+.btn{display:block;width:100%;margin-top:22px;border:0;border-radius:12px;background:#0b6e78;color:#fff;font:inherit;font-weight:700;padding:14px;cursor:pointer;text-align:center;text-decoration:none}
+.btn:hover{background:#095b64}.btn:disabled{opacity:.55;cursor:not-allowed}
+.err{margin-top:14px;padding:10px 12px;border-radius:10px;background:#fde8e8;color:#8a1c1c;font-size:14px;display:none}
+.icon{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;font-size:32px}
+.icon.ok{background:#dff5e7;color:#0a7a3d}.icon.bad{background:#fde8e8;color:#b91c1c}.center{text-align:center}
+.who{background:#eef4f5;border-radius:10px;padding:9px 12px;font-size:14px;color:#3b565d;word-break:break-all}
+.foot{margin-top:18px;color:#d3ecee;font-size:13px;text-align:center}.foot a{color:#fff}
+.sec{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;font-size:12px;color:#6b8288}
+</style></head><body>
+<div class="brand"><img src="icon-192.png" alt=""><div><b>Lab Reporting</b><span>Pathology lab software</span></div></div>
+<div class="card" id="card"><p class="sub center">Please wait…</p></div>
+<div class="foot">Need help? <a href="./">Go to Lab Reporting</a> &middot; <a href="privacy.html">Privacy</a></div>
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); }, card = $("#card");
+  var q = new URLSearchParams(location.search), mode = q.get("mode"), code = q.get("oobCode");
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); };
+  var admins = (window.ADMIN_EMAILS || []).map(function (e) { return String(e).toLowerCase(); });
+  var loginFor = function (em) { return admins.indexOf(String(em || "").toLowerCase()) >= 0 ? "admin.html" : "./"; };
+  function done(kind, title, msg, link, label) {
+    card.innerHTML = '<div class="center"><div class="icon ' + (kind === "ok" ? "ok" : "bad") + '">' + (kind === "ok" ? "✓" : "!") + '</div><h1>' + esc(title) + '</h1><p class="sub">' + esc(msg) + '</p>' + (link ? '<a class="btn" href="' + link + '">' + esc(label) + '</a>' : '') + '</div>';
+  }
+  var expired = function () { done("bad", "This link has expired", "The link was already used or is too old. Please ask for a new one from the login page (Forgot password).", "./", "Go to login"); };
+  if (!mode || !code) { done("bad", "Invalid link", "Open the link directly from the email we sent you.", "./", "Go to Lab Reporting"); return; }
+  try { firebase.initializeApp(window.FIREBASE_CONFIG); } catch (e) { done("bad", "Setup problem", "Could not start. Please try again later."); return; }
+  var auth = firebase.auth();
+
+  if (mode === "resetPassword") {
+    auth.verifyPasswordResetCode(code).then(function (email) {
+      card.innerHTML = '<h1>Set a new password</h1><p class="sub">Choose a strong password for your account.</p>' +
+        '<div class="who">' + esc(email) + '</div>' +
+        '<label for="p1">New password</label><div class="pw"><input id="p1" type="password" autocomplete="new-password" autofocus><button type="button" id="t1">Show</button></div>' +
+        '<div class="bar"><i id="bar"></i></div>' +
+        '<label for="p2">Confirm new password</label><div class="pw"><input id="p2" type="password" autocomplete="new-password"><button type="button" id="t2">Show</button></div>' +
+        '<ul class="rules"><li id="r1">At least 8 characters</li><li id="r2">Has letters and numbers</li><li id="r3">Both passwords match</li></ul>' +
+        '<div class="err" id="err"></div><button class="btn" id="go" type="button" disabled>Save new password</button>' +
+        '<div class="sec">🔒 Your password is stored securely and never shown to anyone.</div>';
+      var p1 = $("#p1"), p2 = $("#p2"), go = $("#go");
+      var tog = function (b, i) { b.onclick = function () { var s = i.type === "password"; i.type = s ? "text" : "password"; b.textContent = s ? "Hide" : "Show"; }; };
+      tog($("#t1"), p1); tog($("#t2"), p2);
+      var check = function () {
+        var v = p1.value, a = v.length >= 8, b = /[A-Za-z]/.test(v) && /\d/.test(v), c = v !== "" && v === p2.value;
+        $("#r1").className = a ? "ok" : ""; $("#r2").className = b ? "ok" : ""; $("#r3").className = c ? "ok" : "";
+        var sc = (a ? 1 : 0) + (b ? 1 : 0) + (v.length >= 12 ? 1 : 0) + (/[^A-Za-z0-9]/.test(v) ? 1 : 0);
+        $("#bar").style.width = (sc * 25) + "%"; $("#bar").style.background = ["#d64545", "#d64545", "#e0a000", "#2f9e5c", "#0a7a3d"][sc];
+        go.disabled = !(a && b && c);
+      };
+      p1.oninput = p2.oninput = check;
+      var submit = function () {
+        if (go.disabled) return; go.disabled = true; go.textContent = "Saving…"; $("#err").style.display = "none";
+        auth.confirmPasswordReset(code, p1.value).then(function () {
+          done("ok", "Password changed", "Your password has been updated. You can log in with the new password now.", loginFor(email), "Go to login");
+        }).catch(function (e) {
+          if (e.code === "auth/expired-action-code" || e.code === "auth/invalid-action-code") { expired(); return; }
+          var m = $("#err"); m.style.display = "block";
+          m.textContent = e.code === "auth/weak-password" ? "This password is too weak. Use at least 8 characters with letters and numbers." : "Could not save the password. Check your internet and try again.";
+          go.disabled = false; go.textContent = "Save new password";
+        });
+      };
+      go.onclick = submit; p2.onkeydown = function (e) { if (e.key === "Enter") submit(); };
+    }).catch(expired);
+  } else if (mode === "verifyEmail") {
+    auth.applyActionCode(code).then(function () { done("ok", "Email verified", "Thank you. Your email address is confirmed.", "./", "Continue to Lab Reporting"); }).catch(expired);
+  } else if (mode === "recoverEmail") {
+    auth.checkActionCode(code).then(function (info) { return auth.applyActionCode(code).then(function () { done("ok", "Email restored", "Your account email has been changed back to " + (info.data.email || "the old address") + ". If you did not ask for the change, please reset your password.", "./", "Go to login"); }); }).catch(expired);
+  } else { done("bad", "Invalid link", "This link type is not supported.", "./", "Go to Lab Reporting"); }
+})();
+</script></body></html>
