@@ -122,7 +122,7 @@
   function recallDue() { const lim = addMonthsDays(7); return S.cases.filter(c => c.recallAt && !c.recallDone && c.recallAt <= lim).sort((a, b) => a.recallAt.localeCompare(b.recallAt)); }
   function addMonthsDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
   views.dashboard.html = function () {
-    const base = dashHtml0.call(views.dashboard), l = featOn("followup") ? recallDue() : []; if (!l.length) return base;
+    const base = extraKpis(dashHtml0.call(views.dashboard)), l = featOn("followup") ? recallDue() : []; if (!l.length) return base;
     const card = `<section class="card" style="margin-top:16px"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">🔔 Follow-ups due</h2><span class="pill pending">${l.length}</span></div>
       <div class="tbl-wrap"><table><tbody>${l.slice(0, 8).map(c => `<tr><td><b>${esc2(pname(c.patient))}</b><div class="small muted">${esc2((c.tests || []).map(t => t.code || t.name).join(", "))}</div></td><td class="small">${esc2(fmtDate(c.recallAt))}${c.recallAt < today() ? ' <span class="pill due">Overdue</span>' : ""}</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" data-rwa="${esc2(c.id)}" type="button">WhatsApp reminder</button> <button class="btn ghost sm" data-rok="${esc2(c.id)}" type="button">Done</button></td></tr>`).join("")}</tbody></table></div></section>`;
     return base + card;
@@ -139,6 +139,121 @@
       const c = S.cases.find(x => x.id === b.dataset.rok); if (!c) return; const cc = clone(c); cc.recallDone = true;
       if (await put("cases/" + cc.id, stripId(cc))) { toast("Follow-up marked done"); render(); }
     });
+  };
+
+
+  /* ================= patients (All Patients, Patient ID, visit history) ================= */
+  const pKey = p => { p = p || {}; const m = mob10(p.mobile), n = String(p.name || "").trim().toLowerCase().replace(/\s+/g, " "); return (m || "x") + "|" + n; };
+  const pId = key => { let h = 7; for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0; return "P" + String(h % 1000000).padStart(6, "0"); };
+  function groupPatients() {
+    const map = new Map();
+    S.cases.forEach(c => {
+      const k = pKey(c.patient); let g = map.get(k);
+      if (!g) { g = { key: k, id: pId(k), p: c.patient || {}, cases: [], billed: 0, due: 0, last: "" }; map.set(k, g); }
+      const m = money(c); g.cases.push(c); g.billed += m.net; g.due += m.due;
+      const d = c.date || ""; if (d > g.last) { g.last = d; g.p = c.patient || g.p; }
+    });
+    return Array.from(map.values()).sort((a, b) => b.last.localeCompare(a.last));
+  }
+  function monthIncome() {
+    const ms = today().slice(0, 7); let t = 0;
+    S.cases.forEach(c => (c.payments || []).forEach(p => { if (p.at && ymd(p.at).slice(0, 7) === ms) t += +p.amount || 0; }));
+    return t;
+  }
+  function extraKpis(base) {
+    try {
+      const allP = groupPatients().length, done = S.cases.filter(c => c.status === "completed").length;
+      const dues = S.cases.reduce((a, c) => a + money(c).due, 0), dueN = S.cases.filter(c => money(c).due > 0).length;
+      const row = `<div class="kpis">
+        ${kpiI("users", "c1", "Total patients", allP, S.cases.length + " visits")}
+        ${kpiI("file", "c2", "Completed reports", done, "All time")}
+        ${kpiI("alert", "c5", "Pending payments", inr(dues), dueN + " patient" + (dueN === 1 ? "" : "s"), dues > 0 ? "alert" : "")}
+        ${kpiI("wallet", "c3", "Monthly income", inr(monthIncome()), "Collected this month")}
+      </div>`;
+      return base.replace('<div class="quick">', row + '<div class="quick">');
+    } catch (e) { return base; }
+  }
+  let ptQ = "";
+  views.patients = {
+    html() {
+      const all = groupPatients(), q = ptQ.trim().toLowerCase();
+      const l = !q ? all : all.filter(g => (pname(g.p) + " " + g.p.mobile + " " + g.id + " " + (g.p.address || "")).toLowerCase().includes(q));
+      const rows = l.slice(0, 200).map(g => `<tr class="click" data-pk="${esc2(g.key)}" tabindex="0"><td class="num" style="text-align:left">${esc2(g.id)}</td>
+        <td><b>${esc2(pname(g.p))}</b><div class="small muted">${esc2(ageSex(g.p))}</div></td><td>${esc2(g.p.mobile || "")}</td>
+        <td class="num">${g.cases.length}</td><td class="small">${esc2(fmtDate(g.last))}</td><td class="num">${inr(g.billed)}</td>
+        <td class="num">${g.due > 0 ? `<span class="pill due">${inr(g.due)}</span>` : "—"}</td></tr>`).join("");
+      return `<div class="top"><div><h1>All Patients</h1><div class="sub">${all.length} patient${all.length === 1 ? "" : "s"} · click a row to see the full visit history</div></div>
+        <div class="actions"><a class="btn" href="#register">+ New Patient</a></div></div>
+        <section class="card"><label for="pt_q" class="small muted" style="display:block;margin-bottom:6px">Search by name, mobile, Patient ID or address</label>
+        <input id="pt_q" type="search" value="${esc2(ptQ)}" placeholder="Type to search" style="max-width:420px;margin-bottom:12px">
+        ${l.length ? `<div class="tbl-wrap"><table><thead><tr><th>Patient ID</th><th>Patient</th><th>Mobile</th><th class="num">Visits</th><th>Last visit</th><th class="num">Billed</th><th class="num">Due</th></tr></thead><tbody>${rows}</tbody></table></div>${l.length > 200 ? `<p class="small muted">Showing the first 200. Use search to narrow down.</p>` : ""}` : `<div class="empty">${S.got.cases ? "No patients found." : "Loading…"}</div>`}</section>`;
+    },
+    bind() {
+      const q = document.getElementById("pt_q");
+      if (q) q.oninput = () => { ptQ = q.value; const pos = q.selectionStart; render(); const n = document.getElementById("pt_q"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { } } };
+      document.querySelectorAll("tr[data-pk]").forEach(tr => { const go = () => openPatient(tr.dataset.pk); tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
+    }
+  };
+  function openPatient(key) {
+    const g = groupPatients().find(x => x.key === key); if (!g) return; const m = document.getElementById("modal"), p = g.p;
+    const vis = g.cases.slice().sort((a, b) => String(b.createdAt || b.date).localeCompare(String(a.createdAt || a.date)));
+    m.innerHTML = `<div class="mback"><div class="mbox pop big" role="dialog" aria-modal="true" style="max-width:720px;text-align:left"><button class="tx mx" type="button" data-x="1" aria-label="Close">&times;</button>
+      <h2 style="margin:0">${esc2(pname(p))} <span class="small muted">${esc2(g.id)}</span></h2>
+      <div class="small muted" style="margin:2px 0 10px">${esc2(ageSex(p))}${p.mobile ? " · " + esc2(p.mobile) : ""}${p.address ? " · " + esc2(p.address) : ""}</div>
+      <div class="actions" style="margin-bottom:10px"><span class="pill pending">${g.cases.length} visit${g.cases.length === 1 ? "" : "s"}</span><span class="pill completed">Billed ${inr(g.billed)}</span>${g.due > 0 ? `<span class="pill due">Due ${inr(g.due)}</span>` : ""}</div>
+      <div style="max-height:52vh;overflow:auto"><div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Reg No</th><th>Tests</th><th>Ref. By</th><th>Status</th><th class="num">Amount</th><th></th></tr></thead><tbody>
+      ${vis.map(c => `<tr><td class="small">${esc2(fmtDate(c.date))}</td><td class="num" style="text-align:left">${esc2(c.regNo)}</td><td class="small">${esc2((c.tests || []).map(t => t.code || t.name).join(", "))}</td><td class="small">${esc2(c.patient && c.patient.refDoctor || "")}</td>
+      <td><span class="pill ${c.status === "completed" ? "completed" : "pending"}">${c.status === "completed" ? "Ready" : "Pending"}</span></td><td class="num">${inr(money(c).net)}</td><td><a class="btn ghost sm" href="#case-${esc2(c.id)}" data-x="1">Open</a></td></tr>`).join("")}
+      </tbody></table></div></div></div></div>`;
+    m.onclick = e => { if (e.target.classList.contains("mback") || (e.target.dataset && e.target.dataset.x)) m.innerHTML = ""; };
+  }
+
+  /* ================= samples (Sample ID, status tracking, wrong-ID warning) ================= */
+  const SM_ST = [["collected", "Collected"], ["received", "Received"], ["processing", "Processing"], ["completed", "Completed"]];
+  function sampleList(c) {
+    const groups = {};
+    (c.tests || []).forEach(t => { const st = (S.tests.find(x => x.id === t.testId) || {}).sample || t.sample || "Sample"; (groups[st] = groups[st] || []).push(t.code || t.name); });
+    const keys = Object.keys(groups); if (!keys.length) keys.push("Sample");
+    return keys.map((k, i) => {
+      const id = String(c.regNo || "") + "-" + (i + 1), rec = (c.samples || {})[id];
+      return { id, type: k, tests: (groups[k] || []).join(", "), st: rec ? rec.st : (c.status === "completed" ? "completed" : "collected"), at: rec && rec.at, c };
+    });
+  }
+  let smDay = today(), smFilter = "all", smMsg = null;
+  views.samples = {
+    html() {
+      const l = [].concat.apply([], S.cases.filter(c => c.date === smDay).map(sampleList));
+      const cnt = k => l.filter(s => s.st === k).length, shown = smFilter === "all" ? l : l.filter(s => s.st === smFilter);
+      const msg = smMsg ? `<div class="banner" style="margin-bottom:12px;${smMsg.ok ? "background:#e6f6ec;color:#0a5a2c" : "background:#fde8e8;color:#8a1c1c"};border-color:transparent">${smMsg.html}</div>` : "";
+      return `<div class="top"><div><h1>Samples</h1><div class="sub">Track every sample from collection to report. Sample ID = Reg No + number (printed on the sticker).</div></div>
+        <div class="actions"><input type="date" id="sm_day" value="${esc2(smDay)}" style="max-width:170px"></div></div>
+        <section class="card" style="margin-bottom:14px"><label for="sm_scan" class="small muted" style="display:block;margin-bottom:6px">Scan the barcode or type a Sample ID / Reg No to check it</label>
+          <div class="actions"><input id="sm_scan" placeholder="e.g. 261204-001-1" autocomplete="off" style="max-width:300px"><button class="btn" id="sm_go" type="button">Check</button></div>${smMsg ? `<div style="margin-top:10px"></div>` + msg : ""}</section>
+        <section class="card"><div class="actions" style="margin-bottom:10px"><button class="btn ${smFilter === "all" ? "" : "ghost"} sm" data-f="all" type="button">All ${l.length}</button>${SM_ST.map(([k, n]) => `<button class="btn ${smFilter === k ? "" : "ghost"} sm" data-f="${k}" type="button">${n} ${cnt(k)}</button>`).join("")}</div>
+        ${shown.length ? `<div class="tbl-wrap"><table><thead><tr><th>Sample ID</th><th>Patient</th><th>Sample</th><th>Tests</th><th>Status</th></tr></thead><tbody>${shown.map(s => `<tr><td class="num" style="text-align:left"><b>${esc2(s.id)}</b></td>
+          <td><a href="#case-${esc2(s.c.id)}" style="color:inherit"><b>${esc2(pname(s.c.patient))}</b></a><div class="small muted">${esc2(ageSex(s.c.patient || {}))}</div></td><td>${esc2(s.type)}</td><td class="small">${esc2(s.tests)}</td>
+          <td><select data-sid="${esc2(s.id)}" data-cid="${esc2(s.c.id)}" aria-label="Status of ${esc2(s.id)}">${SM_ST.map(([k, n]) => `<option value="${k}"${s.st === k ? " selected" : ""}>${n}</option>`).join("")}</select>${s.at ? `<div class="small muted">${esc2(fmtDT(s.at))}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>`
+          : `<div class="empty">${l.length ? "No samples with this status." : "No samples on this date."}</div>`}</section>`;
+    },
+    bind() {
+      const day = document.getElementById("sm_day"); if (day) day.onchange = () => { if (day.value) { smDay = day.value; smMsg = null; render(); } };
+      document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { smFilter = b.dataset.f; render(); });
+      const find = () => {
+        const v = (document.getElementById("sm_scan").value || "").trim().toLowerCase(); if (!v) return;
+        const all = [].concat.apply([], S.cases.map(sampleList));
+        const hit = all.filter(s => s.id.toLowerCase() === v || String(s.c.regNo || "").toLowerCase() === v);
+        if (!hit.length) { smMsg = { ok: false, html: `⚠️ <b>Wrong or unknown Sample ID:</b> ${esc2(v)}. Check the sticker and scan again. Do not process this tube until it is matched.` }; }
+        else { smMsg = { ok: true, html: hit.map(s => `✓ <b>${esc2(s.id)}</b> · ${esc2(pname(s.c.patient))} (${esc2(ageSex(s.c.patient || {}))}) · ${esc2(s.type)} · ${esc2(s.tests)} · <b>${esc2((SM_ST.find(x => x[0] === s.st) || [])[1] || s.st)}</b>`).join("<br>") }; if (hit[0].c.date !== smDay) smDay = hit[0].c.date; }
+        render(); const n = document.getElementById("sm_scan"); if (n) n.focus();
+      };
+      const go = document.getElementById("sm_go"), sc = document.getElementById("sm_scan");
+      if (go) go.onclick = find; if (sc) sc.onkeydown = e => { if (e.key === "Enter") find(); };
+      document.querySelectorAll("select[data-sid]").forEach(sel => sel.onchange = async () => {
+        const c0 = S.cases.find(x => x.id === sel.dataset.cid); if (!c0) return; const c = clone(c0);
+        c.samples = Object.assign({}, c.samples || {}); c.samples[sel.dataset.sid] = { st: sel.value, at: new Date().toISOString() };
+        if (await put("cases/" + c.id, stripId(c))) { toast("Sample marked " + sel.value); render(); }
+      });
+    }
   };
 
   /* ================= doctor commission statement ================= */
