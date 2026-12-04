@@ -591,7 +591,7 @@ function bindLogin() {
     const em = $("#lg_email").value.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { toast("Type your admin email in the Email box first, then tap Forgot password.", "err"); $("#lg_email").focus(); return; }
     const admins = (window.ADMIN_EMAILS || []).map(x => String(x).toLowerCase());
-    try { if (admins.includes(em)) await S.auth.sendPasswordResetEmail(em, { url: new URL("auth-action.html", location.href).href, handleCodeInApp: true }); toast("If this is the admin email, a password reset link has been sent. Check your inbox and Spam folder."); }
+    try { if (admins.includes(em)) await S.auth.sendPasswordResetEmail(em); toast("If this is the admin email, a password reset link has been sent. Check your inbox and Spam folder."); }
     catch (err) { toast(err.code === "auth/too-many-requests" ? "Too many tries. Wait a few minutes and try again." : "Could not send the reset email: " + (err.message || err.code), "err"); }
   };
   $("#loginForm").onsubmit = async e => {
