@@ -4,7 +4,11 @@ service cloud.firestore {
 
     // ===== Software owner (admin) emails. Must match ADMIN_EMAILS in firebase-config.js =====
     function isAdmin() {
-      return request.auth != null && request.auth.token.email in [
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        // AFTER you have turned on Authenticator and tested it, remove the two slashes on the next line:
+        // && request.auth.token.firebase.sign_in_second_factor == 'totp'
+        && request.auth.token.email in [
         'nikhilchaudhari807@gmail.com'
       ];
     }

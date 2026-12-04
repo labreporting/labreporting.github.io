@@ -20,6 +20,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="features.js"></script>
+<script src="codes.js"></script>
 <script src="logo.js"></script>
 <style>
 /* Layout: fixed left rail (top strip on phones) + scrolling work area of cards. Clinical slate with a lab-teal accent. */
@@ -581,24 +582,116 @@ function loginHtml() {
       <div class="auth-alt">Lab owner? <a href="./">Go to the lab website</a></div>
     </div></section></div>`;
 }
+/* ---------------- authenticator (TOTP 2-step login) ---------------- */
+let _authMod;
+const authMod = () => _authMod || (_authMod = import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"));
+const authD = () => S.auth._delegate || S.auth;
+// Asks for the 6-digit code from the authenticator app. Resolves with the code, or null if cancelled.
+function askCode(msg) {
+  return new Promise(res => {
+    const w = document.createElement("div");
+    w.style.cssText = "position:fixed;inset:0;background:rgba(8,40,45,.65);display:grid;place-items:center;z-index:9999;padding:16px";
+    w.innerHTML = `<div role="dialog" aria-modal="true" style="background:#fff;border-radius:16px;padding:26px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35)">
+      <h2 style="margin:0 0 6px;font-size:20px">Enter authenticator code</h2>
+      <p style="margin:0 0 14px;color:#4b6269;font-size:14px">${esc(msg || "Open Google Authenticator (or any authenticator app) and type the 6-digit code for Lab Reporting Admin.")}</p>
+      <input id="mf_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" style="width:100%;font-size:26px;letter-spacing:8px;text-align:center;padding:12px;border:1px solid #c5d3d7;border-radius:10px">
+      <div style="display:flex;gap:10px;margin-top:16px"><button class="btn ghost" id="mf_x" type="button" style="flex:1;border:1px solid #c5d3d7">Cancel</button><button class="btn" id="mf_ok" type="button" style="flex:1">Verify</button></div></div>`;
+    document.body.appendChild(w);
+    const i = w.querySelector("#mf_code"); i.focus();
+    const done = v => { w.remove(); res(v); };
+    i.oninput = () => { i.value = i.value.replace(/\D/g, "").slice(0, 6); if (i.value.length === 6) w.querySelector("#mf_ok").click(); };
+    i.onkeydown = e => { if (e.key === "Enter") w.querySelector("#mf_ok").click(); };
+    w.querySelector("#mf_x").onclick = () => done(null);
+    w.querySelector("#mf_ok").onclick = () => { if (i.value.length === 6) done(i.value); else toast("Type all 6 digits.", "err"); };
+  });
+}
+// Runs a sign-in. If the account has an authenticator, asks for the code too (up to 5 tries).
+async function mfaSignIn(doSignIn) {
+  const m = await authMod();
+  try { await doSignIn(m, authD()); return true; }
+  catch (err) {
+    if (err.code !== "auth/multi-factor-auth-required") throw err;
+    const resolver = m.getMultiFactorResolver(authD(), err);
+    const hint = resolver.hints.find(h => h.factorId === "totp");
+    if (!hint) { const e = new Error("This account uses a 2-step method that this page does not support."); e.code = "x/unsupported"; throw e; }
+    for (let t = 0; t < 5; t++) {
+      const code = await askCode(t ? "That code was wrong or expired. Try the new code." : "");
+      if (!code) { const e = new Error("cancelled"); e.code = "x/cancelled"; throw e; }
+      try { await resolver.resolveSignIn(m.TotpMultiFactorGenerator.assertionForSignIn(hint.uid, code)); return true; }
+      catch (e2) { if (e2.code !== "auth/invalid-verification-code") throw e2; }
+    }
+    const e = new Error("Too many wrong codes. Log in again."); e.code = "x/toomany"; throw e;
+  }
+}
+function qrSvg(text) {
+  const q = window.makeQR(text, "M"), n = q.n; let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + 8} ${n + 8}" width="200" height="200" role="img" aria-label="QR code for authenticator app" style="background:#fff;border-radius:8px;border:1px solid #d5e0e3"><path d="${d}" fill="#000"/></svg>`;
+}
+async function mfaPaint() {
+  const box = $("#mfa_card"); const u = S.auth && S.auth.currentUser; if (!box || !u) return;
+  let m; try { m = await authMod(); } catch (e) { box.innerHTML = "<p class='small muted'>Could not load the security module. Check your internet and reload.</p>"; return; }
+  const f = m.multiFactor(u).enrolledFactors.filter(x => x.factorId === "totp");
+  S.mfaOn = f.length > 0;
+  if (f.length) {
+    box.innerHTML = `<h2 style="margin:0 0 4px;font-size:18px">Authenticator (2-step login)</h2>
+      <p style="margin:0 0 10px"><b style="color:#0a7a3d">ON</b> &nbsp;Your admin login asks for a code from your authenticator app.</p>
+      <button class="btn danger" id="mfa_off" type="button">Turn off</button>`;
+    $("#mfa_off").onclick = async () => {
+      if (!confirm("Turn off the authenticator? Your admin login will be less safe.")) return;
+      try { await m.multiFactor(u).unenroll(f[0]); toast("Authenticator turned off"); mfaPaint(); }
+      catch (e) { toast(e.code === "auth/requires-recent-login" ? "For safety, log out, log in again, then try this." : "Failed: " + (e.message || e.code), "err"); }
+    };
+    return;
+  }
+  box.innerHTML = `<h2 style="margin:0 0 4px;font-size:18px">Authenticator (2-step login)</h2>
+    <p style="margin:0 0 10px">Protect the admin login with a 6-digit code from Google Authenticator. Even if someone learns your password, they cannot get in. <b style="color:#b45309">Currently OFF.</b></p>
+    <button class="btn" id="mfa_on" type="button">Set up Authenticator</button><div id="mfa_setup"></div>`;
+  $("#mfa_on").onclick = async () => {
+    if (!window.makeQR) { toast("QR module did not load. Reload the page.", "err"); return; }
+    $("#mfa_on").disabled = true;
+    try {
+      const session = await m.multiFactor(u).getSession();
+      const secret = await m.TotpMultiFactorGenerator.generateSecret(session);
+      const uri = secret.generateQrCodeUrl(u.email, "Lab Reporting Admin");
+      $("#mfa_setup").innerHTML = `<ol style="padding-left:18px;margin:14px 0;line-height:1.6">
+        <li>Install <b>Google Authenticator</b> (or Microsoft Authenticator / Authy) on your phone.</li>
+        <li>Scan this QR code in the app:<div style="margin:10px 0">${qrSvg(uri)}</div>
+          Cannot scan? Type this key in the app: <code style="user-select:all;word-break:break-all;background:#eef4f5;padding:2px 6px;border-radius:6px">${esc(secret.secretKey)}</code></li>
+        <li>Type the 6-digit code the app shows:</li></ol>
+        <div style="display:flex;gap:10px;max-width:320px"><input id="mfa_c" inputmode="numeric" maxlength="6" placeholder="123456" style="flex:1;font-size:20px;letter-spacing:5px;text-align:center"><button class="btn" id="mfa_v" type="button">Turn on</button></div>
+        <p class="small muted" style="margin-top:10px">Save the key above somewhere safe (a note in a locked place). If you lose your phone, it lets you set up the app again.</p>`;
+      $("#mfa_c").oninput = e => { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6); };
+      $("#mfa_v").onclick = async () => {
+        const code = $("#mfa_c").value; if (code.length !== 6) { toast("Type all 6 digits.", "err"); return; }
+        try { await m.multiFactor(u).enroll(m.TotpMultiFactorGenerator.assertionForEnrollment(secret, code), "Authenticator"); toast("Authenticator is ON. Log out and log in again to test it."); mfaPaint(); }
+        catch (e) { toast(e.code === "auth/invalid-verification-code" ? "Wrong code. Type the current code from the app." : "Failed: " + (e.message || e.code), "err"); }
+      };
+    } catch (e) {
+      $("#mfa_on").disabled = false;
+      const c = e.code || "";
+      toast(c === "auth/requires-recent-login" ? "For safety, log out, log in again, then try this." : c === "auth/operation-not-allowed" || c === "auth/unsupported-first-factor" || /mfa|multi-factor|identity/i.test(e.message || "") ? "Authenticator is not enabled in Firebase yet (Authentication > Sign-in method > Multi-factor authentication)." : "Failed: " + (e.message || c), "err");
+    }
+  };
+}
+
 function bindLogin() {
   $("#pwT").onclick = () => { const i = $("#lg_pass"); const s = i.type === "password"; i.type = s ? "text" : "password"; $("#pwT").textContent = s ? "Hide" : "Show"; };
+  const loginErr = err => {
+    const c = err.code || "";
+    if (c === "x/cancelled" || c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return;
+    toast(c === "auth/operation-not-allowed" ? "Google sign-in is not turned on in Firebase yet (Authentication > Sign-in method > Google)." : c === "auth/unauthorized-domain" ? "This website address is not in Firebase Authorized domains." : c === "auth/popup-blocked" ? "Your browser blocked the Google window. Allow pop-ups for this site and try again." : c.includes("invalid") || c.includes("wrong") || c.includes("not-found") ? "Email or password is wrong." : c.startsWith("x/") ? err.message : "Login failed: " + (err.message || c), "err");
+  };
   $("#lg_google").onclick = async () => {
     const b = $("#lg_google"); b.disabled = true;
-    const pr = new firebase.auth.GoogleAuthProvider(); pr.setCustomParameters({ prompt: "select_account" });
-    try { await S.auth.signInWithPopup(pr); }
-    catch (err) {
-      const c = err.code || "";
-      if (c === "auth/popup-blocked" || c === "auth/operation-not-supported-in-this-environment") { try { await S.auth.signInWithRedirect(pr); return; } catch (e2) { err = e2; } }
-      b.disabled = false;
-      if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return;
-      toast(c === "auth/operation-not-allowed" ? "Google sign-in is not turned on in Firebase yet (Authentication > Sign-in method > Google)." : c === "auth/unauthorized-domain" ? "This website address is not in Firebase Authorized domains." : "Google login failed: " + (err.message || c), "err");
-    }
+    try { await mfaSignIn((m, au) => { const pr = new m.GoogleAuthProvider(); pr.setCustomParameters({ prompt: "select_account" }); return m.signInWithPopup(au, pr); }); }
+    catch (err) { loginErr(err); }
+    b.disabled = false;
   };
   $("#loginForm").onsubmit = async e => {
     e.preventDefault(); $("#lg_btn").disabled = true;
-    try { await S.auth.signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); }
-    catch (err) { $("#lg_btn").disabled = false; const c = err.code || ""; toast(c.includes("invalid") || c.includes("wrong") || c.includes("not-found") ? "Email or password is wrong." : "Login failed: " + (err.message || c), "err"); }
+    try { await mfaSignIn((m, au) => m.signInWithEmailAndPassword(au, $("#lg_email").value.trim(), $("#lg_pass").value)); }
+    catch (err) { $("#lg_btn").disabled = false; loginErr(err); }
   };
 }
 
@@ -958,6 +1051,7 @@ views.settings = {
   html() {
     const A = S.app;
     return `<div class="top"><div><h1>Software Settings</h1><div class="sub">Shown on the lab website for every customer</div></div></div>
+      <section class="card" id="mfa_card" style="max-width:720px;margin-bottom:16px"><p class="small muted">Checking security status...</p></section>
       <section class="card form" style="max-width:720px">
         <label for="a_name">Software name (login page and messages)<input id="a_name" value="${esc(A.appName || "")}" placeholder="${esc(window.APP_NAME || "Lab Reporting")}"></label>
         <div class="row">
@@ -977,6 +1071,7 @@ views.settings = {
       </section>`;
   },
   bind() {
+    mfaPaint();
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     $("#a_save").onclick = async () => {
       const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), gaId: $("#a_ga").value.trim().toUpperCase(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
@@ -1043,6 +1138,7 @@ render();
     if (!user.emailVerified) { toast("Verify this email first, then log in again.", "err"); await auth.signOut(); return; }
     if (!admins.includes(String(user.email || "").toLowerCase())) { toast("This account is not an admin. Lab owners should use the lab website.", "err"); await auth.signOut(); return; }
     S.status = "loading"; render();
+    authMod().then(m => { if (!m.multiFactor(user).enrolledFactors.length) setTimeout(() => toast("Secure your admin login: turn on Authenticator in Software Settings.", "warn"), 2500); }).catch(() => {});
     const fail = e => { S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
     const ready = () => { if (S.status === "loading") S.status = "ready"; onData(); };
     unsubs.push(db.collection("codes").orderBy("createdAt", "desc").limit(1000).onSnapshot(s => { S.codes = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, fail));
