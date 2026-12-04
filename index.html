@@ -1244,13 +1244,10 @@ views.case = {
         <div><h1>${esc(pname(p))}</h1><div class="sub">Reg No <b class="num">${esc(cw.regNo)}</b> · ${esc(fmtDT(cw.createdAt))} ·
           <span class="pill ${cw.status === "completed" ? "completed" : "pending"}">${cw.status === "completed" ? "Report ready" : "Pending"}</span></div></div>
         <div class="actions">
-          <button class="btn" id="c_pdf" title="Software prints your letterhead design on plain A4 paper">Report – with letterhead</button>
-          <button class="btn ghost" id="c_pdf2" title="Top and bottom left blank for your pre-printed letterhead paper">Report – without letterhead</button>
+          <button class="btn" id="c_pdf" title="Opens the report: choose letterhead, print, download, send on WhatsApp">📄 Open report</button>
           <button class="btn ghost" id="c_bill">Download bill</button>
           <button class="btn ghost" id="c_lab" title="Sticker labels for sample tubes, with barcode">Print sample labels</button>
-          <button class="btn ghost" id="c_wa" type="button">WhatsApp patient</button>
-          <button class="btn ghost" id="c_sms" type="button">SMS patient</button>
-          <button class="btn ghost" id="c_link" type="button">Copy report link</button>
+          <span style="display:none"><button id="c_pdf2" type="button"></button><button id="c_wa" type="button"></button><button id="c_sms" type="button"></button><button id="c_link" type="button"></button></span>
         </div>
       </div>
       <div class="grid-reg grid-case">
@@ -2691,7 +2688,7 @@ views.view = {
     return `<div class="top"><div><h1>Report · ${esc(pname(c.patient))}</h1><div class="sub">Reg No <b>${esc(c.regNo)}</b> · ${c.status === "completed" ? "Report ready" : "Draft (results still pending)"}</div></div><a class="btn ghost" href="#case-${esc(c.id)}">← Back to patient</a></div>
       <div class="card rvbar">
         <div class="seg" id="rv_lh" role="group" aria-label="Letterhead"><button type="button" data-lh="1" class="${lh ? "on" : ""}">With letterhead</button><button type="button" data-lh="0" class="${lh ? "" : "on"}">Without letterhead</button></div>
-        <div class="rvact"><button class="btn" id="rv_print" type="button">🖨 Print</button><button class="btn ghost" id="rv_dl" type="button">⬇ Download PDF</button><button class="btn ghost" id="rv_wa" type="button">WhatsApp</button><button class="btn ghost" id="rv_link" type="button">Copy link</button></div>
+        <div class="rvact"><button class="btn" id="rv_print" type="button">🖨 Print</button><button class="btn ghost" id="rv_dl" type="button">⬇ Download PDF</button><button class="btn ghost" id="rv_wa" type="button">WhatsApp</button><button class="btn ghost" id="rv_sms" type="button">SMS</button><button class="btn ghost" id="rv_link" type="button">Copy link</button></div>
       </div>
       <div class="card" style="padding:8px" id="rv_stage"><div class="empty" id="rv_load">Preparing the report…</div></div>`;
   },
@@ -2714,7 +2711,13 @@ views.view = {
     await show();
     $$("#rv_lh [data-lh]").forEach(b => b.onclick = async () => { lh = b.dataset.lh === "1"; S.rvLH = lh; $$("#rv_lh [data-lh]").forEach(x => x.classList.toggle("on", x === b)); await show(); });
     $("#rv_dl").onclick = () => { if (pdf) saveFile(pdf.name, pdf.doc.output("blob")); };
+    if (!S.isAdmin) [["wa", "#rv_wa"], ["sms", "#rv_sms"]].forEach(([k, sel]) => { if (!featOn(k)) $$(sel).forEach(b => b.style.display = "none"); });
     $("#rv_wa").onclick = () => waSendFor(c, saveFn);
+    $("#rv_sms").onclick = async () => {
+      const mob = await ensureMobileFor(c); if (!mob) return; const u = url || await publishReport(c, saveFn), m = money(c);
+      const msg = "Dear " + pname(c.patient) + ", your report from " + (S.lab.name || "our lab") + " (Reg " + c.regNo + ") is " + (c.status === "completed" ? "ready" : "being prepared") + "." + (u ? " View/download: " + u : "") + (m.due > 0 ? " Balance due: Rs " + m.due + "." : "");
+      location.href = "sms:+91" + mob + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?") + "body=" + encodeURIComponent(msg);
+    };
     $("#rv_link").onclick = async () => { const u = url || await publishReport(c, saveFn); if (!u) { toast("Online link could not be made.", "err"); return; } try { await navigator.clipboard.writeText(u); toast("Report link copied. Paste it in WhatsApp or SMS."); } catch (e) { prompt("Copy this report link:", u); } };
     $("#rv_print").onclick = () => {
       if (!pdf) return; const total = pdf.doc.getNumberOfPages(), m = $("#modal");
