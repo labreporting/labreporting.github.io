@@ -858,7 +858,12 @@ window.addEventListener("online", async () => {
   S.syncing = false; renderBanner();
   setTimeout(fixOfflineRegs, 2500);
 });
-if ("serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  // When a new version of the website is published, the page updates itself (once, only when nothing is unsaved).
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW || reloaded) return; reloaded = true; const go = () => { if (typeof dirty !== "undefined" && dirty) return setTimeout(go, 5000); toast("Website updated. Reloading…"); setTimeout(() => location.reload(), 800); }; go(); });
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update().catch(() => {}); setInterval(() => r.update().catch(() => {}), 30 * 60 * 1000); }).catch(() => {}));
+}
 
 function renderBanner() {
   let msg = "";

@@ -1,5 +1,5 @@
 // Offline-capable service worker: the website opens and works without internet.
-const V = "lab-v1";
+const V = "lab-v2";
 const CORE = ["./", "index.html", "default-tests.js", "features.js", "advice.js", "logo.js", "codes.js", "firebase-config.js", "manifest.webmanifest", "dpa.html", "favicon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const LIBS = [
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
@@ -31,7 +31,7 @@ self.addEventListener("fetch", e => {
   e.respondWith((async () => {
     const c = await caches.open(V);
     try {
-      const res = await fetch(r);
+      const res = await fetch(r, same ? { cache: "no-cache" } : undefined);   // always check for the newest copy of our own files
       if (res && (res.ok || res.type === "opaque")) c.put(r, res.clone()).catch(() => {});
       return res;
     } catch (err) {
