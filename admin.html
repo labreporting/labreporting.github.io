@@ -628,8 +628,13 @@ function qrSvg(text) {
   return `<svg viewBox="0 0 ${n + 8} ${n + 8}" width="200" height="200" role="img" aria-label="QR code for authenticator app" style="background:#fff;border-radius:8px;border:1px solid #d5e0e3"><path d="${d}" fill="#000"/></svg>`;
 }
 async function mfaPaint() {
-  const box = $("#mfa_card"); const u = S.auth && S.auth.currentUser; if (!box || !u) return;
-  let m; try { m = await authMod(); } catch (e) { box.innerHTML = "<p class='small muted'>Could not load the security module. Check your internet and reload.</p>"; return; }
+  const box = $("#mfa_card"); if (!box) return;
+  try { await mfaPaint2(box); }
+  catch (e) { box.innerHTML = `<h2 style="margin:0 0 6px;font-size:18px">Authenticator (2-step login)</h2><p class="small" style="color:#b91c1c;margin:0 0 8px">Could not load: ${esc(e.message || e.code || "unknown error")}</p><button class="btn ghost" id="mfa_retry" type="button" style="border:1px solid #c5d3d7">Try again</button>`; const r = $("#mfa_retry"); if (r) r.onclick = mfaPaint; }
+}
+async function mfaPaint2(box) {
+  let m; try { m = await authMod(); } catch (e) { throw new Error("security module did not load (check internet, then reload with Ctrl+Shift+R)"); }
+  const u = authD().currentUser; if (!u) throw new Error("not logged in, please log in again");
   const f = m.multiFactor(u).enrolledFactors.filter(x => x.factorId === "totp");
   S.mfaOn = f.length > 0;
   if (f.length) {
@@ -1130,7 +1135,7 @@ render();
     if (!user) { S.status = "login"; render(); return; }
     if (!admins.includes(String(user.email || "").toLowerCase())) { toast("This account is not an admin. Lab owners should use the lab website.", "err"); await auth.signOut(); return; }
     S.status = "loading"; render();
-    authMod().then(m => { if (!m.multiFactor(user).enrolledFactors.length) setTimeout(() => toast("Secure your admin login: turn on Authenticator in Software Settings.", "warn"), 2500); }).catch(() => {});
+    authMod().then(m => { if (!m.multiFactor(authD().currentUser).enrolledFactors.length) setTimeout(() => toast("Secure your admin login: turn on Authenticator in Software Settings.", "warn"), 2500); }).catch(() => {});
     const fail = e => { S.status = e && e.code === "permission-denied" ? "denied" : "error"; render(); };
     const ready = () => { if (S.status === "loading") S.status = "ready"; onData(); };
     unsubs.push(db.collection("codes").orderBy("createdAt", "desc").limit(1000).onSnapshot(s => { S.codes = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, fail));
