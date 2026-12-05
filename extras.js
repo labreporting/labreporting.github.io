@@ -209,14 +209,14 @@
   }
 
   /* ================= samples (Sample ID, status tracking, wrong-ID warning) ================= */
-  const SM_ST = [["collected", "Collected"], ["received", "Received"], ["processing", "Processing"], ["completed", "Completed"]];
+  const SM_ST = [["collected", "Collected"], ["received", "Received"], ["processing", "Processing"], ["completed", "Completed"], ["rejected", "Rejected"]];
   function sampleList(c) {
     const groups = {};
     (c.tests || []).forEach(t => { const st = (S.tests.find(x => x.id === t.testId) || {}).sample || t.sample || "Sample"; (groups[st] = groups[st] || []).push(t.code || t.name); });
     const keys = Object.keys(groups); if (!keys.length) keys.push("Sample");
     return keys.map((k, i) => {
       const id = String(c.regNo || "") + "-" + (i + 1), rec = (c.samples || {})[id];
-      return { id, type: k, tests: (groups[k] || []).join(", "), st: rec ? rec.st : (c.status === "completed" ? "completed" : "collected"), at: rec && rec.at, c };
+      return { id, type: k, tests: (groups[k] || []).join(", "), st: rec ? rec.st : (c.status === "completed" ? "completed" : "collected"), at: rec && rec.at, why: rec && rec.reason, c };
     });
   }
   let smDay = today(), smFilter = "all", smMsg = null;
@@ -232,7 +232,7 @@
         <section class="card"><div class="actions" style="margin-bottom:10px"><button class="btn ${smFilter === "all" ? "" : "ghost"} sm" data-f="all" type="button">All ${l.length}</button>${SM_ST.map(([k, n]) => `<button class="btn ${smFilter === k ? "" : "ghost"} sm" data-f="${k}" type="button">${n} ${cnt(k)}</button>`).join("")}</div>
         ${shown.length ? `<div class="tbl-wrap"><table><thead><tr><th>Sample ID</th><th>Patient</th><th>Sample</th><th>Tests</th><th>Status</th></tr></thead><tbody>${shown.map(s => `<tr><td class="num" style="text-align:left"><b>${esc2(s.id)}</b></td>
           <td><a href="#case-${esc2(s.c.id)}" style="color:inherit"><b>${esc2(pname(s.c.patient))}</b></a><div class="small muted">${esc2(ageSex(s.c.patient || {}))}</div></td><td>${esc2(s.type)}</td><td class="small">${esc2(s.tests)}</td>
-          <td><select data-sid="${esc2(s.id)}" data-cid="${esc2(s.c.id)}" aria-label="Status of ${esc2(s.id)}">${SM_ST.map(([k, n]) => `<option value="${k}"${s.st === k ? " selected" : ""}>${n}</option>`).join("")}</select>${s.at ? `<div class="small muted">${esc2(fmtDT(s.at))}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>`
+          <td><select data-sid="${esc2(s.id)}" data-cid="${esc2(s.c.id)}" aria-label="Status of ${esc2(s.id)}">${SM_ST.map(([k, n]) => `<option value="${k}"${s.st === k ? " selected" : ""}>${n}</option>`).join("")}</select>${s.at ? `<div class="small muted">${esc2(fmtDT(s.at))}</div>` : ""}${s.st === "rejected" && s.why ? `<div class="small" style="color:#8a1c1c">Reason: ${esc2(s.why)}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>`
           : `<div class="empty">${l.length ? "No samples with this status." : "No samples on this date."}</div>`}</section>`;
     },
     bind() {
@@ -250,7 +250,9 @@
       if (go) go.onclick = find; if (sc) sc.onkeydown = e => { if (e.key === "Enter") find(); };
       document.querySelectorAll("select[data-sid]").forEach(sel => sel.onchange = async () => {
         const c0 = S.cases.find(x => x.id === sel.dataset.cid); if (!c0) return; const c = clone(c0);
-        c.samples = Object.assign({}, c.samples || {}); c.samples[sel.dataset.sid] = { st: sel.value, at: new Date().toISOString() };
+        c.samples = Object.assign({}, c.samples || {}); const rec = { st: sel.value, at: new Date().toISOString() };
+        if (sel.value === "rejected") { const why = window.prompt("Why is this sample rejected? (e.g. hemolysed, clotted, quantity not sufficient, wrong tube)", ""); if (why === null) { render(); return; } rec.reason = String(why).trim().slice(0, 120); }
+        c.samples[sel.dataset.sid] = rec;
         if (await put("cases/" + c.id, stripId(c))) { toast("Sample marked " + sel.value); render(); }
       });
     }
@@ -520,6 +522,30 @@
     const r0 = render;
     render = function () { if (typeof PUB !== "undefined" && PUB) return r0(); renderPortal(); };
   }
+
+
+  /* ================= printable rate list ================= */
+  (function () {
+    const tb0 = views.tests.bind;
+    views.tests.bind = function (a) {
+      const r = tb0.apply(this, arguments);
+      try {
+        const act = document.querySelector("#view .top .actions"); if (!act || document.getElementById("rl_btn")) return r;
+        const b = document.createElement("button"); b.className = "btn ghost"; b.id = "rl_btn"; b.type = "button"; b.textContent = "Print rate list";
+        b.onclick = () => {
+          const L = S.lab || {}, by = {};
+          S.tests.forEach(t => { (by[t.category || "Other"] = by[t.category || "Other"] || []).push(t); });
+          const pk = (S.packages || []);
+          const body = Object.keys(by).sort().map(c => `<h2>${esc2(c)}</h2><table>${by[c].slice().sort((x, y) => String(x.name).localeCompare(String(y.name))).map(t => `<tr><td>${esc2(t.name)}${t.code ? ` <small>(${esc2(t.code)})</small>` : ""}</td><td class="r">₹${(+t.price || 0).toLocaleString("en-IN")}</td></tr>`).join("")}</table>`).join("")
+            + (pk.length ? `<h2>Health packages</h2><table>${pk.map(k => `<tr><td>${esc2(k.name)}<br><small>${esc2((k.testIds || []).map(id => (S.tests.find(t => t.id === id) || {}).name).filter(Boolean).join(", "))}</small></td><td class="r">₹${(+k.price || 0).toLocaleString("en-IN")}</td></tr>`).join("")}</table>` : "");
+          const html = `<!doctype html><html><head><meta charset="utf-8"><title>Rate list</title><style>body{font:14px Arial,sans-serif;margin:24px;color:#111}h1{margin:0;font-size:22px}p{margin:2px 0 14px;color:#555}h2{font-size:14px;background:#eef3f3;padding:5px 8px;margin:16px 0 0}table{width:100%;border-collapse:collapse}td{padding:5px 8px;border-bottom:1px solid #ddd}td.r{text-align:right;white-space:nowrap;font-weight:bold}small{color:#666}@media print{h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body><h1>${esc2(L.name || "Rate list")}</h1><p>${esc2([L.address, L.phone].filter(Boolean).join(" · "))}<br>Test rate list · ${esc2(fmtDate(today()))}</p>${body}<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`;
+          const url = URL.createObjectURL(new Blob([html], { type: "text/html" })); const w = window.open(url, "_blank"); if (!w) toast("Please allow pop-ups to print the rate list.", "err");
+        };
+        act.insertBefore(b, act.firstChild);
+      } catch (e) {}
+      return r;
+    };
+  })();
 
   /* quick search box above every long list (doctors, bookings, dues, staff, expenses, stock) */
   ["doctors", "bookings", "dues", "staff", "expenses", "stock", "summary"].forEach(name => {
