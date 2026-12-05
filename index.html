@@ -1548,7 +1548,8 @@ const lhDesign = L => LH_DESIGNS[L.lhDesign] ? L.lhDesign : "ribbon";
 // Logo: the lab's own upload, else the default logo; none if switched off.
 // Only real embedded pictures are allowed as logo / signature (stops script tricks in report pages).
 const safeImg = u => /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(String(u || "")) ? u : "";
-const labLogo = L => L.noLogo ? "" : (safeImg(L.logo) || window.DEFAULT_LOGO || "");
+const appLogo = () => safeImg((S.app || {}).appLogo) || window.DEFAULT_LOGO || "";   // set by the admin (Software settings)
+const labLogo = L => L.noLogo ? "" : (safeImg(L.logo) || appLogo());
 const DEFAULT_SERVICES = "Haematology | Biochemistry | Serology | Microbiology | Immunology | Hormones";
 const DEFAULT_TAGLINE = "Fully Computerised Pathology Laboratory";
 const labServices = L => String(L.services ?? DEFAULT_SERVICES).trim();
@@ -2949,7 +2950,7 @@ views.settings = {
     });
     $$("[data-sigclr]").forEach(b => b.onclick = () => { sigDraft[b.dataset.sigclr] = ""; dirty = true; showSig(b.dataset.sigclr); });
     $$("input[name=rs]").forEach(i => i.addEventListener("change", () => dirty = true));
-    const showLogo = () => { const u = $("#s_noLogo").checked ? "" : (logoDraft || window.DEFAULT_LOGO || ""); $("#logoBox").innerHTML = u ? `<img src="${u}" alt="Logo">` : "No logo"; };
+    const showLogo = () => { const u = $("#s_noLogo").checked ? "" : (logoDraft || appLogo()); $("#logoBox").innerHTML = u ? `<img src="${u}" alt="Logo">` : "No logo"; };
     $("#s_noLogo").addEventListener("change", showLogo);
     $("#s_logoDef").onclick = () => { logoDraft = ""; $("#s_noLogo").checked = false; dirty = true; showLogo(); toast("Default logo selected. Press Save settings."); };
     $("#s_logoFile").onchange = e => {
@@ -3124,6 +3125,14 @@ function applyTheme() {
   const c = S.app && S.app.themeColor, root = document.documentElement.style;
   if (/^#[0-9a-f]{6}$/i.test(c || "")) { root.setProperty("--accent", c); root.setProperty("--accent-soft", "color-mix(in srgb," + c + " 12%,#fff)"); } else { root.removeProperty("--accent"); root.removeProperty("--accent-soft"); }
 }
+// Software name and logo chosen by the admin: browser tab title and tab icon.
+function applyBrand() {
+  try {
+    const n = (S.app && S.app.appName) || window.APP_NAME || "Aysoft", lg = appLogo();
+    if (!/^(\s*)$/.test(n) && document.title.indexOf(" - Pathology Lab Software") > -1) document.title = n + " - Pathology Lab Software for Reports, Billing & QR Reports";
+    if (lg) { let l = document.querySelector('link[rel="icon"]'); if (!l) { l = document.createElement("link"); l.rel = "icon"; document.head.appendChild(l); } if (l.dataset.b !== lg) { l.type = "image/jpeg"; l.href = lg; l.dataset.b = lg; } }
+  } catch (e) { }
+}
 function renderPlanBox() {
   const el = $("#planBox"); if (!el) return;
   if (S.isStaff) { el.innerHTML = `<div style="padding:8px 10px;border-radius:8px;margin-bottom:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:12.5px;color:#d6eef0"><span style="opacity:.7;font-size:10.5px;font-weight:800;letter-spacing:.06em">STAFF ACCESS</span><br>${esc(S.staffRole === "viewer" ? "View only" : "Staff")} · ${esc((S.lab && S.lab.name) || S.staffLab || "")}</div>`; return; }
@@ -3181,7 +3190,7 @@ const loginView = {
     const sup = S.app.supportPhone || window.SUPPORT_PHONE;
     const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}</div>` : "";
     const brand = `<aside class="auth-brand">
-        <div class="auth-logo"><div class="mk">${window.DEFAULT_LOGO ? `<img src="${window.DEFAULT_LOGO}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`}</div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
+        <div class="auth-logo"><div class="mk">${appLogo() ? `<img src="${appLogo()}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`}</div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
         <div class="auth-pitch">
           <h2>${esc(S.app.loginTitle || "Patient reports, bills and records in one place")}</h2>
           <p>${esc(S.app.loginSub || "Made for pathology and diagnostic labs. Register a patient, enter results and print the report on your own letterhead in minutes.")}</p>
@@ -3426,7 +3435,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   try { db.enablePersistence({ synchronizeTabs: false }).catch(() => {}); } catch (e) {}
   if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; if (PUB.data && PUB.data.lab) { const l = PUB.data.lab; l.logo = safeImg(l.logo); l.sigPath = safeImg(l.sigPath); l.sigTech = safeImg(l.sigTech); } render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
-  db.doc("app/settings").onSnapshot(s => { S.app = s.exists ? s.data() : {}; applyTheme(); if (!dirty) render(); }, () => {});
+  db.doc("app/settings").onSnapshot(s => { S.app = s.exists ? s.data() : {}; applyTheme(); applyBrand(); if (!dirty) render(); }, () => {});
   $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await secureLogout(); };
   // Auto logout after 30 minutes without use (protects patient data on shared computers).
   let idleT; const bump = () => { clearTimeout(idleT); if (S.user) idleT = setTimeout(async () => { if (S.user && !dirty) { toast("Logged out after 30 minutes of no use."); await secureLogout(); } else bump(); }, 30 * 60 * 1000); };

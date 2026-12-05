@@ -487,6 +487,8 @@ const errMsg = e => e && e.code === "permission-denied" ? "Permission denied. Ch
 const S = { db: null, user: null, status: "loading", codes: [], users: [], lic: {}, app: {}, fresh: [], dirty: false,
   codeQ: { f: "all", q: "" }, labQ: { f: "all", q: "" } };
 const appName = () => S.app.appName || window.APP_NAME || "Aysoft";
+const safeImg = u => /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(String(u || "")) ? u : "";
+const appLogo = () => safeImg(S.app.appLogo) || window.DEFAULT_LOGO || "";
 
 function labsList() {
   const list = S.users.map(u => ({ ...u, lic: S.lic[u.id] || null }));
@@ -524,7 +526,7 @@ function render() {
   $("#whoami").textContent = S.user ? S.user.email : "";
   $("#logoutBtn").style.display = S.user ? "" : "none";
   $("#brandSub").textContent = appName();
-  if (window.DEFAULT_LOGO && !$("#admMark img")) $("#admMark").innerHTML = `<img src="${window.DEFAULT_LOGO}" alt="">`;
+  { const lg = appLogo(), mk = $("#admMark"); if (lg && mk.dataset.src !== lg) { mk.innerHTML = `<img src="${lg}" alt="">`; mk.dataset.src = lg; } }
   $("#tbDate").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
   $("#tbAv").textContent = (S.user && S.user.email || "A").charAt(0).toUpperCase(); $("#tbAv").title = S.user ? S.user.email : "";
   $("#openLab").href = labUrl();
@@ -566,7 +568,7 @@ const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good mor
 /* ---------------- login ---------------- */
 function loginHtml() {
   return `<div class="auth-wrap"><aside class="auth-brand" style="background:radial-gradient(120% 90% at 0% 0%,#138894 0%,#0b6e78 38%,#084b53 100%)">
-      <div class="auth-logo"><div class="mk" style="color:#0b6e78">${window.DEFAULT_LOGO ? `<img src="${window.DEFAULT_LOGO}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>`}</div><div><b>Admin Console</b><small>${esc(appName())}</small></div></div>
+      <div class="auth-logo"><div class="mk" style="color:#0b6e78">${appLogo() ? `<img src="${appLogo()}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>`}</div><div><b>Admin Console</b><small>${esc(appName())}</small></div></div>
       <div class="auth-pitch"><h2>Manage your software business</h2><p>Make activation codes, see every lab that uses your software, renew or pause plans, and track your sales.</p></div>
       <div class="auth-foot"><span>Only for the software owner</span></div>
     </aside><section class="auth-side"><div class="auth-card">
@@ -961,6 +963,11 @@ views.settings = {
         <p class="small muted" style="margin:0 0 10px">Download a copy of everything (all labs, patients, reports, plans, payments) to your own computer. Keep it in a safe place, for example a pen drive and Google Drive. Do this every week.</p>
         <button class="btn" id="bk_all" type="button">Download full backup</button> <span class="small muted" id="bk_msg"></span></section>
       <section class="card form" style="max-width:720px">
+        <div class="sigup" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+          <div id="a_logoBox" style="width:84px;height:84px;border:1px solid var(--line,#d8e0e0);border-radius:14px;display:grid;place-items:center;overflow:hidden;background:#fff">${appLogo() ? `<img src="${appLogo()}" alt="Logo" style="width:100%;height:100%;object-fit:contain">` : "No logo"}</div>
+          <div><b>Software logo</b><div class="small muted" style="margin:2px 0 8px">Shown on the login page, the top-left of this console, the labs' screens and the browser tab. Labs without their own logo also use it on reports.</div>
+            <input type="file" id="a_logoFile" accept="image/png,image/jpeg,image/webp" style="display:none"><button class="btn ghost sm" id="a_logoPick" type="button">Upload logo</button> <button class="btn ghost sm" id="a_logoDef" type="button">Use default logo</button></div>
+        </div>
         <label for="a_name">Software name (login page and messages)<input id="a_name" value="${esc(A.appName || "")}" placeholder="${esc(window.APP_NAME || "Aysoft")}"></label>
         <div class="row">
           <label for="a_phone">Support / sales mobile<input id="a_phone" value="${esc(A.supportPhone || "")}" placeholder="e.g. 9876543210"></label>
@@ -1000,8 +1007,25 @@ views.settings = {
       b.disabled = false;
     };
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
+    let logoDraft = S.app.appLogo || "";
+    const showLogo = () => { const u = safeImg(logoDraft) || window.DEFAULT_LOGO || ""; $("#a_logoBox").innerHTML = u ? `<img src="${u}" alt="Logo" style="width:100%;height:100%;object-fit:contain">` : "No logo"; };
+    $("#a_logoPick").onclick = () => $("#a_logoFile").click();
+    $("#a_logoDef").onclick = () => { logoDraft = ""; S.dirty = true; showLogo(); toast("Default logo selected. Press Save settings."); };
+    $("#a_logoFile").onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast("Choose a PNG or JPG image.", "err"); return; }
+      const rd = new FileReader();
+      rd.onload = () => { const im = new Image(); im.onload = () => {
+        const k = Math.min(1, 320 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(im, 0, 0, w, h);
+        logoDraft = f.type === "image/jpeg" ? cv.toDataURL("image/jpeg", 0.9) : cv.toDataURL("image/png");
+        if (logoDraft.length > 300000) logoDraft = cv.toDataURL("image/jpeg", 0.8);
+        S.dirty = true; showLogo(); toast("Logo added. Press Save settings.");
+      }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
+      rd.readAsDataURL(f);
+    };
     $("#a_save").onclick = async () => {
-      const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), gaId: $("#a_ga").value.trim().toUpperCase(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
+      const d = { appLogo: safeImg(logoDraft), appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), gaId: $("#a_ga").value.trim().toUpperCase(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
       try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; toast("Settings saved"); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
   }
