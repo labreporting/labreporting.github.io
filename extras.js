@@ -547,6 +547,122 @@
     };
   })();
 
+
+  /* ================= import rates / tests from a CSV (Excel "Save as CSV") ================= */
+  (function () {
+    const parseCSV = txt => {
+      const rows = []; let row = [], cur = "", q = false; txt = String(txt).replace(/^﻿/, "");
+      for (let i = 0; i < txt.length; i++) {
+        const ch = txt[i];
+        if (q) { if (ch === '"') { if (txt[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+        else if (ch === '"') q = true;
+        else if (ch === "," || ch === ";" || ch === "\t") { row.push(cur); cur = ""; }
+        else if (ch === "\n" || ch === "\r") { if (ch === "\r" && txt[i + 1] === "\n") i++; row.push(cur); cur = ""; if (row.some(x => String(x).trim())) rows.push(row); row = []; }
+        else cur += ch;
+      }
+      row.push(cur); if (row.some(x => String(x).trim())) rows.push(row); return rows;
+    };
+    const SAMPLE = "name,code,price,category,sample,unit,low,high\nBlood Sugar Fasting,FBS,60,Biochemistry,Fluoride Plasma,mg/dL,70,100\nVitamin D,VITD,900,Hormones,Serum,ng/mL,30,100\n";
+    const tb1 = views.tests.bind;
+    views.tests.bind = function (a) {
+      const r = tb1.apply(this, arguments);
+      try {
+        const act = document.querySelector("#view .top .actions"); if (!act || document.getElementById("imp_btn")) return r;
+        const file = document.createElement("input"); file.type = "file"; file.accept = ".csv,text/csv"; file.style.display = "none";
+        const b = document.createElement("button"); b.className = "btn ghost"; b.id = "imp_btn"; b.type = "button"; b.textContent = "Import rates (CSV)";
+        b.onclick = () => file.click();
+        const sm = document.createElement("button"); sm.className = "btn ghost"; sm.type = "button"; sm.textContent = "Sample CSV";
+        sm.onclick = () => { const blob = new Blob(["﻿" + SAMPLE], { type: "text/csv" }); if (typeof saveFile === "function") saveFile("tests_import_sample.csv", blob); };
+        act.insertBefore(sm, act.firstChild); act.insertBefore(b, act.firstChild); act.appendChild(file);
+        file.onchange = async () => {
+          const f = file.files[0]; file.value = ""; if (!f) return;
+          if (f.size > 2e6) { toast("File is too big.", "err"); return; }
+          const rows = parseCSV(await f.text()); if (rows.length < 2) { toast("The file has no data rows.", "err"); return; }
+          const head = rows[0].map(x => String(x).trim().toLowerCase()), col = n => head.indexOf(n);
+          const iN = col("name"), iC = col("code"), iP = col("price"), iCat = col("category"), iS = col("sample"), iU = col("unit"), iL = col("low"), iH = col("high");
+          if (iN < 0) { toast('The first row must have column names. "name" is required (use Sample CSV).', "err"); return; }
+          const get = (r, i) => i < 0 ? "" : String(r[i] ?? "").trim();
+          const upd = [], add = [], skip = []; const seen = new Set();
+          rows.slice(1).forEach((r, k) => {
+            const name = get(r, iN); if (!name) return;
+            const key = (get(r, iC) || name).toLowerCase(); if (seen.has(key)) { skip.push(k + 2); return; } seen.add(key);
+            const price = get(r, iP) === "" ? null : Number(get(r, iP).replace(/[₹,\s]/g, ""));
+            if (price !== null && (!isFinite(price) || price < 0)) { skip.push(k + 2); return; }
+            const code = get(r, iC), cur = S.tests.find(t => (code && String(t.code || "").toLowerCase() === code.toLowerCase()) || String(t.name || "").toLowerCase() === name.toLowerCase());
+            if (cur) { if (price !== null && price !== (+cur.price || 0)) upd.push({ cur, price }); return; }
+            const lo = get(r, iL), hi = get(r, iH), p = { name, unit: get(r, iU), low: isNaN(Number(lo)) ? "" : lo, high: isNaN(Number(hi)) ? "" : hi };
+            add.push({ name, code, price: price || 0, category: get(r, iCat) || "Other", sample: get(r, iS), method: "", note: "", params: [p] });
+          });
+          if (!upd.length && !add.length) { toast("Nothing to change. Rates are already the same." + (skip.length ? " Skipped rows: " + skip.slice(0, 8).join(", ") : ""), "err"); return; }
+          const ok = await confirmBox(`${upd.length} existing test${upd.length === 1 ? "" : "s"} will get the new rate.\n${add.length} new test${add.length === 1 ? "" : "s"} will be added.${skip.length ? `\n${skip.length} row(s) skipped (repeat or wrong price): ${skip.slice(0, 8).join(", ")}` : ""}\n\nNormal ranges of existing tests are not changed. Continue?`, "Import", { title: "Import from CSV?" });
+          if (!ok) return;
+          try {
+            const ops = [].concat(upd.map(u => ({ path: "tests/" + u.cur.id, data: { price: u.price }, merge: true })), add.map(t => ({ path: "tests/" + newId(), data: t })));
+            for (let i = 0; i < ops.length; i += 400) { const bt = S.db.batch(); ops.slice(i, i + 400).forEach(o => { const ref = S.db.doc(lp(o.path)); o.merge ? bt.set(ref, o.data, { merge: true }) : bt.set(ref, clean(o.data)); }); await waitSave(bt.commit()); }
+            toast(`Done: ${upd.length} rates updated, ${add.length} tests added.`);
+          } catch (e) { toast(errMsg(e), "err"); }
+        };
+      } catch (e) { }
+      return r;
+    };
+  })();
+
+  /* ================= Hindi menu (language button next to the theme button) ================= */
+  (function () {
+    const HI = {
+      "Work": "काम", "Lab": "लैब", "Business": "व्यापार", "Account": "खाता",
+      "Dashboard": "डैशबोर्ड", "New Patient": "नया मरीज़", "Reports": "रिपोर्ट", "All Patients": "सभी मरीज़", "Samples": "सैंपल", "Tests & Rates": "जाँच और रेट",
+      "Doctors": "डॉक्टर", "Home Collection": "होम कलेक्शन", "Stock / Kits": "स्टॉक / किट", "Summary": "सारांश", "Pending Dues": "बाकी रकम", "Expenses": "खर्च",
+      "Staff": "स्टाफ", "Plan & Activation": "प्लान और एक्टिवेशन", "Help & Support": "मदद और सपोर्ट", "Install app": "ऐप इंस्टॉल करें", "Lab Settings": "लैब सेटिंग",
+      "+ New Patient": "+ नया मरीज़", "+ Add test": "+ जाँच जोड़ें", "+ Add package": "+ पैकेज जोड़ें", "Import rates (CSV)": "रेट इम्पोर्ट (CSV)", "Print rate list": "रेट लिस्ट प्रिंट करें", "Sample CSV": "नमूना CSV",
+      "Tests & Rates ": "जाँच और रेट", "Patient details": "मरीज़ का विवरण", "Title": "टाइटल", "Patient name *": "मरीज़ का नाम *", "Age *": "उम्र *", "Age in": "उम्र की इकाई", "Gender *": "लिंग *",
+      "Mobile": "मोबाइल", "Referred by": "रेफर किया", "Address (optional)": "पता (वैकल्पिक)", "Sample collected on": "सैंपल कब लिया", "Sample collection": "सैंपल कहाँ से",
+      "Discount": "छूट", "Type": "प्रकार", "Paid now (₹)": "अभी जमा (₹)", "Payment mode": "भुगतान का तरीका", "Mark fully paid": "पूरा भुगतान",
+      "Save only": "सिर्फ सेव करें", "Save & enter results": "सेव करें और रिज़ल्ट भरें", "Save": "सेव करें", "Cancel": "रद्द करें", "Delete": "हटाएँ", "Edit": "बदलें", "Open": "खोलें", "Close": "बंद करें",
+      "Subtotal": "कुल", "Net amount": "कुल रकम", "Paid": "जमा", "Balance due": "बाकी रकम", "Patient": "मरीज़", "Date": "तारीख", "Status": "स्थिति", "Amount": "रकम", "Reg No": "रजि. नं.", "REG NO": "रजि. नं.",
+      "PATIENT": "मरीज़", "MOBILE": "मोबाइल", "REF. BY": "रेफर", "DATE": "तारीख", "STATUS": "स्थिति", "AMOUNT": "रकम", "Pending": "बाकी", "Ready": "तैयार", "Due": "बाकी",
+      "Enter results": "रिज़ल्ट भरें", "Report": "रिपोर्ट", "WhatsApp": "व्हाट्सऐप", "Open report": "रिपोर्ट खोलें", "Download bill": "बिल डाउनलोड", "Print sample labels": "सैंपल लेबल प्रिंट",
+      "Test results": "जाँच के रिज़ल्ट", "Patient ": "मरीज़", "Payment": "भुगतान", "Save & mark report ready": "सेव करें और रिपोर्ट तैयार करें", "Save draft": "ड्राफ्ट सेव करें",
+      "Packages / health checkups": "पैकेज / हेल्थ चेकअप", "View summary": "सारांश देखें", "Patients today": "आज के मरीज़", "Billing today": "आज का बिल", "Collected today": "आज की वसूली", "Reports pending": "बाकी रिपोर्ट",
+      "PATIENTS TODAY": "आज के मरीज़", "BILLING TODAY": "आज का बिल", "COLLECTED TODAY": "आज की वसूली", "REPORTS PENDING": "बाकी रिपोर्ट",
+      "Good morning": "सुप्रभात", "Good afternoon": "नमस्कार", "Good evening": "शुभ संध्या", "Log out": "लॉग आउट", "Search in this list…": "इस लिस्ट में खोजें…",
+      "Search tests by name or code…": "नाम या कोड से जाँच खोजें…", "Search tests…": "जाँच खोजें…", "Search…": "खोजें…", "Add doctor": "डॉक्टर जोड़ें", "Add booking": "बुकिंग जोड़ें", "Add expense": "खर्च जोड़ें",
+      "Daily Closing": "रोज़ का हिसाब", "Settings": "सेटिंग", "Save settings": "सेटिंग सेव करें", "Backup & Restore": "बैकअप और रिस्टोर", "Search": "खोजें"
+    };
+    const sel = "#nav span, .navsec, .btn, h1, h2, h3, th, label, .tb-date, .small, .sub, button, option, .pill, .kpi-l, .kl";
+    const orig = new WeakMap(); let lang = "en", busy = false, tick = 0;
+    try { lang = localStorage.getItem("lang") === "hi" ? "hi" : "en"; } catch (e) { }
+    const tr = s => { const t = s.trim(); return HI[t] ? s.replace(t, HI[t]) : null; };
+    function apply(root) {
+      busy = true;
+      try {
+        (root || document).querySelectorAll(sel).forEach(el => {
+          if (el.closest("input,textarea,select:not(option)")) return;
+          el.childNodes.forEach(n => {
+            if (n.nodeType !== 3) return;
+            if (lang === "hi") { const o = orig.has(n) ? orig.get(n) : n.nodeValue; const v = tr(o); if (v !== null) { if (!orig.has(n)) orig.set(n, o); if (n.nodeValue !== v) n.nodeValue = v; } }
+            else if (orig.has(n)) { const o = orig.get(n); if (n.nodeValue !== o) n.nodeValue = o; orig.delete(n); }
+          });
+        });
+        document.querySelectorAll("input[placeholder]").forEach(i => {
+          const p = i.getAttribute("placeholder"), o = i.dataset.ph !== undefined ? i.dataset.ph : p;
+          if (lang === "hi" && HI[o]) { i.dataset.ph = o; i.setAttribute("placeholder", HI[o]); } else if (lang !== "hi" && i.dataset.ph !== undefined) { i.setAttribute("placeholder", i.dataset.ph); delete i.dataset.ph; }
+        });
+      } catch (e) { }
+      busy = false;
+    }
+    const app = document.querySelector(".app") || document.body;
+    new MutationObserver(() => { if (busy || tick) return; tick = requestAnimationFrame(() => { tick = 0; apply(); }); }).observe(app, { childList: true, subtree: true });
+    const bar = document.querySelector(".tb-right"), th = document.getElementById("themeBtn");
+    if (bar && th) {
+      const b = document.createElement("button"); b.className = "btn ghost sm"; b.id = "langBtn"; b.type = "button"; b.style.padding = "6px 10px";
+      const label = () => { b.textContent = lang === "hi" ? "EN" : "हिं"; b.title = lang === "hi" ? "Switch to English" : "हिंदी में बदलें"; b.setAttribute("aria-label", b.title); };
+      b.onclick = () => { lang = lang === "hi" ? "en" : "hi"; try { localStorage.setItem("lang", lang); } catch (e) { } document.documentElement.lang = lang; label(); apply(); };
+      label(); bar.insertBefore(b, th);
+    }
+    document.documentElement.lang = lang; apply();
+  })();
+
   /* quick search box above every long list (doctors, bookings, dues, staff, expenses, stock) */
   ["doctors", "bookings", "dues", "staff", "expenses", "stock", "summary"].forEach(name => {
     const v = views[name]; if (!v || !v.bind) return; const b0 = v.bind;
