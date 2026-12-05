@@ -521,5 +521,27 @@
     render = function () { if (typeof PUB !== "undefined" && PUB) return r0(); renderPortal(); };
   }
 
+  /* quick search box above every long list (doctors, bookings, dues, staff, expenses, stock) */
+  ["doctors", "bookings", "dues", "staff", "expenses", "stock", "summary"].forEach(name => {
+    const v = views[name]; if (!v || !v.bind) return; const b0 = v.bind;
+    v.bind = function (a) {
+      const r = b0.apply(this, arguments);
+      try {
+        document.querySelectorAll("#view .tbl-wrap").forEach((w, i) => {
+          const t = w.querySelector("table"); if (!t || w.dataset.sf) return;
+          const rows = [...t.querySelectorAll("tbody tr")].filter(x => x.querySelector("td") && !x.querySelector("td[colspan]"));
+          if (rows.length < 6 || w.parentElement.querySelector('input[type="search"]')) return;
+          w.dataset.sf = "1";
+          const inp = document.createElement("input"); inp.type = "search"; inp.placeholder = "Search in this list…"; inp.setAttribute("aria-label", "Search in this list"); inp.autocomplete = "off";
+          inp.style.cssText = "width:100%;max-width:340px;box-sizing:border-box;margin:0 0 10px";
+          const none = document.createElement("div"); none.className = "empty small muted"; none.style.display = "none"; none.textContent = "Nothing found. Try another word.";
+          w.parentNode.insertBefore(inp, w); w.parentNode.insertBefore(none, w.nextSibling);
+          inp.addEventListener("input", () => { const q = inp.value.trim().toLowerCase(); let n = 0; rows.forEach(x => { const ok = !q || x.textContent.toLowerCase().includes(q); x.style.display = ok ? "" : "none"; if (ok) n++; }); none.style.display = n ? "none" : ""; });
+        });
+      } catch (e) {}
+      return r;
+    };
+  });
+
   if (typeof render === "function" && (PORTAL || S.user)) { try { render(); } catch (e) {} }
 })();
