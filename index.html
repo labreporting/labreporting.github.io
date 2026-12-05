@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>try{var _t=localStorage.getItem("theme");if(_t==="dark"||_t==="light")document.documentElement.setAttribute("data-theme",_t)}catch(e){}</script>
 <script>if (/[?&]oobCode=/.test(location.search) && /[?&]mode=/.test(location.search)) location.replace("auth-action.html" + location.search);</script>
 <script>if (location.protocol === "http:" && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname)) location.replace("https:" + location.href.substring(location.protocol.length));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -488,7 +489,7 @@ tr.phead td{background:#f1f7f6;color:#0c4842;font-weight:800;font-size:.74rem;le
   <main>
     <header class="topbar">
       <div class="tb-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gq" type="search" placeholder="Search patient by name, mobile or Reg No… (press Enter)" aria-label="Search patients"></div>
-      <div class="tb-right"><span class="tb-date" id="tbDate"></span><a class="btn sm" href="#register">+ New Patient</a><div class="avatar" id="tbAv" title="">L</div></div>
+      <div class="tb-right"><span class="tb-date" id="tbDate"></span><button class="btn ghost sm" id="themeBtn" type="button" aria-label="Change theme" style="padding:6px 10px">🌓</button><a class="btn sm" href="#register">+ New Patient</a><div class="avatar" id="tbAv" title="">L</div></div>
     </header>
     <div id="banner"></div>
     <div id="view"></div>
@@ -903,7 +904,7 @@ function renderBanner() {
   if (S.isStaff && S.status === "ready") msg = "";
   const notice = S.user && S.app.notice ? `<div class="banner" style="background:var(--accent-soft);color:var(--accent)">${esc(S.app.notice)}</div>` : "";
   let trial = "";
-  if (!S.isAdmin && !S.isStaff && S.licState === "active" && isTrial() && S.status !== "loading") { const left = Math.max(1, Math.ceil((tsMs(S.license.validUntil) - Date.now()) / DAY)); trial = `<div class="banner trialbar"><span>🎁 <b>Free demo:</b> ${left} day${left === 1 ? "" : "s"} left. Subscribe now to keep using the software after the demo.</span><a class="btn sm" href="#activate">Subscribe</a></div>`; }
+  if (!S.isAdmin && !S.isStaff && S.licState === "active" && isTrial() && S.status !== "loading") { const left = Math.max(1, Math.ceil((tsMs(S.license.validUntil) - nowMs()) / DAY)); trial = `<div class="banner trialbar"><span>🎁 <b>Free demo:</b> ${left} day${left === 1 ? "" : "s"} left. Subscribe now to keep using the software after the demo.</span><a class="btn sm" href="#activate">Subscribe</a></div>`; }
   if (S.isStaff && msg === "TRIAL_ENDED") msg = "";
   if (msg === "TRIAL_ENDED") { msg = ""; trial = `<div class="banner trialbar end"><span>⏰ <b>Your ${TRIAL_DAYS}-day free demo has ended.</b> Your data is safe. Choose a plan to continue adding patients.</span><a class="btn sm" href="#activate">Subscribe now</a></div>`; }
   const off = isOffline() ? `<div class="banner offbar">📴 <b>You are offline.</b> You can keep working. Everything is saved on this device and uploads by itself when the internet returns. QR / online report links start working after that upload.</div>` : (S.syncing ? `<div class="banner instbar">🔄 Uploading your offline work…</div>` : "");
@@ -3089,18 +3090,40 @@ function renderPlanBox() {
   const el = $("#planBox"); if (!el) return;
   if (S.isStaff) { el.innerHTML = `<div style="padding:8px 10px;border-radius:8px;margin-bottom:8px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-size:12.5px;color:#d6eef0"><span style="opacity:.7;font-size:10.5px;font-weight:800;letter-spacing:.06em">STAFF ACCESS</span><br>${esc(S.staffRole === "viewer" ? "View only" : "Staff")} · ${esc((S.lab && S.lab.name) || S.staffLab || "")}</div>`; return; }
   if (!S.user || S.isAdmin || S.licState === "loading") { el.innerHTML = ""; return; }
-  const end = licEnd(), left = end ? Math.ceil((new Date(end) - Date.now()) / DAY) : 0;
+  const end = licEnd(), left = end ? Math.ceil((new Date(end) - nowMs()) / DAY) : 0;
   const txt = isTrial() ? { active: "Free demo · " + left + " day" + (left === 1 ? "" : "s") + " left", expired: "Free demo ended" }[S.licState] || "" : { active: "Plan till " + fmtDate(end) + " · " + left + " day" + (left === 1 ? "" : "s") + " left", expired: "Plan expired on " + fmtDate(end), suspended: "Account paused", none: "Not activated" }[S.licState] || "";
   const warn = S.licState !== "active" || left <= 7;
   el.innerHTML = `<a href="#activate" style="display:block;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-decoration:none;font-weight:600;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:${warn ? "#f7c46c" : "#8de3b4"}"><span style="display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--side-muted)">Your plan</span>${esc(txt)}${warn && S.licState !== "suspended" ? "<br><u>" + (isTrial() || S.licState === "none" ? "Subscribe now" : "Renew now") + "</u>" : ""}</a>`;
 }
 const DAY = 86400000;
+/* Trusted time: the device clock is corrected with the time the web server reports, and time never goes backwards.
+   (The database itself also checks the plan end with its own server time, so saving stops on the exact end moment.) */
+const Clock = { off: 0, seen: 0, synced: false, skew: 0 };
+try { Clock.seen = +localStorage.getItem("clockSeen") || 0; } catch (e) { }
+const nowMs = () => { const t = Math.max(Date.now() + Clock.off, Clock.seen); Clock.seen = t; return t; };
+async function syncClock() {
+  if (location.protocol === "file:" || navigator.onLine === false) return;
+  try {
+    const t0 = Date.now(), r = await fetch("sw.js?_=" + t0, { method: "HEAD", cache: "no-store" }), t1 = Date.now(), d = r.headers.get("Date"); if (!d) return;
+    const srv = new Date(d).getTime(); if (!isFinite(srv)) return;
+    Clock.off = srv + (t1 - t0) / 2 - t1; Clock.skew = Clock.off; Clock.synced = true; Clock.seen = srv; // the server is the truth; the saved value only guards against rolling the clock back while offline
+    try { localStorage.setItem("clockSeen", String(Clock.seen)); } catch (e) { }
+    if (Math.abs(Clock.skew) > 5 * 60000 && !Clock.warned) { Clock.warned = true; toast("Your device date/time is wrong by about " + Math.round(Math.abs(Clock.skew) / 60000) + " minutes. Please set it to automatic. The plan uses the server's time.", "warn"); }
+    recheckLicense();
+  } catch (e) { }
+}
+function recheckLicense() {
+  if (!S.user || !S.license || S.isAdmin || (S.licState !== "active" && S.licState !== "expired")) return;
+  const s = licStateOf(S.license); if (s !== S.licState) { S.licState = s; try { render(); } catch (e) { } }
+}
+setTimeout(syncClock, 1500); setInterval(syncClock, 15 * 60000); window.addEventListener("online", () => setTimeout(syncClock, 800));
+setInterval(() => { try { localStorage.setItem("clockSeen", String(nowMs())); } catch (e) { } recheckLicense(); }, 30000);
 const tsMs = t => t ? (typeof t.toMillis === "function" ? t.toMillis() : +new Date(t)) : 0;
 const licEnd = () => S.license && S.license.validUntil ? new Date(tsMs(S.license.validUntil)).toISOString() : "";
 function licStateOf(l) {
   if (!l) return "none";
   if (l.suspended) return "suspended";
-  return tsMs(l.validUntil) > Date.now() ? "active" : "expired";
+  return tsMs(l.validUntil) > nowMs() ? "active" : "expired";
 }
 function newCode() {
   const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = new Uint32Array(8);
@@ -3454,6 +3477,13 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     unsubs.push(db.doc(lp("config/lab")).onSnapshot(s => { labRaw = s.exists ? s.data() : {}; mergeLab(); settle("lab", s); onData(); }, fail));
   });
 })();
+function applyTheme() {
+  let v = "auto"; try { v = localStorage.getItem("theme") || "auto"; } catch (e) { }
+  if (v === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", v);
+  const b = document.getElementById("themeBtn"); if (b) { b.textContent = v === "dark" ? "🌙" : v === "light" ? "☀️" : "🌓"; b.title = "Theme: " + (v === "auto" ? "same as your device" : v) + " (tap to change)"; }
+}
+document.addEventListener("click", e => { const b = e.target && e.target.closest && e.target.closest("#themeBtn"); if (!b) return; let v = "auto"; try { v = localStorage.getItem("theme") || "auto"; } catch (x) { } const nx = v === "auto" ? "dark" : v === "dark" ? "light" : "auto"; try { localStorage.setItem("theme", nx); } catch (x) { } applyTheme(); toast("Theme: " + (nx === "auto" ? "same as device" : nx)); });
+applyTheme();
 </script>
 <script src="extras.js"></script>
 </body>

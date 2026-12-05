@@ -256,6 +256,51 @@
     }
   };
 
+
+  /* ================= Excel / CSV export (patients, bills, collection) ================= */
+  const csvCell = v => { let s = v === null || v === undefined ? "" : String(v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const toCSV = rows => "﻿" + rows.map(r => r.map(csvCell).join(",")).join("\r\n");
+  const downloadCSV = (name, rows) => { const blob = new Blob([toCSV(rows)], { type: "text/csv;charset=utf-8" }); if (typeof saveFile === "function") saveFile(name, blob); else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); } };
+  const expRange = () => { const f = (document.getElementById("ex_from") || {}).value || "", t = (document.getElementById("ex_to") || {}).value || ""; return { f, t }; };
+  const inRange = (d, r) => (!r.f || d >= r.f) && (!r.t || d <= r.t);
+  const labSlug = () => String((S.lab && S.lab.name) || "lab").replace(/[^\w]+/g, "_").slice(0, 24);
+  const stamp = () => today().replace(/-/g, "");
+  function exportRows(kind, r) {
+    const cs = S.cases.filter(c => inRange(c.date || "", r)).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (kind === "patients") {
+      const map = new Map();
+      cs.forEach(c => { const k = pKey(c.patient); let g = map.get(k); if (!g) { g = { id: pId(k), p: c.patient || {}, n: 0, billed: 0, paid: 0, due: 0, first: c.date, last: c.date }; map.set(k, g); } const m = money(c); g.n++; g.billed += m.net; g.paid += m.paid; g.due += m.due; if (c.date < g.first) g.first = c.date; if (c.date >= g.last) { g.last = c.date; g.p = c.patient || g.p; } });
+      return [["Patient ID", "Name", "Age", "Gender", "Mobile", "Address", "Visits", "First visit", "Last visit", "Total billed", "Total paid", "Total due"]]
+        .concat(Array.from(map.values()).map(g => [g.id, pname(g.p), g.p.age ? g.p.age + " " + (g.p.ageUnit || "Years") : "", g.p.gender || "", g.p.mobile || "", g.p.address || "", g.n, g.first, g.last, g.billed, g.paid, g.due]));
+    }
+    if (kind === "bills") {
+      return [["Date", "Reg No", "Patient", "Mobile", "Referred by", "Tests", "Subtotal", "Discount", "Net amount", "Paid", "Due", "Report status"]]
+        .concat(cs.map(c => { const m = money(c), p = c.patient || {}; return [c.date, c.regNo, pname(p), p.mobile || "", p.refDoctor || "", (c.tests || []).map(t => t.name).join("; "), m.sub, m.disc, m.net, m.paid, m.due, c.status === "completed" ? "Ready" : "Pending"]; }));
+    }
+    const rows = [["Payment date", "Reg No", "Patient", "Mobile", "Amount", "Mode", "Bill date"]];
+    S.cases.forEach(c => (c.payments || []).forEach(p => { const d = p.at ? ymd(p.at) : (c.date || ""); if (inRange(d, r)) rows.push([d, c.regNo, pname(c.patient || {}), (c.patient || {}).mobile || "", +p.amount || 0, p.mode || "", c.date]); }));
+    const body = rows.slice(1).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    return [rows[0]].concat(body, [["TOTAL", "", "", "", body.reduce((a, r) => a + (+r[4] || 0), 0), "", ""]]);
+  }
+  const sumHtml0 = views.summary.html, sumBind0 = views.summary.bind;
+  views.summary.html = function () {
+    const base = sumHtml0.apply(this, arguments);
+    if (!featOn("export") && !S.isAdmin) return base;
+    const d = new Date(), ms = ymd(new Date(d.getFullYear(), d.getMonth(), 1));
+    return base + `<section class="card" id="exportCard" style="margin-top:16px"><h2 style="margin:0 0 4px">Export to Excel / CSV</h2>
+      <p class="small muted" style="margin:0 0 10px">Download your records as a file that opens in Excel or Google Sheets. Choose the dates first.</p>
+      <div class="row" style="max-width:460px"><label for="ex_from">From<input id="ex_from" type="date" value="${ms}"></label><label for="ex_to">To<input id="ex_to" type="date" value="${today()}"></label></div>
+      <div class="actions" style="margin-top:12px"><button class="btn ghost" id="ex_pat" type="button">Patients list</button><button class="btn ghost" id="ex_bill" type="button">Bills</button><button class="btn ghost" id="ex_col" type="button">Collection (payments)</button></div></section>`;
+  };
+  views.summary.bind = function () {
+    const r = sumBind0 ? sumBind0.apply(this, arguments) : undefined;
+    [["ex_pat", "patients", "Patients"], ["ex_bill", "bills", "Bills"], ["ex_col", "collection", "Collection"]].forEach(([id, kind, nm]) => {
+      const b = document.getElementById(id); if (!b) return;
+      b.onclick = () => { const rows = exportRows(kind, expRange()); if (rows.length <= (kind === "collection" ? 2 : 1)) { toast("No records in these dates.", "warn"); return; } downloadCSV(nm + "_" + labSlug() + "_" + stamp() + ".csv", rows); toast(nm + " file downloaded"); };
+    });
+    return r;
+  };
+
   /* ================= doctor commission statement ================= */
   const docHtml0 = views.doctors.html, docBind0 = views.doctors.bind;
   let cmMonth = ymd(new Date()).slice(0, 7);

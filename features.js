@@ -12,6 +12,7 @@ window.FEATURES = [
   { k: "staff", label: "Staff logins", route: true },
   { k: "help", label: "Help & Support", route: true },
   { k: "wa", label: "WhatsApp button" },
+  { k: "export", label: "Excel / CSV export" },
   { k: "history", label: "Patient history & result trend" },
   { k: "followup", label: "Follow-up reminders" },
   { k: "commission", label: "Doctor commission statement" },
