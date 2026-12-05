@@ -364,7 +364,7 @@ table.plans input{width:100%}
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="mark" id="admMark" style="color:#0a3a40">A</div><div><b>Admin Console</b><small id="brandSub">Lab Reporting</small></div></div>
+    <div class="brand"><div class="mark" id="admMark" style="color:#0a3a40">A</div><div><b>Admin Console</b><small id="brandSub">Aysoft</small></div></div>
     <nav id="nav">
       <div class="navsec">Overview</div>
       <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
@@ -486,7 +486,7 @@ const errMsg = e => e && e.code === "permission-denied" ? "Permission denied. Ch
 /* ---------------- state ---------------- */
 const S = { db: null, user: null, status: "loading", codes: [], users: [], lic: {}, app: {}, fresh: [], dirty: false,
   codeQ: { f: "all", q: "" }, labQ: { f: "all", q: "" } };
-const appName = () => S.app.appName || window.APP_NAME || "Lab Reporting";
+const appName = () => S.app.appName || window.APP_NAME || "Aysoft";
 
 function labsList() {
   const list = S.users.map(u => ({ ...u, lic: S.lic[u.id] || null }));
@@ -958,7 +958,7 @@ views.settings = {
     const A = S.app;
     return `<div class="top"><div><h1>Software Settings</h1><div class="sub">Shown on the lab website for every customer</div></div></div>
       <section class="card form" style="max-width:720px">
-        <label for="a_name">Software name (login page and messages)<input id="a_name" value="${esc(A.appName || "")}" placeholder="${esc(window.APP_NAME || "Lab Reporting")}"></label>
+        <label for="a_name">Software name (login page and messages)<input id="a_name" value="${esc(A.appName || "")}" placeholder="${esc(window.APP_NAME || "Aysoft")}"></label>
         <div class="row">
           <label for="a_phone">Support / sales mobile<input id="a_phone" value="${esc(A.supportPhone || "")}" placeholder="e.g. 9876543210"></label>
           <label for="a_price">Price shown to customers<input id="a_price" value="${esc(A.priceText || "")}" placeholder="e.g. ₹2999 / year"></label>

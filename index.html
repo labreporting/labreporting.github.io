@@ -5,11 +5,11 @@
 <script>if (/[?&]oobCode=/.test(location.search) && /[?&]mode=/.test(location.search)) location.replace("auth-action.html" + location.search);</script>
 <script>if (location.protocol === "http:" && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname)) location.replace("https:" + location.href.substring(location.protocol.length));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lab Reporting - Pathology Lab Software for Reports, Billing &amp; QR Reports</title>
+<title>Aysoft - Pathology Lab Software for Reports, Billing &amp; QR Reports</title>
 <meta name="description" content="Simple pathology lab software: register patients, enter results, print reports with your letterhead, bill, send reports on WhatsApp and share QR online reports. Works offline. 3-day free demo.">
 <link rel="canonical" href="https://labreporting.github.io/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="Lab Reporting"><meta property="og:title" content="Lab Reporting - Pathology Lab Software"><meta property="og:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab. Works offline. 3-day free demo."><meta property="og:url" content="https://labreporting.github.io/"><meta property="og:image" content="https://labreporting.github.io/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Lab Reporting - Pathology Lab Software"><meta name="twitter:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab."><meta name="twitter:image" content="https://labreporting.github.io/og-image.png">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Aysoft"><meta property="og:title" content="Aysoft - Pathology Lab Software"><meta property="og:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab. Works offline. 3-day free demo."><meta property="og:url" content="https://labreporting.github.io/"><meta property="og:image" content="https://labreporting.github.io/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Aysoft - Pathology Lab Software"><meta name="twitter:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab."><meta name="twitter:image" content="https://labreporting.github.io/og-image.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -459,7 +459,7 @@ tr.phead td{background:#f1f7f6;color:#0c4842;font-weight:800;font-size:.74rem;le
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="mark" id="brandMark">L</div><div><b id="brandName">Lab Reporting</b><small>Pathology</small></div></div>
+    <div class="brand"><div class="mark" id="brandMark">L</div><div><b id="brandName">Aysoft</b><small>Pathology</small></div></div>
     <nav id="nav">
       <div class="navsec">Work</div>
       <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
@@ -801,7 +801,7 @@ function render() {
   const navKey = { case: "cases", view: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
   const L = S.lab || {};
-  const labName = L.name || S.profile.labName || "Lab Reporting";
+  const labName = L.name || S.profile.labName || "Aysoft";
   $("#brandName").textContent = labName;
   { const lg = labLogo(S.lab || {}), bm = $("#brandMark"); if (lg) { if (bm.dataset.src !== lg) { bm.innerHTML = `<img src="${lg}" alt="">`; bm.dataset.src = lg; } } else { bm.textContent = labName.trim().charAt(0).toUpperCase() || "L"; bm.dataset.src = ""; } }
   document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
@@ -2387,7 +2387,7 @@ views.help = {
           <label for="h_sub">Subject<select id="h_sub">${["Question about the software", "Problem / error", "Plan, payment or activation", "New feature request", "Other"].map(x => `<option>${x}</option>`).join("")}</select></label>
           <input id="hp_help" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <label for="h_msg">Your message *<textarea id="h_msg" rows="5" maxlength="2900" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
-          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, "Namaste, mujhe " + (S.app.appName || "Lab Reporting") + " me help chahiye. Lab: " + (S.lab.name || S.profile.labName || "")) || "#")}">WhatsApp us</a>` : ""}</div>
+          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, "Namaste, mujhe " + (S.app.appName || "Aysoft") + " me help chahiye. Lab: " + (S.lab.name || S.profile.labName || "")) || "#")}">WhatsApp us</a>` : ""}</div>
         </section>
         <section class="card form"><h2>Check my connection</h2>
           <p class="small muted" style="margin:-6px 0 0">If saving is slow, fails, or old data comes back after saving, press this. It tests your internet, plan and saving, and shows what is wrong.</p>
@@ -3115,7 +3115,7 @@ const siteUrl = () => location.origin + location.pathname;
 let loginMode = "login";
 const loginView = {
   html() {
-    const appName = S.app.appName || window.APP_NAME || "Lab Reporting";
+    const appName = S.app.appName || window.APP_NAME || "Aysoft";
     const ck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
     const sup = S.app.supportPhone || window.SUPPORT_PHONE;
     const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}</div>` : "";
@@ -3249,7 +3249,7 @@ async function payPlan(plan, btn) {
   if (!key) { toast("Online payment is not set up yet. Please call " + (S.app.supportPhone || "the software provider") + " for an activation code.", "warn"); return; }
   if (btn) btn.disabled = true;
   try { await loadRazorpay(); } catch (e) { if (btn) btn.disabled = false; toast(e.message, "err"); return; }
-  const appName = S.app.appName || window.APP_NAME || "Lab Reporting", pr = S.profile || {};
+  const appName = S.app.appName || window.APP_NAME || "Aysoft", pr = S.profile || {};
   const rzp = new window.Razorpay({
     key, amount: Math.round(+plan.price * 100), currency: "INR", name: appName, description: planLabel(+plan.days) + " plan",
     prefill: { name: pr.ownerName || "", email: S.user.email || "", contact: pr.mobile || "" },
@@ -3307,7 +3307,7 @@ views.activate = {
       </section>${planHtml}`;
   },
   bind() {
-    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!String(S.app.razorpayKey || "").trim()) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "Lab Reporting"} ka ${planLabel(+p.days)} plan (₹${p.price}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
+    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!String(S.app.razorpayKey || "").trim()) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "Aysoft"} ka ${planLabel(+p.days)} plan (₹${p.price}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
     $("#ac_trial") && ($("#ac_trial").onclick = async () => {
       $("#ac_trial").disabled = true;
       try { await startTrial(); }

@@ -1,6 +1,6 @@
 {
-  "name": "Pathology Lab Reporting",
-  "short_name": "Lab Reporting",
+  "name": "Aysoft Pathology Lab",
+  "short_name": "Aysoft",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f1f5f6",
