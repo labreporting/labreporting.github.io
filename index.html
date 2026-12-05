@@ -102,7 +102,7 @@ body.staffmode [data-r="activate"],body.staffmode [data-r="settings"],body.staff
 .res tbody tr:hover td{background:color-mix(in srgb,var(--accent-soft) 45%,transparent)}
 .testhead{background:var(--accent-soft);border-radius:10px;padding:10px 14px;margin:20px 0 8px}.testhead h3{color:var(--accent);font-size:15px}
 .casebar{position:sticky;bottom:10px;z-index:6;margin-top:18px;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 -4px 18px rgba(16,40,48,.1)}
-@media(max-width:900px){.grid-case{grid-template-columns:1fr}}
+@media(max-width:900px){.grid-case{grid-template-columns:minmax(0,1fr)}}
 .savebar{grid-column:1/-1;position:sticky;bottom:10px;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;padding:12px 16px;box-shadow:0 -4px 24px rgba(15,40,50,.12)}
 .savebar .sb-sum{display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;font-size:.92rem}.savebar .sb-sum b{font-size:1.1rem;font-family:var(--font-num)}
 @media(max-width:900px){.grid-reg .sticky-tests{position:static}.grid-reg .sticky-tests .pick{max-height:360px}.savebar .actions{width:100%}.savebar .actions .btn{flex:1}}
@@ -191,7 +191,7 @@ tr.fresh td{background:var(--ok-soft)}
   nav a span{display:none}
   nav a.on span{display:inline}
   main{padding:18px 16px 60px}
-  .grid2,.grid-reg{grid-template-columns:1fr}
+  .grid2,.grid-reg{grid-template-columns:minmax(0,1fr)}
 }
 /* ---- auth screens ---- */
 body.auth .app{grid-template-columns:1fr}
@@ -390,7 +390,7 @@ body.auth #banner,body.auth #view{padding:0}
   .topbar{padding:10px 14px;top:54px}
   .tb-date{display:none}
   #banner,#view{padding-left:14px;padding-right:14px}
-  .grid3{grid-template-columns:1fr}
+  .grid3{grid-template-columns:minmax(0,1fr)}
   .kpis:has(.ik){grid-template-columns:1fr 1fr}
   .tb-right .btn{display:none}
   .kpi.ik{flex-direction:column;align-items:flex-start;gap:8px}
@@ -456,6 +456,10 @@ body.auth #banner,body.auth #view{padding:0}
 .plancard .pname{font-weight:700;color:#334}.plancard .pprice{font-size:1.9rem;font-weight:800;color:#0c4842;font-family:var(--font-num)}.plancard .pper{font-size:.8rem;color:var(--muted);margin-bottom:10px}
 .paynote{background:#e8f6ee;color:#15603a;border:1px solid #bfe3cc;border-radius:10px;padding:10px 12px;font-weight:600;font-size:.88rem;margin-bottom:12px}
 tr.phead td{background:#f1f7f6;color:#0c4842;font-weight:800;font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;padding-top:9px;padding-bottom:6px}
+/* fit every screen: grid children may shrink, wide tables scroll inside their own box, never the whole page */
+.grid-case>*,.grid-reg>*,.grid2>*,.grid3>*,.stack>*,.card,section,#view{min-width:0;max-width:100%}
+.tbl-wrap{max-width:100%;-webkit-overflow-scrolling:touch}
+img,svg,canvas,video{max-width:100%}
 </style>
 </head>
 <body>
@@ -2056,7 +2060,7 @@ views.tests = {
     const pk = S.packages.map(k => { const full = (k.testIds || []).reduce((a, id) => a + (+(S.tests.find(t => t.id === id) || {}).price || 0), 0);
       return `<tr class="click" data-pid="${esc(k.id)}" tabindex="0"><td><b>${esc(k.name)}</b><div class="small muted">${esc((k.testIds || []).map(tName).filter(Boolean).join(", "))}</div></td><td class="small muted">${(k.testIds || []).length} tests</td><td class="num small muted"><s>${inr(full)}</s></td><td class="num"><b>${inr(k.price)}</b></td></tr>`; }).join("");
     return `<div class="top"><div><h1>Tests &amp; Rates</h1><div class="sub">${S.tests.length} tests, ${S.packages.length} packages. Click a row to change it.</div></div><div class="actions"><a class="btn ghost" href="#package-new">+ Add package</a><a class="btn" href="#test-new">+ Add test</a></div></div>
-      ${stdOutdated() ? `<div class="stdnew"><div><b>New: corrected normal ranges &amp; ${stdMissing()} more tests</b><span>All parameters in proper order with sub-headings (e.g. CBC differential count, Urine physical / chemical / microscopic). Your rates will not change.</span></div><button class="btn" id="upStd2" type="button">Update now</button></div>` : ""}
+      ${stdOutdated() || stdMissing() > 0 ? `<div class="stdnew"><div><b>New: ${stdMissing()} more tests${stdOutdated() ? " &amp; corrected normal ranges" : ""}</b><span>All parameters in proper order with sub-headings (e.g. CBC differential count, Urine physical / chemical / microscopic). Your rates will not change.</span></div><button class="btn" id="upStd2" type="button">Update now</button></div>` : ""}
       <section class="card" style="margin-bottom:16px"><h2>Packages / health checkups</h2>${pk ? `<div class="tbl-wrap"><table><tbody>${pk}</tbody></table></div>` : `<p class="small muted" style="margin:0">Group several tests at a special price, e.g. "Full Body Checkup" or "Fever Panel". <a href="#package-new">Add a package</a></p>`}</section>
       <section class="card"><div class="tbl-wrap"><table>${html}</tbody></table></div>
         <div class="actions" style="margin-top:14px"><button class="btn ghost sm" id="upStd" type="button">Update standard tests &amp; normal ranges</button><span class="small muted">Correct adult normal ranges, all parameters in the right order with sub-headings, auto-calculations and result dropdowns. Adds missing standard tests. Your rates stay the same.</span></div></section>`;

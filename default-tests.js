@@ -222,6 +222,109 @@ window.STD_TESTS_VER = 5;   // raise when ranges/parameters change, so labs see 
       x("Pus Cells", "Nil", CELLS, "/hpf"),
       x("RBCs", "Nil", CELLS, "/hpf"),
       x("Undigested Food Particles", "Absent", "Absent, Present"),
-      x("Occult Blood", "Negative", PN)])
+      x("Occult Blood", "Negative", PN)]),
+    /* ---------- ADDED: more routine & checkup tests (v5b) ---------- */
+    // Haematology
+    t("pcv", "PCV / Haematocrit", HAEM, 80, "PCV", "EDTA Blood", "Automated", [n("PCV / Haematocrit", "%", 40, 50, 36, 46)]),
+    t("tlc", "Total Leucocyte Count (TLC)", HAEM, 80, "TLC", "EDTA Blood", "Automated", [n("Total Leucocyte Count", "cumm", 4000, 11000)]),
+    t("rbc", "Total RBC Count", HAEM, 80, "RBC", "EDTA Blood", "Automated", [n("Total RBC Count", "million/cumm", 4.5, 5.5, 3.8, 4.8)]),
+    t("dct", "Direct Coombs Test (DCT)", HAEM, 300, "DCT", "EDTA Blood", "Tube / Gel card", [x("Direct Coombs Test", "Negative", PN)]),
+    t("ict", "Indirect Coombs Test (ICT)", HAEM, 300, "ICT", "Serum", "Tube / Gel card", [x("Indirect Coombs Test", "Negative", PN)]),
+    t("g6pd", "G6PD (Qualitative)", HAEM, 350, "G6PD", "EDTA Blood", "Fluorescent spot / Dye reduction", [x("G6PD Screening", "Normal enzyme activity", "Normal enzyme activity, Deficient, Partially deficient")]),
+    t("ddimer", "D-Dimer", HAEM, 900, "DDIMER", "Citrate plasma", "Immunoturbidimetry / ELISA", [n("D-Dimer", "ng/mL FEU", "", 500, "", "", "< 500")]),
+    t("fibrino", "Fibrinogen", HAEM, 500, "FIB", "Citrate plasma", "Clauss method", [n("Fibrinogen", "mg/dL", 200, 400)]),
+    t("hbhplc", "Haemoglobin Electrophoresis (HPLC)", HAEM, 900, "HPLC", "EDTA Blood", "HPLC", [
+      n("HbA", "%", 95, 98), n("HbA2", "%", 1.5, 3.5), n("HbF", "%", "0", "1.0", "", "", "Adults < 1.0"), x("Abnormal variants (HbS / HbD / HbC / HbE)", "Not detected", "Not detected, HbS detected, HbD detected, HbC detected, HbE detected"), x("Impression", "Normal pattern", "Normal pattern, Beta thalassemia trait, Sickle cell trait, Sickle cell disease, Other")]),
+    // Biochemistry
+    t("chol", "Total Cholesterol", BIO, 150, "CHOL", "Serum (12 hr fasting)", "Enzymatic", [n("Total Cholesterol", "mg/dL", "", 200, "", "", "Desirable < 200; Borderline 200 - 239; High >= 240")]),
+    t("tg", "Triglycerides", BIO, 150, "TG", "Serum (12 hr fasting)", "Enzymatic", [n("Triglycerides", "mg/dL", "", 150, "", "", "Normal < 150; Borderline 150 - 199; High 200 - 499")]),
+    t("hdl", "HDL Cholesterol", BIO, 150, "HDL", "Serum", "Direct enzymatic", [n("HDL Cholesterol", "mg/dL", 40, "", 50, "")]),
+    t("ldl", "LDL Cholesterol (Direct)", BIO, 200, "LDL", "Serum", "Direct enzymatic", [n("LDL Cholesterol", "mg/dL", "", 100, "", "", "Optimal < 100; Near optimal 100 - 129; Borderline 130 - 159; High >= 160")]),
+    t("alp", "Alkaline Phosphatase (ALP)", BIO, 150, "ALP", "Serum", "Kinetic", [n("Alkaline Phosphatase", "U/L", 44, 147)]),
+    t("ggt", "GGT (Gamma GT)", BIO, 250, "GGT", "Serum", "Kinetic", [n("GGT", "U/L", 10, 71, 6, 42)]),
+    t("tprot", "Total Protein", BIO, 100, "TP", "Serum", "Biuret", [n("Total Protein", "g/dL", 6.4, 8.3)]),
+    t("alb", "Serum Albumin", BIO, 100, "ALB", "Serum", "BCG", [n("Serum Albumin", "g/dL", 3.5, 5.2)]),
+    t("na", "Serum Sodium", BIO, 150, "NA", "Serum", "ISE", [n("Serum Sodium", "mmol/L", 135, 145)]),
+    t("k", "Serum Potassium", BIO, 150, "K", "Serum", "ISE", [n("Serum Potassium", "mmol/L", 3.5, 5.1)]),
+    t("cl", "Serum Chloride", BIO, 150, "CL", "Serum", "ISE", [n("Serum Chloride", "mmol/L", 98, 107)]),
+    t("bun", "Blood Urea Nitrogen (BUN)", BIO, 100, "BUN", "Serum", "Kinetic UV", [n("Blood Urea Nitrogen", "mg/dL", 7, 20)]),
+    t("ldh", "LDH (Lactate Dehydrogenase)", BIO, 350, "LDH", "Serum", "Kinetic", [n("LDH", "U/L", 140, 280)]),
+    t("cpk", "CPK (Total)", BIO, 400, "CPK", "Serum", "Kinetic", [n("CPK Total", "U/L", 39, 308, 26, 192)]),
+    t("ckmb", "CK-MB", BIO, 450, "CKMB", "Serum", "Kinetic / Immunoinhibition", [n("CK-MB", "U/L", "", 25, "", "", "< 25")]),
+    t("ogtt", "Glucose Tolerance Test (GTT, 75 g)", BIO, 300, "GTT", "Fluoride Plasma", "GOD-POD", [
+      n("Fasting Glucose", "mg/dL", 70, 99, "", "", "Normal 70 - 99; Impaired fasting 100 - 125; Diabetes >= 126"),
+      n("1 Hour Glucose", "mg/dL", "", "", "", "", "Pregnancy: < 180"),
+      n("2 Hour Glucose", "mg/dL", "", 140, "", "", "Normal < 140; Impaired tolerance 140 - 199; Diabetes >= 200")], "75 g glucose in 250-300 mL water after 8-12 hours overnight fast. For pregnancy (75 g): Fasting < 92, 1 hr < 180, 2 hr < 153 (IADPSG)."),
+    t("gct", "Glucose Challenge Test (50 g)", BIO, 200, "GCT", "Plasma", "GOD-POD", [n("Glucose 1 Hour after 50 g", "mg/dL", "", 140, "", "", "< 140")]),
+    t("acr", "Urine Albumin / Creatinine Ratio (ACR)", BIO, 450, "ACR", "Spot urine", "Immunoturbidimetry / Jaffe", [
+      n("Urine Albumin", "mg/L"), n("Urine Creatinine", "mg/dL"),
+      f(n("Albumin / Creatinine Ratio", "mg/g", "", 30, "", "", "Normal < 30; Microalbuminuria 30 - 300; Macroalbuminuria > 300"), "{Urine Albumin} / {Urine Creatinine} * 100")]),
+    t("up24", "24 Hour Urine Protein", BIO, 250, "UP24", "24 hr urine", "Pyrogallol red", [
+      n("24 Hr Urine Volume", "mL"), n("Urine Protein", "mg/dL"),
+      f(n("Protein in 24 Hours", "mg/24 hr", "", 150, "", "", "< 150 mg/24 hr"), "{Urine Protein} * {24 Hr Urine Volume} / 100")]),
+    t("homocys", "Homocysteine", BIO, 1200, "HCY", "Serum", "CLIA / Enzymatic", [n("Homocysteine", "µmol/L", 5, 15)]),
+    t("hscrp", "hs-CRP (Cardiac Risk)", BIO, 600, "HSCRP", "Serum", "Immunoturbidimetry", [n("hs-CRP", "mg/L", "", 3, "", "", "< 1.0 low risk; 1.0 - 3.0 average risk; > 3.0 high risk")]),
+    t("lpa", "Lipoprotein (a)", BIO, 1000, "LPA", "Serum", "Immunoturbidimetry", [n("Lipoprotein (a)", "mg/dL", "", 30, "", "", "< 30")]),
+    // Hormones / immunoassay / tumour markers
+    t("fsh", "FSH", HOR, 600, "FSH", "Serum", "CLIA", [n("FSH", "mIU/mL", 1.5, 12.4, 3.5, 12.5, "Female: Follicular 3.5 - 12.5; Mid-cycle 4.7 - 21.5; Luteal 1.7 - 7.7; Post-menopause 25.8 - 134.8")]),
+    t("lh", "LH", HOR, 600, "LH", "Serum", "CLIA", [n("LH", "mIU/mL", 1.7, 8.6, 2.4, 12.6, "Female: Follicular 2.4 - 12.6; Mid-cycle 14.0 - 95.6; Luteal 1.0 - 11.4; Post-menopause 7.7 - 58.5")]),
+    t("testo", "Testosterone (Total)", HOR, 800, "TESTO", "Serum", "CLIA", [n("Testosterone Total", "ng/dL", 270, 1070, 15, 70)]),
+    t("e2", "Estradiol (E2)", HOR, 700, "E2", "Serum", "CLIA", [n("Estradiol", "pg/mL", 10, 40, 30, 120, "Female: Follicular 30 - 120; Mid-cycle 130 - 370; Luteal 70 - 250; Post-menopause < 30")]),
+    t("prog", "Progesterone", HOR, 700, "PROG", "Serum", "CLIA", [n("Progesterone", "ng/mL", 0.2, 1.4, "", "", "Female: Follicular 0.2 - 1.5; Luteal 5.0 - 20.0; Post-menopause < 0.7")]),
+    t("cortisol", "Cortisol (Morning, 8 AM)", HOR, 700, "CORT", "Serum", "CLIA", [n("Cortisol (8 AM)", "µg/dL", 6.2, 19.4)]),
+    t("amh", "AMH (Anti-Mullerian Hormone)", HOR, 1800, "AMH", "Serum", "CLIA", [n("AMH", "ng/mL", 1.0, 3.5, "", "", "Adult women 1.0 - 3.5; Low reserve < 1.0")]),
+    t("tpo", "Anti-TPO Antibody", HOR, 800, "ATPO", "Serum", "CLIA", [n("Anti-TPO", "IU/mL", "", 35, "", "", "< 35")]),
+    t("pth", "PTH (Intact Parathyroid Hormone)", HOR, 1200, "PTH", "Serum", "CLIA", [n("PTH Intact", "pg/mL", 15, 65)]),
+    t("folate", "Folic Acid (Folate)", HOR, 700, "FOLATE", "Serum", "CLIA", [n("Folic Acid", "ng/mL", 3.0, 17.0)]),
+    t("ca125", "CA-125", HOR, 900, "CA125", "Serum", "CLIA", [n("CA-125", "U/mL", "", 35, "", "", "< 35")]),
+    t("cea", "CEA", HOR, 800, "CEA", "Serum", "CLIA", [n("CEA", "ng/mL", "", 5.0, "", "", "Non-smoker < 3.8; Smoker < 5.5")]),
+    t("afp", "AFP (Alpha Fetoprotein)", HOR, 800, "AFP", "Serum", "CLIA", [n("AFP", "ng/mL", "", 10, "", "", "< 10")]),
+    t("ca199", "CA 19-9", HOR, 900, "CA199", "Serum", "CLIA", [n("CA 19-9", "U/mL", "", 37, "", "", "< 37")]),
+    t("fpsa", "PSA Total & Free (Ratio)", HOR, 1300, "PSAF", "Serum", "CLIA", [
+      n("PSA Total", "ng/mL", "", 4.0, "", "", "< 4.0"), n("PSA Free", "ng/mL"),
+      f(n("Free / Total PSA Ratio", "%", 25, "", "", "", "> 25% suggests benign; < 10% higher cancer risk"), "{PSA Free} / {PSA Total} * 100")]),
+    t("ige", "Total IgE", HOR, 800, "IGE", "Serum", "CLIA", [n("Total IgE", "IU/mL", "", 100, "", "", "< 100")]),
+    t("accp", "Anti-CCP", HOR, 1500, "CCP", "Serum", "CLIA / ELISA", [n("Anti-CCP", "U/mL", "", 20, "", "", "Negative < 20; Weak positive 20 - 39; Positive >= 40")]),
+    t("procal", "Procalcitonin", HOR, 1800, "PCT", "Serum", "CLIA", [n("Procalcitonin", "ng/mL", "", 0.5, "", "", "< 0.5; > 2.0 high risk of sepsis")]),
+    t("ana", "ANA (Antinuclear Antibody)", HOR, 1000, "ANA", "Serum", "IFA / ELISA", [x("ANA", "Negative", PN), x("Titre / Pattern", "", "", "")]),
+    // Serology / infection
+    t("hbc", "Anti HBc (Total)", SER, 700, "HBC", "Serum", "CLIA / ELISA", [x("Anti HBc Total", "Non-Reactive", NR)]),
+    t("hbvprof", "Hepatitis B Profile", SER, 1200, "HBVP", "Serum", "Rapid card / CLIA", [
+      x("HBsAg", "Non-Reactive", NR), x("Anti HBs", "", "Non-Reactive, Reactive"), x("HBeAg", "Non-Reactive", NR), x("Anti HBe", "", "Non-Reactive, Reactive"), x("Anti HBc", "Non-Reactive", NR)]),
+    t("rubella", "Rubella IgM / IgG", SER, 900, "RUB", "Serum", "CLIA / ELISA", [x("Rubella IgM", "Negative", PN), x("Rubella IgG", "", PN)]),
+    t("cmv", "CMV IgM / IgG", SER, 1000, "CMV", "Serum", "CLIA / ELISA", [x("CMV IgM", "Negative", PN), x("CMV IgG", "", PN)]),
+    t("toxo", "Toxoplasma IgM / IgG", SER, 1000, "TOXO", "Serum", "CLIA / ELISA", [x("Toxoplasma IgM", "Negative", PN), x("Toxoplasma IgG", "", PN)]),
+    t("torch", "TORCH Profile (IgM)", SER, 2500, "TORCH", "Serum", "CLIA / ELISA", [
+      x("Toxoplasma IgM", "Negative", PN), x("Rubella IgM", "Negative", PN), x("CMV IgM", "Negative", PN), x("HSV 1 & 2 IgM", "Negative", PN)]),
+    t("scrub", "Scrub Typhus IgM", SER, 900, "SCRUB", "Serum", "ELISA / Rapid card", [x("Scrub Typhus IgM", "Negative", PN)]),
+    // Clinical pathology / microbiology
+    t("semen", "Semen Analysis", CLIN, 400, "SEMEN", "Semen", "Manual / WHO 2021", [
+      h("Physical Examination"),
+      x("Abstinence", "", "", "days"), x("Colour", "Greyish white", "Greyish white, Yellowish, Reddish, Brownish"),
+      n("Volume", "mL", 1.4, "", "", "", "Lower reference limit 1.4"),
+      n("Liquefaction Time", "minutes", "", 60, "", "", "Within 60"),
+      x("Viscosity", "Normal", "Normal, Increased"), n("pH", "", 7.2, "", "", "", ">= 7.2"),
+      h("Sperm Count & Motility"),
+      n("Sperm Concentration", "million/mL", 16, "", "", "", ">= 16"),
+      sf(n("Total Sperm Number", "million/ejaculate", 39, "", "", "", ">= 39"), "{Sperm Concentration} * {Volume}"),
+      n("Progressive Motility", "%", 30, "", "", "", ">= 30"), n("Non-Progressive Motility", "%"),
+      sf(n("Total Motility", "%", 42, "", "", "", ">= 42"), "{Progressive Motility} + {Non-Progressive Motility}"),
+      n("Immotile", "%"), n("Vitality (live sperms)", "%", 54, "", "", "", ">= 54"),
+      h("Morphology & Cells"),
+      n("Normal Forms", "%", 4, "", "", "", ">= 4 (strict criteria)"),
+      x("Pus Cells", "Nil", CELLS, "/hpf"), x("RBCs", "Nil", CELLS, "/hpf"), x("Round cells / Epithelial cells", "Occasional", "Nil, Occasional, Few, Plenty"),
+      x("Impression", "Normozoospermia", "Normozoospermia, Oligozoospermia, Asthenozoospermia, Teratozoospermia, Oligoasthenoteratozoospermia, Azoospermia, Aspermia")]),
+    t("sputum", "Sputum for AFB (ZN Stain)", CLIN, 150, "AFB", "Sputum", "Ziehl-Neelsen stain", [
+      x("AFB (Acid Fast Bacilli)", "Not seen", "Not seen, Scanty (1-9 per 100 fields), 1+ (10-99 per 100 fields), 2+ (1-10 per field), 3+ (more than 10 per field)")]),
+    t("gram", "Gram Stain", CLIN, 150, "GRAM", "Swab / Pus / Fluid", "Gram stain", [
+      x("Pus Cells", "", CELLS, "/hpf"), x("Gram Positive Cocci", "", "Not seen, Seen"), x("Gram Negative Bacilli", "", "Not seen, Seen"), x("Gram Negative Diplococci", "", "Not seen, Seen"), x("Yeast cells", "", "Not seen, Seen"), x("Remarks", "")]),
+    t("ucs", "Urine Culture & Sensitivity", CLIN, 500, "UCS", "Midstream urine", "Culture", [
+      x("Culture result", "No growth after 48 hours", "No growth after 48 hours, Growth of organism, Mixed growth (contamination)"),
+      x("Organism isolated", ""), x("Colony count", "", "", "CFU/mL"), x("Sensitive to", ""), x("Resistant to", "")]),
+    t("fluid", "Body Fluid Analysis (Pleural / Ascitic / CSF)", CLIN, 500, "FLUID", "Body fluid", "Manual", [
+      x("Fluid type", "", "Pleural fluid, Ascitic fluid, CSF, Synovial fluid, Other"),
+      x("Colour", "", "Colourless, Straw, Yellow, Blood stained, Turbid"), x("Appearance", "", "Clear, Slightly turbid, Turbid"),
+      n("Total Cell Count", "/cumm"), n("Polymorphs", "%"), n("Lymphocytes", "%"),
+      n("Protein", "mg/dL", "", "", "", "", "CSF 15 - 45"), n("Sugar", "mg/dL", "", "", "", "", "CSF 40 - 70"), x("Remarks", "")])
   ];
 })();
