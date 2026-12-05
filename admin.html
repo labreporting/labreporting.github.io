@@ -957,6 +957,9 @@ views.settings = {
   html() {
     const A = S.app;
     return `<div class="top"><div><h1>Software Settings</h1><div class="sub">Shown on the lab website for every customer</div></div></div>
+      <section class="card" id="bk_card" style="max-width:720px;margin-bottom:16px"><h2 style="margin:0 0 4px;font-size:18px">Backup of all labs</h2>
+        <p class="small muted" style="margin:0 0 10px">Download a copy of everything (all labs, patients, reports, plans, payments) to your own computer. Keep it in a safe place, for example a pen drive and Google Drive. Do this every week.</p>
+        <button class="btn" id="bk_all" type="button">Download full backup</button> <span class="small muted" id="bk_msg"></span></section>
       <section class="card form" style="max-width:720px">
         <label for="a_name">Software name (login page and messages)<input id="a_name" value="${esc(A.appName || "")}" placeholder="${esc(window.APP_NAME || "Aysoft")}"></label>
         <div class="row">
@@ -976,6 +979,26 @@ views.settings = {
       </section>`;
   },
   bind() {
+    $("#bk_all").onclick = async () => {
+      const b = $("#bk_all"), msg = $("#bk_msg"); b.disabled = true;
+      const LAB_COLS = ["cases", "tests", "packages", "doctors", "items", "stockin", "stocklog", "expenses", "bookings", "staff", "config", "regs"];
+      const out = { app: "backup", takenAt: new Date().toISOString(), by: S.user.email, top: {}, labs: {} };
+      try {
+        for (const c of ["app", "users", "licenses", "payments", "support", "codes", "staffLinks"]) {
+          msg.textContent = "Reading " + c + "…"; out.top[c] = {};
+          try { (await S.db.collection(c).get()).forEach(d => { out.top[c][d.id] = d.data(); }); } catch (e) { out.top[c] = { _error: e.code || e.message }; }
+        }
+        const uids = Object.keys(out.top.users || {}); let n = 0;
+        for (const uid of uids) {
+          n++; msg.textContent = "Lab " + n + " of " + uids.length + "…"; out.labs[uid] = {};
+          for (const col of LAB_COLS) { try { const q = await S.db.collection("labs/" + uid + "/" + col).get(); if (q.size) { out.labs[uid][col] = {}; q.forEach(d => { out.labs[uid][col][d.id] = d.data(); }); } } catch (e) { } }
+        }
+        const blob = new Blob([JSON.stringify(out)], { type: "application/json" }), u = URL.createObjectURL(blob), el = document.createElement("a");
+        el.href = u; el.download = "Full_backup_" + new Date().toISOString().slice(0, 10) + ".json"; document.body.appendChild(el); el.click(); setTimeout(() => { URL.revokeObjectURL(u); el.remove(); }, 800);
+        msg.textContent = "Done: " + uids.length + " labs saved."; toast("Backup downloaded");
+      } catch (e) { msg.textContent = ""; toast("Backup failed: " + (e.message || e.code), "err"); }
+      b.disabled = false;
+    };
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     $("#a_save").onclick = async () => {
       const d = { appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), gaId: $("#a_ga").value.trim().toUpperCase(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
