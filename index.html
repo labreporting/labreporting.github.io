@@ -31,6 +31,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script src="default-tests.js"></script>
+<script src="legacy-defaults.js"></script>
 <script src="features.js"></script>
 <script src="advice.js"></script>
 <script src="logo.js"></script>
@@ -2071,12 +2072,12 @@ views.tests = {
     $$("tr[data-pid]").forEach(tr => { const go = () => location.hash = "package-" + tr.dataset.pid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
     const doStd = async btn => {
       const plan = stdPlan(); if (!plan) return;
-      const ok = await confirmBox(`${plan.upd.length} of your tests will get the correct normal ranges and parameters${plan.add.length ? `, and ${plan.add.length} new tests will be added` : ""}.\n\nYour rates stay the same. Tests you made yourself are not changed. Old patient reports are not changed.`, "Update tests", { title: "Update standard tests?" });
+      const ok = await confirmBox(`${plan.upd.length} of your tests will get the correct normal ranges and parameters${plan.add.length ? `, and ${plan.add.length} new tests will be added` : ""}.\n\nYour rates stay the same. Normal ranges, units and parameters that YOU changed are kept as you set them (only our old standard values are replaced). Tests you made yourself are not changed. Old patient reports are not changed.`, "Update tests", { title: "Update standard tests?" });
       if (!ok) return;
       btn.disabled = true;
       try {
         const b = S.db.batch();
-        plan.upd.forEach(([cur, d]) => { const { id, price, code, ...std } = d; const { id: cid, ...rest } = cur; b.set(S.db.doc(lp("tests/" + cid)), clean({ ...rest, ...std, price: rest.price ?? price, code: rest.code || code })); });
+        plan.upd.forEach(([cur, d]) => { b.set(S.db.doc(lp("tests/" + cur.id)), clean(mergeStd(cur, d))); });
         plan.add.forEach(d => { const { id, ...rest } = d; b.set(S.db.doc(lp("tests/" + id)), clean(rest)); });
         await waitSave(b.commit());
         successPop({ title: "Tests updated", msg: `${plan.upd.length} tests now have the correct normal ranges${plan.add.length ? ` and ${plan.add.length} new tests were added` : ""}. Please check the rates of the new tests.`, actions: [{ label: "OK", primary: true }] });
@@ -2088,6 +2089,25 @@ views.tests = {
 };
 
 /* standard test list sync */
+// Merge the new standard test into the lab's copy WITHOUT overwriting what the lab changed itself.
+// A value is "the lab's own" when it is different from every standard value we ever shipped (window.STD_FP).
+function mergeStd(cur, d) {
+  const fp = (window.STD_FP || {})[d.id] || { t: {}, p: {} }, fpP = window.stdParamFp, fpT = window.stdTextFp;
+  const ownText = k => { const v = String(cur[k] || "").trim(); return !!v && !!fpT && !(fp.t[k] || []).includes(fpT(v)); };
+  const { id, price, code, params: sp, ...std } = d, { id: cid, ...rest } = cur;
+  const out = { ...rest, ...std, price: rest.price ?? price, code: rest.code || code, name: rest.name || std.name };
+  ["category", "sample", "method", "note"].forEach(k => { if (ownText(k)) out[k] = rest[k]; });
+  const curP = (cur.params || []), used = new Set();
+  const params = (sp || []).map(s => {
+    if (s.head) return s;
+    const c = curP.find(x => !x.head && x.name === s.name && !used.has(x)); if (!c) return s; used.add(c);
+    const isStd = fpP && (fp.p[s.name] || []).includes(fpP(c));
+    return isStd ? s : c;                                  // the lab changed this parameter: keep it exactly
+  });
+  curP.forEach(c => { if (c.head || !c.name || used.has(c) || (sp || []).some(s => s.name === c.name)) return; if (fpP && (fp.p[c.name] || []).includes(fpP(c))) return; params.push(c); });   // keep only parameters the lab added or changed itself; drop our own old ones   // parameters the lab added itself
+  out.params = params;
+  return out;
+}
 const tKey = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 function stdPlan() {
   const defs = window.DEFAULT_TESTS || []; if (!defs.length) { toast("default-tests.js is missing.", "err"); return null; }
