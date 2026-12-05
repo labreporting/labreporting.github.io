@@ -2062,7 +2062,7 @@ views.tests = {
     return `<div class="top"><div><h1>Tests &amp; Rates</h1><div class="sub">${S.tests.length} tests, ${S.packages.length} packages. Click a row to change it.</div></div><div class="actions"><a class="btn ghost" href="#package-new">+ Add package</a><a class="btn" href="#test-new">+ Add test</a></div></div>
       ${stdOutdated() || stdMissing() > 0 ? `<div class="stdnew"><div><b>New: ${stdMissing()} more tests${stdOutdated() ? " &amp; corrected normal ranges" : ""}</b><span>All parameters in proper order with sub-headings (e.g. CBC differential count, Urine physical / chemical / microscopic). Your rates will not change.</span></div><button class="btn" id="upStd2" type="button">Update now</button></div>` : ""}
       <section class="card" style="margin-bottom:16px"><h2>Packages / health checkups</h2>${pk ? `<div class="tbl-wrap"><table><tbody>${pk}</tbody></table></div>` : `<p class="small muted" style="margin:0">Group several tests at a special price, e.g. "Full Body Checkup" or "Fever Panel". <a href="#package-new">Add a package</a></p>`}</section>
-      <section class="card"><div class="tbl-wrap"><table>${html}</tbody></table></div>
+      <section class="card"><input id="tsearch" type="search" placeholder="Search tests by name or code…" autocomplete="off" style="width:100%;max-width:100%;box-sizing:border-box;margin-bottom:12px"><div class="tbl-wrap"><table>${html}</tbody></table></div><div id="tnone" class="empty" style="display:none">No test found. Try another name or code.</div>
         <div class="actions" style="margin-top:14px"><button class="btn ghost sm" id="upStd" type="button">Update standard tests &amp; normal ranges</button><span class="small muted">Correct adult normal ranges, all parameters in the right order with sub-headings, auto-calculations and result dropdowns. Adds missing standard tests. Your rates stay the same.</span></div></section>`;
   },
   bind() {
@@ -2072,6 +2072,20 @@ views.tests = {
       try { const b = S.db.batch(); list.forEach(t => { const { id, ...rest } = t; b.set(S.db.doc(lp("tests/" + id)), rest); }); await waitSave(b.commit()); toast("Tests added. Check the rates before use."); }
       catch (e) { $("#loadDefaults").disabled = false; toast(errMsg(e), "err"); }
     });
+    const ts = $("#tsearch");
+    if (ts) {
+      const run = () => {
+        const q = ts.value.trim().toLowerCase(); let shown = 0;
+        $$("tbody").forEach(tb => {
+          const rows = [...tb.querySelectorAll("tr[data-tid]")]; if (!rows.length) return;
+          let any = 0; rows.forEach(r => { const ok = !q || r.textContent.toLowerCase().includes(q); r.style.display = ok ? "" : "none"; if (ok) any++; });
+          const h = tb.querySelector("th[colspan]"); if (h) h.parentElement.style.display = any ? "" : "none";
+          shown += any;
+        });
+        const n = $("#tnone"); if (n) n.style.display = shown ? "none" : "";
+      };
+      ts.oninput = run; window._tq && (ts.value = window._tq, run()); ts.addEventListener("input", () => { window._tq = ts.value; });
+    }
     $$("tr[data-tid]").forEach(tr => { const go = () => location.hash = "test-" + tr.dataset.tid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
     $$("tr[data-pid]").forEach(tr => { const go = () => location.hash = "package-" + tr.dataset.pid; tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter") go(); }; });
     const doStd = async btn => {
