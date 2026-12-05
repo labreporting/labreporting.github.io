@@ -744,22 +744,22 @@ const caseTest = (t, price, pkg) => ({ testId: t.id, name: t.name, code: t.code 
 let regId = null; // one registration form = one report, even if Save is pressed again
 function nextRegNo() {
   const d = today(); const prefix = d.slice(2).replace(/-/g, "");
-  let max = S.counter && S.counter.day === prefix ? (+S.counter.n || 0) : 0;
-  S.cases.forEach(c => { if (c.regNo && c.regNo.startsWith(prefix + "-")) { const n = parseInt(c.regNo.split("-")[1], 10); if (n > max) max = n; } });
+  let max = S.counter ? (+S.counter.n || 0) : 0;      // one running number for the whole lab: it never restarts each day
+  S.cases.forEach(c => { if (c.regNo) { const n = parseInt(String(c.regNo).split("-")[1], 10); if (n > max) max = n; } });
   return prefix + "-" + String(max + 1).padStart(3, "0");
 }
-// Reg No = YYMMDD-NNN. Numbers come from one counter in the database (config/counter), taken inside
+// Reg No = YYMMDD-NNN (NNN keeps counting up across days: 001, 002, 003 ...). Numbers come from one counter in the database (config/counter), taken inside
 // the same transaction that saves the patient, so two computers can never get the same number and a
 // number is never reused, even after a record is deleted.
 async function saveCaseWithRegNo(id, c) {
   const prefix = today().slice(2).replace(/-/g, "");
-  const localMax = () => { let m = 0; S.cases.forEach(x => { if (x.regNo && x.regNo.startsWith(prefix + "-")) { const n = parseInt(x.regNo.split("-")[1], 10); if (n > m) m = n; } }); return m; };
+  const localMax = () => { let m = 0; S.cases.forEach(x => { if (x.regNo) { const n = parseInt(String(x.regNo).split("-")[1], 10); if (n > m) m = n; } }); return m; };
   try {
     const ref = S.db.doc(lp("config/counter")), caseRef = S.db.doc(lp("cases/" + id));
     const out = await S.db.runTransaction(async tx => {
       const snap = await tx.get(ref), csnap = await tx.get(caseRef), d = snap.exists ? snap.data() : {};
       if (csnap.exists) return csnap.data().regNo;              // this patient was already saved: never make a second report
-      let n = Math.max(d.day === prefix ? (+d.n || 0) : 0, localMax()) + 1, regNo = "", free = false;
+      let n = Math.max(+d.n || 0, localMax()) + 1, regNo = "", free = false;
       for (let k = 0; k < 60 && !free; k++, n++) {              // every Reg No is also written once in regs/{regNo}; a taken number is skipped
         regNo = prefix + "-" + String(n).padStart(3, "0");
         free = !(await tx.get(S.db.doc(lp("regs/" + regNo)))).exists;
@@ -1196,8 +1196,8 @@ async function reassignRegNo(cs) {
   const prefix = today().slice(2).replace(/-/g, "");
   return S.db.runTransaction(async tx => {
     const ref = S.db.doc(lp("config/counter")), snap = await tx.get(ref), d = snap.exists ? snap.data() : {};
-    let n = Math.max(d.day === prefix ? (+d.n || 0) : 0, 0) + 1, regNo = "", free = false;
-    S.cases.forEach(x => { if (x.regNo && x.regNo.startsWith(prefix + "-")) { const k = parseInt(x.regNo.split("-")[1], 10); if (k >= n) n = k + 1; } });
+    let n = Math.max(+d.n || 0, 0) + 1, regNo = "", free = false;
+    S.cases.forEach(x => { if (x.regNo) { const k = parseInt(String(x.regNo).split("-")[1], 10); if (k >= n) n = k + 1; } });
     for (let k = 0; k < 60 && !free; k++, n++) { regNo = prefix + "-" + String(n).padStart(3, "0"); free = !(await tx.get(S.db.doc(lp("regs/" + regNo)))).exists && !S.cases.some(x => x.regNo === regNo); }
     if (!free) throw new Error("no-free-regno");
     n--;
