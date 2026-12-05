@@ -637,7 +637,9 @@
     const orig = new WeakMap(); let lang = "en", busy = false, tick = 0;
     try { const sv = localStorage.getItem("lang"); lang = DICT[sv] ? sv : "en"; } catch (e) { }
     const tr = s => { const t = s.trim(), D = DICT[lang]; return D && D[t] ? s.replace(t, D[t]) : null; };
+    let gOn = false;   // true while Google Translate is translating the whole page (then the small built-in word list stays off)
     function apply(root) {
+      if (gOn) return;
       busy = true;
       try {
         (root || document).querySelectorAll(sel).forEach(el => {
@@ -656,17 +658,42 @@
       } catch (e) { }
       busy = false;
     }
+    const setCookie = v => { const d = location.hostname, exp = v ? "" : ";expires=Thu, 01 Jan 1970 00:00:00 GMT"; document.cookie = "googtrans=" + v + ";path=/" + exp; try { document.cookie = "googtrans=" + v + ";path=/;domain=" + d + exp; } catch (e) { } };
+    // Keep patient details out of Google Translate: tables, numbers, names, lab name and e-mail are marked "do not translate".
+    const NT = "td, .num, #brandName, #planBox, .tb-search, input, textarea, [data-pk], .case-name, .pill";
+    function markNoTranslate() { try { document.querySelectorAll(NT).forEach(e => { if (!e.classList.contains("notranslate")) { e.classList.add("notranslate"); e.setAttribute("translate", "no"); } });
+      if (/^#case-/.test(location.hash)) document.querySelectorAll("#view .top h1, #view .top .sub").forEach(e => { e.classList.add("notranslate"); e.setAttribute("translate", "no"); }); } catch (e) { } }
+    function startGoogle(nl) {
+      if (nl === "en") return;
+      gOn = true;
+      let done = false;
+      const fail = () => { if (done) return; done = true; gOn = false; setCookie(""); toast("Full-page translation could not start (no internet or blocked). Showing the basic menu translation instead.", "err"); apply(); };
+      const hold = setTimeout(fail, 9000);
+      window.__gtInit = () => { try {
+        let box = document.getElementById("gt_el"); if (!box) { box = document.createElement("div"); box.id = "gt_el"; box.style.cssText = "position:absolute;left:-9999px;top:0;height:0;overflow:hidden"; document.body.appendChild(box); }
+        new google.translate.TranslateElement({ pageLanguage: "en", includedLanguages: "hi,bn,mr,te,ta,gu,ur,kn,or,ml,pa,as", autoDisplay: false }, "gt_el");
+        let tries = 0; const iv = setInterval(() => { const c = document.querySelector("select.goog-te-combo"); tries++;
+          if (c) { clearInterval(iv); clearTimeout(hold); done = true; c.value = nl; c.dispatchEvent(new Event("change")); markNoTranslate(); }
+          else if (tries > 40) clearInterval(iv); }, 250);
+      } catch (e) { fail(); } };
+      if (window.google && window.google.translate && window.google.translate.TranslateElement) { window.__gtInit(); return; }
+      const sc = document.createElement("script"); sc.src = "https://translate.google.com/translate_a/element.js?cb=__gtInit"; sc.async = true; sc.onerror = fail; document.head.appendChild(sc);
+    }
+    { const gs = document.createElement("style"); gs.textContent = ".goog-te-banner-frame,.skiptranslate>iframe,#goog-gt-tt,.goog-tooltip{display:none!important}body{top:0!important}.goog-text-highlight{background:none!important;box-shadow:none!important}"; document.head.appendChild(gs); }
     const app = document.querySelector(".app") || document.body;
-    new MutationObserver(() => { if (busy || tick) return; tick = requestAnimationFrame(() => { tick = 0; apply(); }); }).observe(app, { childList: true, subtree: true });
+    new MutationObserver(() => { if (busy || tick) return; tick = requestAnimationFrame(() => { tick = 0; if (gOn) markNoTranslate(); else apply(); }); }).observe(app, { childList: true, subtree: true });
     const bar = document.querySelector(".tb-right"), th = document.getElementById("themeBtn");
     if (bar && th) {
       const b = document.createElement("select"); b.id = "langBtn"; b.title = "Language / भाषा"; b.setAttribute("aria-label", "Language"); b.style.cssText = "width:auto;max-width:120px;padding:6px 8px;border-radius:10px;font-size:13px";
       b.innerHTML = LANGS.map(([k, n]) => `<option value="${k}"${k === lang ? " selected" : ""}>${n}</option>`).join("");
-      b.onchange = () => { lang = b.value; try { localStorage.setItem("lang", lang); } catch (e) { } document.documentElement.lang = lang; apply(); };
+      b.onchange = () => { const nl = b.value; try { localStorage.setItem("lang", nl); } catch (e) { }
+        if (nl === "en" || gOn) { setCookie(nl === "en" ? "" : "/en/" + nl); location.reload(); return; }   // switching needs a clean page, so reload once
+        lang = nl; document.documentElement.lang = lang; startGoogle(nl); };
       bar.insertBefore(b, th);
     }
     { const st = document.createElement("style"); st.textContent = 'html:not([lang="en"]):not([lang=""]) .app *{letter-spacing:normal!important}'; document.head.appendChild(st); }
-    document.documentElement.lang = lang; apply();
+    document.documentElement.lang = lang;
+    if (lang !== "en") { setCookie("/en/" + lang); startGoogle(lang); } else apply();
   })();
 
 
