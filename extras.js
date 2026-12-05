@@ -663,6 +663,49 @@
     document.documentElement.lang = lang; apply();
   })();
 
+
+  /* ================= change history of every report (who changed what, and when) ================= */
+  (function () {
+    const put0 = g.put;
+    const who = () => { const e = (S.user && S.user.email) || "user"; return S.isStaff ? e + " (staff)" : e; };
+    const rup = v => "₹" + (+v || 0).toLocaleString("en-IN");
+    function describe(o, n) {
+      const out = [];
+      if (o.status !== n.status && n.status) out.push(n.status === "completed" ? "Report marked ready" : "Report opened again for editing");
+      const ch = [];
+      (n.tests || []).forEach(t => { const ot = (o.tests || []).find(x => x.testId === t.testId); if (!ot) return;
+        (t.params || []).forEach((p, i) => { const op = (ot.params || [])[i]; if (!p.head && op && String(op.value ?? "") !== String(p.value ?? "") && (String(op.value ?? "") !== "" )) ch.push(`${p.name}: ${op.value} → ${p.value === "" ? "(blank)" : p.value}`); }); });
+      if (ch.length) out.push("Result changed (" + ch.slice(0, 4).join("; ") + (ch.length > 4 ? "; +" + (ch.length - 4) + " more" : "") + ")");
+      const on = (o.tests || []).length, nn = (n.tests || []).length; if (on !== nn) out.push("Tests changed (" + on + " → " + nn + ")");
+      if ((+o.discount || 0) !== (+n.discount || 0)) out.push("Discount " + rup(o.discount) + " → " + rup(n.discount));
+      const op = (o.payments || []).length, np = (n.payments || []).length;
+      if (np > op) (n.payments || []).slice(op).forEach(p => out.push("Payment " + rup(p.amount) + (p.mode ? " (" + p.mode + ")" : "") + " received"));
+      else if (np < op) out.push("Payment entry removed");
+      const a = o.patient || {}, b = n.patient || {};
+      if (["name", "age", "gender", "mobile"].some(k => String(a[k] ?? "") !== String(b[k] ?? ""))) out.push("Patient details edited");
+      return out;
+    }
+    if (typeof put0 === "function") g.put = async function (path, data) {
+      try {
+        const m = /^cases\/([^/]+)$/.exec(String(path));
+        if (m && data && typeof data === "object") {
+          const old = S.cases.find(c => c.id === m[1]);
+          if (old) { const acts = describe(old, data); if (acts.length) data.history = (old.history || []).concat(acts.map(act => ({ at: new Date().toISOString(), by: who(), act }))).slice(-40); }
+        }
+      } catch (e) { }
+      return put0.apply(this, arguments);
+    };
+    const ch0 = views.case.html;
+    views.case.html = function (id) {
+      const base = ch0.apply(this, arguments);
+      try {
+        if (typeof cw === "undefined" || !cw || cw.id !== id || !(cw.history || []).length) return base;
+        const rows = cw.history.slice().reverse().slice(0, 15).map(h => `<tr><td class="small" style="white-space:nowrap">${esc2(fmtDT(h.at))}</td><td class="small">${esc2(h.by)}</td><td class="small">${esc2(h.act)}</td></tr>`).join("");
+        return base + `<section class="card" id="histLog" style="margin-top:16px"><h2>Change history</h2><p class="small muted" style="margin:-6px 0 8px">Who changed this report and when. Only the last 15 changes are shown.</p><div class="tbl-wrap"><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+      } catch (e) { return base; }
+    };
+  })();
+
   /* quick search box above every long list (doctors, bookings, dues, staff, expenses, stock) */
   ["doctors", "bookings", "dues", "staff", "expenses", "stock", "summary"].forEach(name => {
     const v = views[name]; if (!v || !v.bind) return; const b0 = v.bind;
