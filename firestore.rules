@@ -94,6 +94,14 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
+    // Login User ID -> email. Anyone can look up one ID (get); nobody can list them.
+    match /usernames/{id} {
+      allow get: if true;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email.lower();
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     // Lab profile filled at sign-up.
     match /users/{uid} {
       allow read, create, update: if signedIn() && request.auth.uid == uid;

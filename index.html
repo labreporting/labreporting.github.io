@@ -3217,6 +3217,14 @@ function renderPlanBox() {
   el.innerHTML = `<a href="#activate" style="display:block;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-decoration:none;font-weight:600;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:${warn ? "#f7c46c" : "#8de3b4"}"><span style="display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--side-muted)">Your plan</span>${esc(txt)}${warn && S.licState !== "suspended" ? "<br><u>" + (isTrial() || S.licState === "none" ? "Subscribe now" : "Renew now") + "</u>" : ""}</a>`;
 }
 const DAY = 86400000;
+const cleanUid = v => String(v || "").trim().toLowerCase();
+const okUid = v => /^[a-z0-9._]{4,20}$/.test(v);
+// A lab can log in with a User ID instead of the email. The ID points to the email in usernames/{id}.
+async function emailForLogin(v) {
+  v = String(v || "").trim(); if (v.includes("@")) return v;
+  const id = cleanUid(v); if (!okUid(id)) return "";
+  try { const d = await S.db.doc("usernames/" + id).get(); return d.exists ? d.data().email : ""; } catch (e) { return ""; }
+}
 /* Trusted time: the device clock is corrected with the time the web server reports, and time never goes backwards.
    (The database itself also checks the plan end with its own server time, so saving stops on the exact end moment.) */
 const Clock = { off: 0, seen: 0, synced: false, skew: 0 };
@@ -3289,6 +3297,7 @@ const loginView = {
           </div>
           <input id="hp_site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <label for="sg_ref">Agent mobile / referral code (optional)<input id="sg_ref" maxlength="20" autocomplete="off" placeholder="Only if an agent told you about us"></label>
+          <label for="sg_uid">Choose a User ID (for login)<input id="sg_uid" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. lakshmilab (letters, numbers, . _ ; 4-20)"></label>
           <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
           <label for="sg_pass">Password (8+ characters, letters and numbers)${pw("sg_pass", "new-password")}</label>
           <label for="sg_agree" style="flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;font-weight:400"><input id="sg_agree" type="checkbox" required style="margin-top:3px"><span>I accept the <a href="terms.html" target="_blank" rel="noopener">Terms</a>, <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="dpa.html" target="_blank" rel="noopener">Data Processing Agreement</a>. I understand my lab is responsible for patient data and for the correctness of reports.</span></label>
@@ -3300,7 +3309,7 @@ const loginView = {
     return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
         <h1>Welcome back</h1><div class="sub">Log in to your lab account</div>
         <form class="form" id="loginForm">
-          <label for="lg_email">Email<input id="lg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
+          <label for="lg_email">User ID or Email<input id="lg_email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="User ID (e.g. lakshmilab) or email"></label>
           <label for="lg_pass">Password${pw("lg_pass", "current-password")}</label>
           <div class="auth-row"><span></span><a href="#" id="lg_reset">Forgot password?</a></div>
           <button class="btn wide" type="submit" id="lg_btn">Log in</button>
@@ -3338,8 +3347,14 @@ const loginView = {
         $("#sg_btn").disabled = true;
         const prof = { labName: $("#sg_lab").value.trim(), ownerName: $("#sg_owner").value.trim(), mobile: $("#sg_mobile").value.trim(), email: $("#sg_email").value.trim().toLowerCase() };
         { const rf = ($("#sg_ref") ? $("#sg_ref").value : "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20); if (rf) prof.agentRef = rf; }
+        const wantUid = cleanUid($("#sg_uid") ? $("#sg_uid").value : "");
+        if (wantUid) {
+          if (!okUid(wantUid)) { $("#sg_btn").disabled = false; toast("User ID: 4 to 20 letters, numbers, dot or underscore.", "err"); return; }
+          try { if ((await S.db.doc("usernames/" + wantUid).get()).exists) { $("#sg_btn").disabled = false; toast("This User ID is taken. Choose another.", "err"); return; } } catch (e) {}
+        }
         try {
           const cred = await firebase.auth().createUserWithEmailAndPassword(prof.email, $("#sg_pass").value);
+          if (wantUid) { try { await S.db.doc("usernames/" + wantUid).set({ uid: cred.user.uid, email: prof.email }); prof.loginId = wantUid; } catch (e) {} }
           await S.db.doc("users/" + cred.user.uid).set({ ...prof, consent: { terms: true, privacy: true, dpa: true, version: "2026-12" }, consentAt: firebase.firestore.FieldValue.serverTimestamp(), createdAt: firebase.firestore.FieldValue.serverTimestamp() });
           try { cred.user.sendEmailVerification(); } catch (e) {}
           loginMode = "login";   // the 3-day demo starts automatically for a new account (see the plan listener)
@@ -3354,7 +3369,7 @@ const loginView = {
       const lk = JSON.parse(localStorage.getItem("loginFail") || "{}");
       if (lk.until && Date.now() < lk.until) { toast("Too many wrong tries. Wait " + Math.ceil((lk.until - Date.now()) / 60000) + " minute(s) and try again.", "err"); return; }
       $("#lg_btn").disabled = true;
-      try { await firebase.auth().signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); localStorage.removeItem("loginFail"); }
+      try { const em = await emailForLogin($("#lg_email").value); if (!em) { const e0 = new Error("x"); e0.code = "auth/invalid-credential"; throw e0; } await firebase.auth().signInWithEmailAndPassword(em, $("#lg_pass").value); localStorage.removeItem("loginFail"); }
       catch (err) {
         $("#lg_btn").disabled = false;
         if (/wrong-password|invalid-credential|user-not-found|invalid-login/.test(err.code || "")) { const f = JSON.parse(localStorage.getItem("loginFail") || "{}"); f.n = (f.n || 0) + 1; if (f.n >= 5) { f.until = Date.now() + 5 * 60000; f.n = 0; } localStorage.setItem("loginFail", JSON.stringify(f)); }
@@ -3363,7 +3378,7 @@ const loginView = {
     };
     $("#lg_reset").onclick = async e => {
       e.preventDefault();
-      const em = $("#lg_email").value.trim(); if (!em) { toast("Type your email first.", "err"); return; }
+      const em = await emailForLogin($("#lg_email").value); if (!em) { toast("Type your User ID or email first.", "err"); return; }
       try { await firebase.auth().sendPasswordResetEmail(em); toast("Password reset email sent to " + em); } catch (err) { toast("Could not send reset email: " + (err.message || err.code), "err"); }
     };
   }

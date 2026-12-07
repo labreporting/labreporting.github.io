@@ -789,5 +789,38 @@
     };
   });
 
+
+  /* ---- Login User ID card in Settings (existing labs can set / change their User ID) ---- */
+  if (views.settings) {
+    const sh0 = views.settings.html, sb0 = views.settings.bind;
+    views.settings.html = function () {
+      const base = sh0.apply(views.settings, arguments);
+      if (S.isStaff || S.isAdmin) return base;
+      const cur = (S.profile && S.profile.loginId) || "";
+      const card = `<section class="card form" style="max-width:760px;margin-bottom:16px" id="uidCard"><h2>🔑 Login User ID</h2><p class="small muted" style="margin:-6px 0 0">Set a User ID so you can log in with it instead of the email. Your password stays the same.</p><label for="uid_in">User ID<input id="uid_in" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(cur)}" placeholder="e.g. lakshmilab (4-20 letters, numbers, . _)"></label><div class="actions"><button class="btn" id="uid_save" type="button">Save User ID</button></div></section>`;
+      return base.replace('<section class="card form" style="max-width:760px;margin-bottom:16px" id="backupCard">', card + '<section class="card form" style="max-width:760px;margin-bottom:16px" id="backupCard">');
+    };
+    views.settings.bind = function () {
+      sb0.apply(views.settings, arguments);
+      const b = document.getElementById("uid_save"); if (!b) return;
+      b.onclick = async () => {
+        const v = cleanUid(document.getElementById("uid_in").value), old = (S.profile && S.profile.loginId) || "";
+        if (!okUid(v)) { toast("User ID: 4 to 20 letters, numbers, dot or underscore.", "err"); return; }
+        if (v === old) { toast("This is already your User ID."); return; }
+        b.disabled = true;
+        try {
+          const ex = await S.db.doc("usernames/" + v).get();
+          if (ex.exists) { toast("This User ID is taken. Choose another.", "err"); b.disabled = false; return; }
+          const batch = S.db.batch();
+          if (old) batch.delete(S.db.doc("usernames/" + old));
+          batch.set(S.db.doc("usernames/" + v), { uid: S.user.uid, email: String(S.user.email || "").toLowerCase() });
+          batch.set(S.db.doc("users/" + S.user.uid), { loginId: v }, { merge: true });
+          await batch.commit(); S.profile.loginId = v; toast("User ID saved. Next time log in with " + v);
+        } catch (e) { toast("Could not save: " + (e.code || e.message), "err"); }
+        b.disabled = false;
+      };
+    };
+  }
+
   if (typeof render === "function" && (PORTAL || S.user)) { try { render(); } catch (e) {} }
 })();
