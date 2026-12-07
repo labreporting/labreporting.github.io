@@ -2174,15 +2174,22 @@ function mergeStd(cur, d) {
   return out;
 }
 const tKey = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+// A test the lab edited itself (saved from the Edit test form, or its values differ from every standard value we shipped) is never touched by "Update standard tests".
+function isCustomTest(t) {
+  if (!t) return false; if (t.custom) return true;
+  const fp = (window.STD_FP || {})[t.id], fpP = window.stdParamFp, fpT = window.stdTextFp; if (!fp || !fpP || !fpT) return false;
+  if (["category", "sample", "method", "note"].some(k => { const v = String(t[k] || "").trim(); return !!v && !(fp.t[k] || []).includes(fpT(v)); })) return true;
+  return (t.params || []).some(c => !c.head && c.name && !(fp.p[c.name] || []).includes(fpP(c)));
+}
 function stdPlan() {
   const defs = window.DEFAULT_TESTS || []; if (!defs.length) { toast("default-tests.js is missing.", "err"); return null; }
   const used = new Set(), upd = [], add = [];
-  defs.forEach(d => { const cur = S.tests.find(t => t.id === d.id); if (cur) { used.add(cur.id); upd.push([cur, d]); } });
-  defs.forEach(d => { if (upd.some(u => u[1] === d)) return; const cur = S.tests.find(t => !used.has(t.id) && tKey(t.name) === tKey(d.name)); if (cur) { used.add(cur.id); upd.push([cur, d]); } else add.push(d); });
+  defs.forEach(d => { const cur = S.tests.find(t => t.id === d.id); if (cur) { used.add(cur.id); if (!isCustomTest(cur)) upd.push([cur, d]); } });
+  defs.forEach(d => { if (upd.some(u => u[1] === d)) return; const cur = S.tests.find(t => !used.has(t.id) && tKey(t.name) === tKey(d.name)); if (cur) { used.add(cur.id); if (!isCustomTest(cur)) upd.push([cur, d]); } else add.push(d); });
   return { upd, add };
 }
 const stdMissing = () => (window.DEFAULT_TESTS || []).filter(d => !S.tests.some(t => t.id === d.id || tKey(t.name) === tKey(d.name))).length;
-const stdOutdated = () => { const ids = new Set((window.DEFAULT_TESTS || []).map(d => d.id)); return S.tests.some(t => ids.has(t.id) && (+t.std || 0) < (window.STD_TESTS_VER || 0)); };
+const stdOutdated = () => { const ids = new Set((window.DEFAULT_TESTS || []).map(d => d.id)); return S.tests.some(t => ids.has(t.id) && (+t.std || 0) < (window.STD_TESTS_VER || 0) && !isCustomTest(t)); };
 
 /* ---------------- packages ---------------- */
 let pw = null;
@@ -2286,6 +2293,7 @@ views.test = {
     $("#t_addp").onclick = () => { dirty = true; tw.params.push({ name: "", unit: "", low: "", high: "", lowF: "", highF: "", ref: "", options: "", formula: "" }); drawRows(); const ins = $$("#pRows input[data-k=name]"); ins[ins.length - 1].focus(); };
     $("#t_addh").onclick = () => { dirty = true; tw.params.push({ name: "", head: true }); drawRows(); const ins = $$("#pRows input[data-k=name]"); ins[ins.length - 1].focus(); };
     $$("section input, section textarea").forEach(i => { if (!i.dataset.k) i.addEventListener("input", () => dirty = true); });
+    const isNew0 = id === "new";
     $("#t_save").onclick = async () => {
       const t = { name: $("#t_name").value.trim(), category: $("#t_cat").value.trim(), price: +$("#t_price").value || 0, code: $("#t_code").value.trim(), sample: $("#t_sample").value.trim(), method: $("#t_method").value.trim(), note: $("#t_note").value.trim(),
         params: tw.params.filter(p => String(p.name).trim()).map(p => p.head ? { name: p.name.trim(), head: true } : ({ ...(p.soft ? { soft: true } : {}), ...(p.calc ? { calc: p.calc } : {}), name: p.name.trim(), unit: (p.unit || "").trim(), low: String(p.low ?? "").trim(), high: String(p.high ?? "").trim(), lowF: String(p.lowF ?? "").trim(), highF: String(p.highF ?? "").trim(), ref: (p.ref || "").trim(), options: (p.options || "").trim(), formula: (p.formula || "").trim() })) };
@@ -2294,6 +2302,7 @@ views.test = {
       if (bad) { toast(`Low/High for “${bad.name}” must be numbers. Put text in Reference text.`, "err"); return; }
       const badF = t.params.find(p => p.formula && !/^[\d\s.+\-*/()]*$/.test(p.formula.replace(/\{[^}]+\}/g, "1")));
       if (badF) { toast(`Formula for “${badF.name}” can use only {Parameter name}, numbers and + - * / ( ).`, "err"); return; }
+      if (!isNew0) { t.custom = true; t.std = window.STD_TESTS_VER || 0; }   // edited by the lab: from now on it stays exactly as the lab set it
       if (await put("tests/" + tw.id, t)) { dirty = false; toast("Test saved"); location.hash = "tests"; }
     };
     $("#t_del") && ($("#t_del").onclick = async () => {
