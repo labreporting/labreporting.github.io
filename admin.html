@@ -731,7 +731,7 @@ views.labs = {
         ${list.map(l => { const st = stateOf(l), dl = daysLeft(l); return `<tr>
           <td><b>${esc(l.labName || "—")}</b><div class="small muted">${esc(l.ownerName || "")}</div></td>
           <td>${l.mobile ? `<a href="tel:${esc(l.mobile)}" style="color:inherit">${esc(l.mobile)}</a>` : "—"}<div class="small muted">${esc(l.email || "")}</div></td>
-          <td class="small">${esc(fmtD(tsMs(l.createdAt)))}<div class="muted">${l.lastSeen ? "Seen " + esc(fmtD(tsMs(l.lastSeen))) : "Not seen yet"}</div><div class="muted">${+l.reports || 0} reports</div>${(S.agents || []).find(x => x.id === l.agentId) ? `<div class="muted">Agent: ${esc((S.agents || []).find(x => x.id === l.agentId).name)}</div>` : ""}</td>
+          <td class="small">${esc(fmtD(tsMs(l.createdAt)))}<div class="muted">${l.lastSeen ? "Seen " + esc(fmtD(tsMs(l.lastSeen))) : "Not seen yet"}</div><div class="muted">${+l.reports || 0} reports</div>${(S.agents || []).find(x => x.id === agOf(l)) ? `<div class="muted">Agent: ${esc((S.agents || []).find(x => x.id === agOf(l)).name)}</div>` : (l.agentRef ? `<div class="muted">Ref: ${esc(l.agentRef)} (no agent matched)</div>` : "")}</td>
           <td class="small">${l.lic ? esc(fmtD(tsMs(l.lic.validUntil))) + (dl > 0 ? `<div class="muted">${dl} days left</div>` : "") : "—"}</td>
           <td>${pill(st)}</td>
           <td><div class="actions">
@@ -771,7 +771,7 @@ views.labs = {
     $$("[data-ag]").forEach(b => b.onclick = () => {
       const id = b.dataset.ag, u = S.users.find(x => x.id === id) || {}, A = S.agents || [];
       if (!A.length) { toast("Add an agent first (Agents page).", "warn"); return; }
-      modal(`<h2>Agent for ${esc(u.labName || "this lab")}</h2><p class="small muted">The agent earns commission on every sale to this lab.</p><label for="agSel">Agent<select id="agSel"><option value="">No agent</option>${A.map(x => `<option value="${esc(x.id)}"${u.agentId === x.id ? " selected" : ""}>${esc(x.name)} (${+x.percent || 0}%)</option>`).join("")}</select></label><div class="actions" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="agNo" type="button">Cancel</button><button class="btn" id="agYes" type="button">Save</button></div>`);
+      modal(`<h2>Agent for ${esc(u.labName || "this lab")}</h2><p class="small muted">The agent earns commission on every sale to this lab.</p><label for="agSel">Agent<select id="agSel"><option value="">No agent</option>${A.map(x => `<option value="${esc(x.id)}"${agOf(u) === x.id ? " selected" : ""}>${esc(x.name)} (${+x.percent || 0}%)</option>`).join("")}</select></label><div class="actions" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="agNo" type="button">Cancel</button><button class="btn" id="agYes" type="button">Save</button></div>`);
       $("#agNo").onclick = closeModal;
       $("#agYes").onclick = async () => { const v = $("#agSel").value; closeModal(); try { await S.db.doc("users/" + id).set({ agentId: v }, { merge: true }); toast("Agent saved"); } catch (e) { toast(errMsg(e), "err"); } };
     });
@@ -941,10 +941,11 @@ views.coupons = {
 };
 
 /* ---------------- agents / referral commission ---------------- */
+const agOf = u => { if (u.agentId) return u.agentId; if (u.agentId === "") return ""; const r = String(u.agentRef || "").replace(/\D/g, "").slice(-10); const a = r.length === 10 ? (S.agents || []).find(x => String(x.mobile || "") === r) : null; return a ? a.id : ""; };
 views.agents = {
   html() {
     const A = S.agents || [], SL = salesList();
-    const stat = a => { const ids = new Set(S.users.filter(u => u.agentId === a.id).map(u => u.id)), sales = SL.filter(s => s.uid && ids.has(s.uid)), tot = sales.reduce((x, s) => x + s.amt, 0), earn = Math.round(tot * (+a.percent || 0) / 100); return { labs: ids.size, tot, earn, paid: +a.paid || 0 }; };
+    const stat = a => { const ids = new Set(S.users.filter(u => agOf(u) === a.id).map(u => u.id)), sales = SL.filter(s => s.uid && ids.has(s.uid)), tot = sales.reduce((x, s) => x + s.amt, 0), earn = Math.round(tot * (+a.percent || 0) / 100); return { labs: ids.size, tot, earn, paid: +a.paid || 0 }; };
     return `<div class="top"><div><h1>Agents</h1><div class="sub">People who bring you labs, and the commission you owe them</div></div></div>
       <section class="card form" style="max-width:760px"><h2>Add agent</h2>
         <div class="row">

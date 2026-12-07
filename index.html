@@ -910,6 +910,7 @@ function renderBanner() {
   const notice = S.user && S.app.notice ? `<div class="banner" style="background:var(--accent-soft);color:var(--accent)">${esc(S.app.notice)}</div>` : "";
   let trial = "";
   if (!S.isAdmin && !S.isStaff && S.licState === "active" && isTrial() && S.status !== "loading") { const left = Math.max(1, Math.ceil((tsMs(S.license.validUntil) - nowMs()) / DAY)); trial = `<div class="banner trialbar"><span>🎁 <b>Free demo:</b> ${left} day${left === 1 ? "" : "s"} left. Subscribe now to keep using the software after the demo.</span><a class="btn sm" href="#activate">Subscribe</a></div>`; }
+  if (!S.isAdmin && !S.isStaff && S.licState === "active" && !isTrial() && S.license && S.license.validUntil && S.status !== "loading") { const dl = Math.ceil((tsMs(S.license.validUntil) - nowMs()) / DAY); if (dl <= 7) trial = `<div class="banner trialbar end"><span>⏰ <b>Your plan ends ${dl <= 1 ? "today or tomorrow" : "in " + dl + " days"}.</b> Renew now so your lab keeps working without a break. Your remaining days are kept.</span><a class="btn sm" href="#activate">Renew</a></div>`; }
   if (S.isStaff && msg === "TRIAL_ENDED") msg = "";
   if (msg === "TRIAL_ENDED") { msg = ""; trial = `<div class="banner trialbar end"><span>⏰ <b>Your ${TRIAL_DAYS}-day free demo has ended.</b> Your data is safe. Choose a plan to continue adding patients.</span><a class="btn sm" href="#activate">Subscribe now</a></div>`; }
   const off = isOffline() ? `<div class="banner offbar">📴 <b>You are offline.</b> You can keep working. Everything is saved on this device and uploads by itself when the internet returns. QR / online report links start working after that upload.</div>` : (S.syncing ? `<div class="banner instbar">🔄 Uploading your offline work…</div>` : "");
@@ -2495,7 +2496,7 @@ views.help = {
           <label for="h_sub">Subject<select id="h_sub">${["Question about the software", "Problem / error", "Plan, payment or activation", "New feature request", "Other"].map(x => `<option>${x}</option>`).join("")}</select></label>
           <input id="hp_help" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <label for="h_msg">Your message *<textarea id="h_msg" rows="5" maxlength="2900" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
-          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, "Namaste, mujhe " + (S.app.appName || "Aysoft") + " me help chahiye. Lab: " + (S.lab.name || S.profile.labName || "")) || "#")}">WhatsApp us</a>` : ""}</div>
+          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${S.app.supportEmail ? `<a class="btn ghost" href="mailto:${esc(S.app.supportEmail)}">Email us</a>` : ""}${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, "Namaste, mujhe " + (S.app.appName || "Aysoft") + " me help chahiye. Lab: " + (S.lab.name || S.profile.labName || "")) || "#")}">WhatsApp us</a>` : ""}</div>
         </section>
         <section class="card form"><h2>Check my connection</h2>
           <p class="small muted" style="margin:-6px 0 0">If saving is slow, fails, or old data comes back after saving, press this. It tests your internet, plan and saving, and shows what is wrong.</p>
@@ -3261,7 +3262,7 @@ const loginView = {
     const appName = S.app.appName || window.APP_NAME || "Aysoft";
     const ck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
     const sup = S.app.supportPhone || window.SUPPORT_PHONE;
-    const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}${S.app.supportHours ? `<br><span class="small">Support hours: ${esc(S.app.supportHours)}</span>` : ""}</div>` : "";
+    const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}${S.app.supportEmail ? `<br><span class="small">Email: ${esc(S.app.supportEmail)}</span>` : ""}${S.app.supportHours ? `<br><span class="small">Support hours: ${esc(S.app.supportHours)}</span>` : ""}</div>` : "";
     const brand = `<aside class="auth-brand">
         <div class="auth-logo"><div class="mk">${appLogo() ? `<img src="${appLogo()}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`}</div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
         <div class="auth-pitch">
@@ -3287,6 +3288,7 @@ const loginView = {
             <label for="sg_mobile">Mobile<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digit mobile number" required></label>
           </div>
           <input id="hp_site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+          <label for="sg_ref">Agent mobile / referral code (optional)<input id="sg_ref" maxlength="20" autocomplete="off" placeholder="Only if an agent told you about us"></label>
           <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
           <label for="sg_pass">Password (8+ characters, letters and numbers)${pw("sg_pass", "new-password")}</label>
           <label for="sg_agree" style="flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;font-weight:400"><input id="sg_agree" type="checkbox" required style="margin-top:3px"><span>I accept the <a href="terms.html" target="_blank" rel="noopener">Terms</a>, <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="dpa.html" target="_blank" rel="noopener">Data Processing Agreement</a>. I understand my lab is responsible for patient data and for the correctness of reports.</span></label>
@@ -3335,6 +3337,7 @@ const loginView = {
         if (pw0.length < 8 || !/[A-Za-z]/.test(pw0) || !/\d/.test(pw0)) { toast("Password must be at least 8 characters with letters and numbers.", "err"); return; }
         $("#sg_btn").disabled = true;
         const prof = { labName: $("#sg_lab").value.trim(), ownerName: $("#sg_owner").value.trim(), mobile: $("#sg_mobile").value.trim(), email: $("#sg_email").value.trim().toLowerCase() };
+        { const rf = ($("#sg_ref") ? $("#sg_ref").value : "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20); if (rf) prof.agentRef = rf; }
         try {
           const cred = await firebase.auth().createUserWithEmailAndPassword(prof.email, $("#sg_pass").value);
           await S.db.doc("users/" + cred.user.uid).set({ ...prof, consent: { terms: true, privacy: true, dpa: true, version: "2026-12" }, consentAt: firebase.firestore.FieldValue.serverTimestamp(), createdAt: firebase.firestore.FieldValue.serverTimestamp() });
@@ -3432,6 +3435,8 @@ views.activate = {
           <p class="small muted" style="margin:10px 0 0">${canPay ? "Pay safely by UPI, card, net banking or wallet. Paid days are added to your current plan." : `To buy, call <b>${esc(S.app.supportPhone || "the software provider")}</b> and enter the activation code you receive below.`}</p>`
         : `<p class="small muted" style="margin:0">To buy a plan, call <b>${esc(S.app.supportPhone || "the software provider")}</b>${S.app.priceText ? " (" + esc(S.app.priceText) + ")" : ""}. Then enter the activation code below.</p>`}
       </section>`;
+    const myPay = (S.payments || []).filter(p => p.paymentId);
+    const payHist = myPay.length ? `<section class="card" style="max-width:860px;margin-top:16px"><h2>My payments &amp; invoices</h2><div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Plan</th><th class="num">Amount</th><th>Payment ID</th><th>Status</th><th></th></tr></thead><tbody>${myPay.map((p, i) => `<tr><td>${esc(fmtDate(new Date(tsMs(p.createdAt) || Date.now()).toISOString()))}</td><td>${esc(planLabel(+p.days || 0))}${p.coupon ? ` <span class="small muted">(coupon ${esc(p.coupon)})</span>` : ""}</td><td class="num">₹${esc(p.amount)}</td><td class="small">${esc(p.paymentId)}</td><td>${p.status === "pending" ? "Activating" : "Paid"}</td><td><button class="btn ghost sm" data-inv="${i}" type="button">Print invoice</button></td></tr>`).join("")}</tbody></table></div></section>` : "";
     const end = licEnd();
     const daysLeft = end ? Math.ceil((new Date(end) - Date.now()) / DAY) : 0;
     const status = {
@@ -3451,9 +3456,16 @@ views.activate = {
         ${st === "admin" || st === "suspended" ? "" : `
         <label for="ac_code">Activation code<input id="ac_code" placeholder="LAB-XXXX-XXXX" autocomplete="off" style="font-family:var(--font-num);text-transform:uppercase;letter-spacing:.05em"></label>
         <div><button class="btn ${st === "none" ? "ghost" : ""}" id="ac_btn" type="button">Activate</button></div>`}
-      </section>${planHtml}`;
+      </section>${planHtml}${payHist}`;
   },
   bind() {
+    $$("[data-inv]").forEach(b => b.onclick = () => {
+      const p = (S.payments || []).filter(x => x.paymentId)[+b.dataset.inv]; if (!p) return;
+      const A = S.app || {}, biz = A.bizName || A.appName || "Aysoft", no = "INV-" + String(p.paymentId).slice(-8).toUpperCase();
+      const w = window.open("", "_blank"); if (!w) { toast("Allow pop-ups to print the invoice.", "warn"); return; }
+      w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(no)}</title><style>body{font:14px Arial;margin:30px;color:#111}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #bbb;padding:8px;text-align:left}.r{text-align:right}</style><div style="display:flex;justify-content:space-between"><div><h2 style="margin:0">${esc(biz)}</h2><small>${esc(A.bizAddress || "")}<br>${esc([A.supportPhone, A.supportEmail].filter(Boolean).join(" · "))}${A.gstin ? "<br>GSTIN: " + esc(A.gstin) : ""}</small></div><div class="r"><b>INVOICE</b><br>${esc(no)}<br><small>Date: ${esc(fmtDate(new Date(tsMs(p.createdAt) || Date.now()).toISOString()))}</small></div></div><p>Billed to: <b>${esc(p.labName || S.profile.labName || "")}</b><br>${esc(p.email || "")}</p><table><tr><th>Description</th><th class="r">Amount</th></tr><tr><td>${esc(S.app.appName || "Aysoft")} software plan, ${esc(planLabel(+p.days || 0))}${p.coupon ? " (coupon " + esc(p.coupon) + ")" : ""}</td><td class="r">₹${esc(p.amount)}</td></tr><tr><th>Total paid</th><th class="r">₹${esc(p.amount)}</th></tr></table><p><small>Payment ID: ${esc(p.paymentId)}. Computer generated invoice.</small></p><script>onload=function(){print()}<\/script>`);
+      w.document.close();
+    });
     $("#cp_apply") && ($("#cp_apply").onclick = () => { couponIn = $("#cp_in").value.trim().toUpperCase(); if (couponIn && !couponOf()) { toast("This coupon is not valid or has expired.", "err"); couponIn = ""; } else if (couponIn) toast("Coupon applied. Prices below are updated."); render(); });
     $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!String(S.app.razorpayKey || "").trim()) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "Aysoft"} ka ${planLabel(+p.days)} plan (₹${planPrice(p)}${couponOf() ? ", coupon " + couponOf().code : ""}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
     $("#ac_trial") && ($("#ac_trial").onclick = async () => {
