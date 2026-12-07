@@ -3382,6 +3382,9 @@ async function startTrial(user) {
   location.hash = S.lab.name ? "dashboard" : "settings";
   successPop({ title: "Your free demo has started 🎉", msg: `Use every feature free for ${TRIAL_DAYS} days (till ${fmtDate(new Date(until).toISOString())}). First fill in your lab name, address and logo in Lab Settings.`, actions: [{ label: "Fill lab details", primary: true, fn: () => { location.hash = "settings"; } }, { label: "Go to dashboard", fn: () => { location.hash = "dashboard"; } }] });
 }
+let couponIn = "";
+const couponOf = () => { const c = String(couponIn || "").trim().toUpperCase(); if (!c) return null; return (Array.isArray(S.app.coupons) ? S.app.coupons : []).find(k => k.code === c && !k.off && (!k.until || Date.parse(k.until + "T23:59:59") >= nowMs())) || null; };
+const planPrice = p => { const c = couponOf(); let v = +p.price; if (c) v = c.type === "flat" ? v - (+c.value || 0) : v - v * (+c.value || 0) / 100; return Math.max(1, Math.round(v)); };
 const appPlans = () => (Array.isArray(S.app.plans) ? S.app.plans : []).filter(p => +p.days > 0 && +p.price > 0).sort((a, b) => a.days - b.days);
 function loadRazorpay() {
   if (window.Razorpay) return Promise.resolve();
@@ -3394,7 +3397,7 @@ async function payPlan(plan, btn) {
   try { await loadRazorpay(); } catch (e) { if (btn) btn.disabled = false; toast(e.message, "err"); return; }
   const appName = S.app.appName || window.APP_NAME || "Aysoft", pr = S.profile || {};
   const rzp = new window.Razorpay({
-    key, amount: Math.round(+plan.price * 100), currency: "INR", name: appName, description: planLabel(+plan.days) + " plan",
+    key, amount: Math.round(planPrice(plan) * 100), currency: "INR", name: appName, description: planLabel(+plan.days) + " plan",
     prefill: { name: pr.ownerName || "", email: S.user.email || "", contact: pr.mobile || "" },
     notes: { uid: S.user.uid, days: String(plan.days), lab: pr.labName || S.lab.name || "" },
     theme: { color: "#10806e" },
@@ -3403,9 +3406,9 @@ async function payPlan(plan, btn) {
       if (btn) btn.disabled = false;
       const pid = r.razorpay_payment_id;
       try {
-        await S.db.doc("payments/" + pid).set({ uid: S.user.uid, email: S.user.email, labName: pr.labName || S.lab.name || "", mobile: pr.mobile || "", days: +plan.days, amount: +plan.price, paymentId: pid, status: "pending", createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        await S.db.doc("payments/" + pid).set({ uid: S.user.uid, email: S.user.email, labName: pr.labName || S.lab.name || "", mobile: pr.mobile || "", days: +plan.days, amount: planPrice(plan), listPrice: +plan.price, coupon: couponOf() ? couponOf().code : "", paymentId: pid, status: "pending", createdAt: firebase.firestore.FieldValue.serverTimestamp() });
       } catch (e) {}
-      successPop({ title: "Payment successful ✓", msg: `₹${plan.price} received for the ${planLabel(+plan.days)} plan.\nPayment ID: ${pid}\n\nYour plan will be activated shortly. Keep this payment ID for reference.`, actions: [{ label: "OK", primary: true }] });
+      successPop({ title: "Payment successful ✓", msg: `₹${planPrice(plan)} received for the ${planLabel(+plan.days)} plan.\nPayment ID: ${pid}\n\nYour plan will be activated shortly. Keep this payment ID for reference.`, actions: [{ label: "OK", primary: true }] });
     }
   });
   rzp.on("payment.failed", e => { if (btn) btn.disabled = false; toast("Payment failed: " + ((e.error && e.error.description) || "please try again"), "err"); });
@@ -3422,8 +3425,9 @@ views.activate = {
     const planHtml = st === "admin" || st === "suspended" ? "" : `
       <section class="card" style="max-width:860px;margin-top:16px"><h2>${st === "active" ? "Renew / extend your plan" : "Choose a plan"}</h2>
         ${pend.length ? `<div class="paynote">✓ Payment of ₹${esc(pend[0].amount)} received (ID ${esc(pend[0].paymentId)}). Your plan will be activated shortly.</div>` : ""}
+        ${plans.length && (S.app.coupons || []).length ? `<div class="row" style="align-items:flex-end;margin:4px 0 12px"><label for="cp_in" style="max-width:260px">Have a coupon code?<input id="cp_in" value="${esc(couponIn)}" placeholder="e.g. FIRST500" autocomplete="off" style="text-transform:uppercase"></label><button class="btn ghost sm" id="cp_apply" type="button" style="margin-bottom:2px">Apply</button>${couponOf() ? `<span class="small" style="color:var(--ok);margin-bottom:8px">✓ Coupon ${esc(couponOf().code)} applied</span>` : ""}</div>` : ""}
         ${plans.length ? `<div class="plangrid">${plans.map((p, i) => { const off = +p.mrp > +p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0; return `<div class="plancard${p === best ? " best" : ""}">${p === best ? `<span class="ptag">${p.popular ? "Most popular" : "Best value"}</span>` : ""}
-            <div class="pname">${esc(p.name || planLabel(+p.days))}</div><div class="pprice">₹${esc(p.price)}${off ? ` <s>₹${esc(p.mrp)}</s>` : ""}</div><div class="pper">₹${Math.round(p.price / (p.days / 30))} / month · ${esc(planLabel(+p.days))}${off ? ` · <b class="poff">${off}% off</b>` : ""}</div>${p.note ? `<div class="pnote">${esc(p.note)}</div>` : ""}
+            <div class="pname">${esc(p.name || planLabel(+p.days))}</div><div class="pprice">₹${esc(planPrice(p))}${couponOf() ? ` <s>₹${esc(p.price)}</s>` : off ? ` <s>₹${esc(p.mrp)}</s>` : ""}</div><div class="pper">₹${Math.round(planPrice(p) / (p.days / 30))} / month · ${esc(planLabel(+p.days))}${off ? ` · <b class="poff">${off}% off</b>` : ""}</div>${p.note ? `<div class="pnote">${esc(p.note)}</div>` : ""}
             <button class="btn wide" type="button" data-pay="${i}">${canPay ? "Subscribe & pay" : "Buy this plan"}</button></div>`; }).join("")}</div>
           <p class="small muted" style="margin:10px 0 0">${canPay ? "Pay safely by UPI, card, net banking or wallet. Paid days are added to your current plan." : `To buy, call <b>${esc(S.app.supportPhone || "the software provider")}</b> and enter the activation code you receive below.`}</p>`
         : `<p class="small muted" style="margin:0">To buy a plan, call <b>${esc(S.app.supportPhone || "the software provider")}</b>${S.app.priceText ? " (" + esc(S.app.priceText) + ")" : ""}. Then enter the activation code below.</p>`}
@@ -3450,7 +3454,8 @@ views.activate = {
       </section>${planHtml}`;
   },
   bind() {
-    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!String(S.app.razorpayKey || "").trim()) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "Aysoft"} ka ${planLabel(+p.days)} plan (₹${p.price}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
+    $("#cp_apply") && ($("#cp_apply").onclick = () => { couponIn = $("#cp_in").value.trim().toUpperCase(); if (couponIn && !couponOf()) { toast("This coupon is not valid or has expired.", "err"); couponIn = ""; } else if (couponIn) toast("Coupon applied. Prices below are updated."); render(); });
+    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!String(S.app.razorpayKey || "").trim()) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "Aysoft"} ka ${planLabel(+p.days)} plan (₹${planPrice(p)}${couponOf() ? ", coupon " + couponOf().code : ""}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
     $("#ac_trial") && ($("#ac_trial").onclick = async () => {
       $("#ac_trial").disabled = true;
       try { await startTrial(); }

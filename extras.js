@@ -753,6 +753,20 @@
     };
   })();
 
+
+  /* ================= usage numbers for the admin: last seen and reports registered ================= */
+  (function () {
+    const s0 = g.saveCaseWithRegNo;
+    if (typeof s0 === "function") g.saveCaseWithRegNo = async function (id, c) {
+      const isNew = !S.cases.some(x => x.id === id); const ok = await s0.apply(this, arguments);
+      try { if (ok && isNew && !S.isStaff && S.user && S.db) S.db.doc("users/" + S.user.uid).set({ reports: firebase.firestore.FieldValue.increment(1) }, { merge: true }).catch(() => {}); } catch (e) { }
+      return ok;
+    };
+    let last = 0;
+    setInterval(() => { try { if (S.isStaff || !S.user || !S.db || navigator.onLine === false || Date.now() - last < 6 * 3600e3) return; last = Date.now();
+      S.db.doc("users/" + S.user.uid).set({ lastSeen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => { last = 0; }); } catch (e) { } }, 8000);
+  })();
+
   /* quick search box above every long list (doctors, bookings, dues, staff, expenses, stock) */
   ["doctors", "bookings", "dues", "staff", "expenses", "stock", "summary"].forEach(name => {
     const v = views[name]; if (!v || !v.bind) return; const b0 = v.bind;
