@@ -1851,7 +1851,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFont("helvetica", "bold"); doc.setTextColor(20); doc.text("Remarks:", M, y + 2);
     doc.setFont("helvetica", "normal"); doc.text(lines, M, y + 6.5); y += 8 + lines.length * 4.2;
   }
-  { const o = { W, M, F: "helvetica", fs: 9, y: () => y, set: v => { y = v; }, room, limit: () => LIMIT }; drawSummaryPdf(doc, c, o); drawAdvicePdf(doc, c, o); }
+  { const o = { W, M, F: "helvetica", fs: 9, y: () => y, set: v => { y = v; }, room, limit: () => LIMIT }; drawSummaryPdf(doc, c, o); drawAdvicePdf(doc, c, o); drawReviewPdf(doc, L, o); }
   room(8);
   doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(40);
   doc.text("---------- End of report ----------", W / 2, y + 3, { align: "center" });
@@ -1965,7 +1965,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFont(F, "bold"); doc.text("Remarks:", M, y);
     doc.setFont(F, "normal"); doc.text(lines, M, y + 5); y += 7 + lines.length * 4.6;
   }
-  { const o = { W, M, F, fs: 10, y: () => y, set: v => { y = v; }, room, limit: () => H - BOT }; drawSummaryPdf(doc, c, o); drawAdvicePdf(doc, c, o); }
+  { const o = { W, M, F, fs: 10, y: () => y, set: v => { y = v; }, room, limit: () => H - BOT }; drawSummaryPdf(doc, c, o); drawAdvicePdf(doc, c, o); drawReviewPdf(doc, L, o); }
   room(8);
   doc.setFont(F, "italic"); doc.setFontSize(9.5); doc.setTextColor(60);
   doc.text("*** End of Report ***", W / 2, y + 3, { align: "center" });
@@ -2035,6 +2035,19 @@ function drawAdvicePdf(doc, c, o) {
   });
   o.room(12); y = o.y(); doc.setFont(F, "italic"); doc.setFontSize(fs - 1); doc.setTextColor(90);
   const dl = doc.splitTextToSize(window.ADVICE_DISCLAIMER, wid); doc.text(dl, o.M, y + 2); y += dl.length * (fs * 0.42) + 3; doc.setTextColor(20); o.set(y);
+}
+
+/* ---------------- "review us on Google" QR at the end of the report ---------------- */
+function drawReviewPdf(doc, L, o) {
+  const u = String((L && L.reviewUrl) || "").trim(); if (!/^https:\/\//i.test(u) || !window.makeQR) return;
+  let qr = null; try { qr = window.makeQR(u); } catch (e) { } if (!qr) return;
+  o.room(30); const y = o.y() + 4, W = o.W, M = o.M, F = o.F, sz = 20, x0 = W - M - sz;
+  doc.setDrawColor(200); doc.setLineWidth(0.25); doc.roundedRect(M, y, W - 2 * M, sz + 6, 2, 2);
+  doc.setFont(F, "bold"); doc.setFontSize(o.fs + 1.5); doc.setTextColor(20); doc.text("Happy with our service?", M + 4, y + 9);
+  doc.setFont(F, "normal"); doc.setFontSize(o.fs); doc.setTextColor(70); doc.text(doc.splitTextToSize("Scan the QR code and review us on Google. It helps other patients find a trusted lab. Thank you!", x0 - M - 12), M + 4, y + 14.5);
+  const q = sz / qr.n, qx = x0 - 2, qy = y + 3; doc.setFillColor(0, 0, 0);
+  for (let r = 0; r < qr.n; r++) for (let k = 0; k < qr.n; k++) if (qr.isDark(r, k)) doc.rect(qx + k * q, qy + r * q, q + 0.02, q + 0.02, "F");
+  doc.setTextColor(20); o.set(y + sz + 8);
 }
 
 /* ---------------- sample labels (stickers) ---------------- */
@@ -2742,7 +2755,7 @@ views.stock = {
 /* ---------------- online report (opened by scanning the QR code) ---------------- */
 const reportUrl = id => location.origin + location.pathname.replace(/[^/]*$/, "") + "?r=" + id;
 const newToken = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join(""); };
-const PUB_KEYS = ["services","timings","homeCollection","watermark","name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept"];
+const PUB_KEYS = ["services","timings","homeCollection","watermark","name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","reviewUrl","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept"];
 
 // Asks for the patient's 10 digit mobile number when it is missing, and saves it on the record.
 function ensureMobileFor(c) {
@@ -2951,6 +2964,7 @@ views.settings = {
         </div>
         <p class="small muted" style="margin:0">Sign on white paper with a dark pen, take a photo, crop it close and upload.</p>
         ${f("footer", "Footer note on reports (leave empty for the standard note)", "Note: Pathological Test have technical limitations. For any disparity repeated examination are required.")}
+        ${f("reviewUrl", "Google review link (optional). A \"Review us on Google\" QR code is printed at the end of every report", "https://g.page/r/your-lab/review")}
         <h2 style="margin-top:8px">Logo</h2>
         <div class="logo-row">
           <div class="logo-box" id="logoBox">${labLogo(L) ? `<img src="${labLogo(L)}" alt="Logo">` : "No logo"}</div>
@@ -3023,12 +3037,13 @@ views.settings = {
       }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
       rd.readAsDataURL(f);
     };
-    const formLab = () => { const x = { ...S.lab }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.homeCollection = $("#s_home").checked; x.watermark = $("#s_wm").checked; x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.sigPath = sigDraft.sigPath; x.sigTech = sigDraft.sigTech; x.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; x.badge24 = $("#s_badge").checked; x.newPagePerDept = $("#s_newPage").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
+    const formLab = () => { const x = { ...S.lab }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings","reviewUrl"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.homeCollection = $("#s_home").checked; x.watermark = $("#s_wm").checked; x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.sigPath = sigDraft.sigPath; x.sigTech = sigDraft.sigTech; x.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; x.badge24 = $("#s_badge").checked; x.newPagePerDept = $("#s_newPage").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
     $("#s_prevLH").onclick = () => makeReportPDF(sampleCase(), true, formLab());
     $("#s_prevPlain").onclick = () => makeReportPDF(sampleCase(), false, formLab());
     $("#s_save").onclick = async () => {
-      const keys = ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings"];
+      const keys = ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings","reviewUrl"];
       const L = {}; keys.forEach(k => L[k] = $("#s_" + k).value.trim());
+      if (L.reviewUrl && !/^https:\/\/[^\s]+\.[^\s]+$/i.test(L.reviewUrl)) { toast("The Google review link must start with https:// . Copy it from Google Business Profile > Get more reviews.", "err"); return; }
       L.homeCollection = $("#s_home").checked; L.watermark = $("#s_wm").checked;
       L.letterhead = ($("input[name=pm]:checked") || {}).value !== "plain";
       L.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon";
