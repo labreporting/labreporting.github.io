@@ -33,6 +33,7 @@ h2{font-size:18px;margin:26px 0 6px;color:#0b6e78}p,li{margin:6px 0}ul{padding-l
     biz.innerHTML = A.bizAddress ? esc(A.bizAddress) + "<br>" : "";
     ph.innerHTML = phone ? "Phone / WhatsApp: <a href='tel:" + esc(phone) + "'>" + esc(phone) + "</a>" : "";
     em.innerHTML = A.supportEmail ? "Email: <a href='mailto:" + esc(A.supportEmail) + "'>" + esc(A.supportEmail) + "</a>" : "";
+    if (A.supportHours) em.innerHTML += (em.innerHTML ? "<br>" : "") + "Support hours: " + esc(A.supportHours);
     if (!A.bizAddress && !phone && !A.supportEmail) biz.textContent = "Please contact the software provider through the website.";
   }
   fill({});

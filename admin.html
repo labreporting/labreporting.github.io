@@ -973,6 +973,7 @@ views.settings = {
           <label for="a_phone">Support / sales mobile<input id="a_phone" value="${esc(A.supportPhone || "")}" placeholder="e.g. 9876543210"></label>
           <label for="a_price">Price shown to customers<input id="a_price" value="${esc(A.priceText || "")}" placeholder="e.g. ₹2999 / year"></label>
         </div>
+        <label for="a_hours">Support hours (shown on the login page, Help page and policies)<input id="a_hours" maxlength="80" value="${esc(A.supportHours || "")}" placeholder="e.g. Mon–Sat, 10 am – 7 pm (Sunday closed)"></label>
         <div class="row">
           <label for="a_biz">Business / company name (shown in policies)<input id="a_biz" value="${esc(A.bizName || "")}" placeholder="e.g. Kumar Software Solutions"></label>
           <label for="a_mail">Support email (shown in policies)<input id="a_mail" type="email" value="${esc(A.supportEmail || "")}" placeholder="support@example.com"></label>
@@ -1025,7 +1026,7 @@ views.settings = {
       rd.readAsDataURL(f);
     };
     $("#a_save").onclick = async () => {
-      const d = { appLogo: safeImg(logoDraft), appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), gaId: $("#a_ga").value.trim().toUpperCase(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
+      const d = { appLogo: safeImg(logoDraft), appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), supportHours: $("#a_hours").value.trim(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), gaId: $("#a_ga").value.trim().toUpperCase(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
       try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; toast("Settings saved"); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
   }

@@ -739,6 +739,20 @@
     };
   })();
 
+
+  /* ================= Help page: what works without internet ================= */
+  (function () {
+    const h0 = views.help && views.help.html; if (!h0) return;
+    views.help.html = function () {
+      const base = h0.apply(this, arguments);
+      return base + `<section class="card" style="margin-top:16px"><h2>Working without internet</h2>
+        <p class="small muted" style="margin:-6px 0 8px">Open the website once with internet and it stays ready on this device. After that, a short break in the internet does not stop your work.</p>
+        <div class="grid2"><div><b>Works offline</b><ul class="small" style="margin:6px 0 0;padding-left:18px"><li>Register patients and bill them</li><li>Enter results and make the report PDF</li><li>Search patients, tests and old reports</li><li>Stock, expenses, dues and summaries of data already on this device</li></ul></div>
+        <div><b>Needs internet</b><ul class="small" style="margin:6px 0 0;padding-left:18px"><li>The first login and plan checks</li><li>Sending WhatsApp, QR online reports and the patient portal</li><li>Uploading your work to the server (it uploads by itself when internet returns)</li><li>Buying or activating a plan</li></ul></div></div>
+        <p class="small muted" style="margin:10px 0 0">Tip: keep this device's date and time correct, and connect to the internet at least once a day so your work is saved on the server.</p></section>`;
+    };
+  })();
+
   /* quick search box above every long list (doctors, bookings, dues, staff, expenses, stock) */
   ["doctors", "bookings", "dues", "staff", "expenses", "stock", "summary"].forEach(name => {
     const v = views[name]; if (!v || !v.bind) return; const b0 = v.bind;

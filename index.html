@@ -2476,7 +2476,7 @@ views.staff = {
 views.help = {
   html() {
     const sup = S.app.supportPhone, T = S.tickets || [];
-    return `<div class="top"><div><h1>Help &amp; Support</h1><div class="sub">Send your question to the software team. We reply here.</div></div></div>
+    return `<div class="top"><div><h1>Help &amp; Support</h1><div class="sub">Send your question to the software team. We reply here.${S.app.supportHours ? ` <b>Support hours: ${esc(S.app.supportHours)}.</b>` : ""}</div></div></div>
       <div class="grid2">
         <section class="card form"><h2>Send a message</h2>
           <label for="h_sub">Subject<select id="h_sub">${["Question about the software", "Problem / error", "Plan, payment or activation", "New feature request", "Other"].map(x => `<option>${x}</option>`).join("")}</select></label>
@@ -3246,7 +3246,7 @@ const loginView = {
     const appName = S.app.appName || window.APP_NAME || "Aysoft";
     const ck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
     const sup = S.app.supportPhone || window.SUPPORT_PHONE;
-    const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}</div>` : "";
+    const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}${S.app.supportHours ? `<br><span class="small">Support hours: ${esc(S.app.supportHours)}</span>` : ""}</div>` : "";
     const brand = `<aside class="auth-brand">
         <div class="auth-logo"><div class="mk">${appLogo() ? `<img src="${appLogo()}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`}</div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
         <div class="auth-pitch">
