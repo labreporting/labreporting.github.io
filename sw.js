@@ -1,5 +1,5 @@
 // Offline-capable service worker: the website opens and works without internet.
-const V = "lab-v43";
+const V = "lab-v44";
 const CORE = ["./", "404.html", "index.html", "default-tests.js", "legacy-defaults.js", "features.js", "extras.js", "modal-guard.js", "advice.js", "logo.js", "codes.js", "firebase-config.js", "manifest.webmanifest", "dpa.html", "favicon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const LIBS = [
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
@@ -13,7 +13,7 @@ const HOSTS = ["www.gstatic.com", "cdnjs.cloudflare.com", "fonts.googleapis.com"
 self.addEventListener("install", e => {
   e.waitUntil((async () => {
     const c = await caches.open(V);
-    await Promise.all(CORE.map(u => c.add(u).catch(() => {})));
+    await Promise.all(CORE.map(u => fetch(new Request(u, { cache: "reload" })).then(r => { if (r.ok) return c.put(u, r); }).catch(() => {})));
     await Promise.all(LIBS.map(u => fetch(u, { mode: "no-cors" }).then(r => c.put(u, r)).catch(() => {})));
     self.skipWaiting();
   })());
@@ -23,22 +23,21 @@ self.addEventListener("activate", e => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 
+// Speed first: a file we already have on this device is shown at once and refreshed in the background.
+// (Waiting for the network made the app very slow when mobile data is on but the internet does not answer.)
+// Every new version of the app has a new cache name (V above), so updated files are fetched fresh on install.
+const timed = (r, ms, opt) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms); return fetch(r, Object.assign({}, opt || {}, { signal: ac.signal })).finally(() => clearTimeout(t)); };
 self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
-  if (r.method !== "GET") return;
+  if (r.method !== "GET" || r.cache === "no-store" || u.pathname.endsWith("/sw.js")) return;   // the clock check (no-store) and the worker file itself always go to the network
   const same = u.origin === location.origin;
   if (!same && !HOSTS.includes(u.hostname)) return;          // Firestore / Auth calls are handled by Firebase itself
   e.respondWith((async () => {
     const c = await caches.open(V);
-    try {
-      const res = await fetch(r, same ? { cache: "no-cache" } : undefined);   // always check for the newest copy of our own files
-      if (res && (res.ok || res.type === "opaque")) c.put(r, res.clone()).catch(() => {});
-      return res;
-    } catch (err) {
-      const hit = await c.match(r, { ignoreSearch: true });
-      if (hit) return hit;
-      if (r.mode === "navigate") { const i = await c.match("index.html", { ignoreSearch: true }) || await c.match("./"); if (i) return i; }
-      return new Response("Offline", { status: 503 });
-    }
+    let hit = await c.match(r, { ignoreSearch: true });
+    if (!hit && r.mode === "navigate") hit = await c.match("index.html", { ignoreSearch: true }) || await c.match("./");
+    const refresh = timed(r, 8000, same ? { cache: "no-cache" } : undefined).then(res => { if (res && (res.ok || res.type === "opaque")) c.put(r, res.clone()).catch(() => {}); return res; });
+    if (hit) { e.waitUntil(refresh.catch(() => {})); return hit; }
+    try { return await refresh; } catch (err) { return new Response("Offline", { status: 503 }); }
   })());
 });
