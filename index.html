@@ -2270,6 +2270,7 @@ views.test = {
         <label for="t_note">Interpretation / note printed below this test (optional)<textarea id="t_note" placeholder="e.g. HbA1c reflects average blood sugar of the last 2-3 months.">${esc(tw.note || "")}</textarea></label>
         <div class="actions" style="margin-top:8px">
           <button class="btn" id="t_save" type="button">Save test</button>
+          ${isNew || !(window.DEFAULT_TESTS || []).some(d => d.id === tw.id) ? "" : `<button class="btn ghost" id="t_std" type="button" title="Replace the parameters and normal ranges of this test with the latest standard ones. Your rate is kept.">Update this test to standard</button>`}
           ${isNew ? "" : `<button class="btn danger" id="t_del" type="button">Delete test</button>`}
         </div>
       </section>`;
@@ -2320,6 +2321,12 @@ views.test = {
       if (!isNew0) { t.custom = true; t.std = window.STD_TESTS_VER || 0; }   // edited by the lab: from now on it stays exactly as the lab set it
       if (await put("tests/" + tw.id, t)) { dirty = false; toast("Test saved"); location.hash = "tests"; }
     };
+    $("#t_std") && ($("#t_std").onclick = async () => {
+      const d = (window.DEFAULT_TESTS || []).find(x => x.id === tw.id), cur = S.tests.find(x => x.id === tw.id); if (!d || !cur) return;
+      if (!(await confirmBox(`This test will get the latest standard parameters, units and normal ranges. Your changes in this test will be replaced.\n\nYour rate (₹${cur.price || 0}) and code stay the same.`, "Update this test", { title: "Update this test to standard?" }))) return;
+      const { id, ...rest } = d; const nt = clean({ ...rest, price: cur.price ?? rest.price, code: cur.code || rest.code, std: window.STD_TESTS_VER || 0 });
+      try { await waitSave(S.db.doc(lp("tests/" + tw.id)).set(nt)); dirty = false; toast("Test updated to the standard version"); location.hash = "tests"; } catch (e) { toast(errMsg(e), "err"); }
+    });
     $("#t_del") && ($("#t_del").onclick = async () => {
       if (!(await confirmBox(`Delete the test “${tw.name}”? Old patient reports keep their results.`))) return;
       if (await del("tests/" + tw.id)) { dirty = false; toast("Test deleted"); location.hash = "tests"; }
