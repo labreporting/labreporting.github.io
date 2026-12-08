@@ -930,7 +930,7 @@ function renderBanner() {
 }
 function onData() {
   const r = cur();
-  if (dirty && ["register", "case", "test", "package", "settings", "activate", "doctors", "expenses", "stock"].includes(r.name)) { renderBanner(); return; }
+  if (dirty && ["register", "case", "test", "package", "settings", "activate", "doctors", "expenses", "stock", "bookings", "staff", "help"].includes(r.name)) { renderBanner(); return; }
   if (r.name === "cases" && $("#caseRows")) { renderCaseRows(); renderBanner(); return; }
   if (r.name === "summary") { renderBanner(); return; }
   render();
@@ -1416,7 +1416,7 @@ views.case = {
         if (odd.length) warn.push("Please re-check. These values are very far from normal (maybe a typing mistake, like a missing decimal point):\n" + odd.slice(0, 6).join("\n"));
         const crit = window.critList ? critList(cw) : [];
         if (crit.length) warn.push("🚨 CRITICAL values (inform the doctor / patient at once):\n" + crit.map(x => x.name + " " + x.value + " " + x.unit + (x.f === "L" ? " (very low)" : " (very high)")).join("\n"));
-        if (!(S.lab && S.lab.pathologist)) warn.push("Pathologist name is not set (Settings > Signatures). It will be missing on the report.");
+        if (!(S.lab && S.lab.pathologist) && !S.pathWarned) { S.pathWarned = true; toast("Pathologist name is not set (Settings > Signatures), so it will be missing on the report.", "warn"); }   // a small message once, not a popup every time
         if (warn.length && !(await confirmBox(warn.join("\n\n") + "\n\nMark the report ready anyway?", "Mark ready"))) return;
       }
       if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase()) {
