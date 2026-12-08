@@ -535,10 +535,41 @@
         b.onclick = () => {
           const L = S.lab || {}, by = {};
           S.tests.forEach(t => { (by[t.category || "Other"] = by[t.category || "Other"] || []).push(t); });
-          const pk = (S.packages || []);
-          const body = Object.keys(by).sort().map(c => `<h2>${esc2(c)}</h2><table>${by[c].slice().sort((x, y) => String(x.name).localeCompare(String(y.name))).map(t => `<tr><td>${esc2(t.name)}${t.code ? ` <small>(${esc2(t.code)})</small>` : ""}</td><td class="r">₹${(+t.price || 0).toLocaleString("en-IN")}</td></tr>`).join("")}</table>`).join("")
-            + (pk.length ? `<h2>Health packages</h2><table>${pk.map(k => `<tr><td>${esc2(k.name)}<br><small>${esc2((k.testIds || []).map(id => (S.tests.find(t => t.id === id) || {}).name).filter(Boolean).join(", "))}</small></td><td class="r">₹${(+k.price || 0).toLocaleString("en-IN")}</td></tr>`).join("")}</table>` : "");
-          const html = `<!doctype html><html><head><meta charset="utf-8"><title>Rate list</title><style>body{font:14px Arial,sans-serif;margin:24px;color:#111}h1{margin:0;font-size:22px}p{margin:2px 0 14px;color:#555}h2{font-size:14px;background:#eef3f3;padding:5px 8px;margin:16px 0 0}table{width:100%;border-collapse:collapse}td{padding:5px 8px;border-bottom:1px solid #ddd}td.r{text-align:right;white-space:nowrap;font-weight:bold}small{color:#666}@media print{h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body><h1>${esc2(L.name || "Rate list")}</h1><p>${esc2([L.address, L.phone].filter(Boolean).join(" · "))}<br>Test rate list · ${esc2(fmtDate(today()))}</p>${body}<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`;
+          const pk = (S.packages || []), inr = n => "₹" + (+n || 0).toLocaleString("en-IN");
+          const acc = (S.app && /^#[0-9a-f]{6}$/i.test(S.app.themeColor || "") ? S.app.themeColor : "#0b6e78");
+          const logo = (typeof labLogo === "function" ? labLogo(L) : "") || "";
+          let n = 0;
+          const sec = Object.keys(by).sort().map(c => `<section class="cat"><h2>${esc2(c)}<span>${by[c].length} tests</span></h2><table>${by[c].slice().sort((x, y) => String(x.name).localeCompare(String(y.name))).map(t => `<tr><td class="n">${++n}</td><td>${esc2(t.name)}${t.code ? ` <small>${esc2(t.code)}</small>` : ""}</td><td class="r">${inr(t.price)}</td></tr>`).join("")}</table></section>`).join("");
+          const pkh = pk.length ? `<section class="pk"><h2>Health packages<span>${pk.length} packages</span></h2>${pk.map(k => { const names = (k.testIds || []).map(id => (S.tests.find(t => t.id === id) || {}).name).filter(Boolean); return `<div class="pkr"><div><b>${esc2(k.name)}</b>${names.length ? `<small>Includes ${names.length} tests: ${esc2(names.join(", "))}</small>` : ""}</div><div class="r">${inr(k.price)}</div></div>`; }).join("")}</section>` : "";
+          const foot = [L.homeCollection !== false ? "Home collection available" : "", L.timings ? "Timing: " + L.timings : "", L.phone ? "Call: " + L.phone : ""].filter(Boolean).join("  |  ");
+          const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc2(L.name || "Lab")} - Test rate list</title><style>
+@page{size:A4;margin:12mm}*{box-sizing:border-box}
+body{font:13px/1.45 "Segoe UI",Arial,sans-serif;margin:0;padding:22px 26px 60px;color:#14262a;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hd{display:flex;align-items:center;gap:16px;padding-bottom:12px;border-bottom:3px solid ${acc}}
+.hd img{height:64px;width:64px;object-fit:contain}.hd h1{margin:0;font-size:25px;letter-spacing:.2px;color:${acc};text-transform:uppercase}
+.hd p{margin:3px 0 0;color:#4a5b60;font-size:12.5px}
+.bar{display:flex;justify-content:space-between;align-items:center;background:${acc};color:#fff;margin:14px 0 6px;padding:9px 14px;border-radius:6px;font-weight:700;letter-spacing:.08em}
+.bar span{font-weight:500;letter-spacing:0;font-size:12.5px}
+.cols{column-count:2;column-gap:22px}.cat,.pk{break-inside:avoid;margin:0 0 14px}
+h2{display:flex;justify-content:space-between;align-items:baseline;margin:0;padding:6px 10px;font-size:13px;color:${acc};background:${acc}18;border-left:4px solid ${acc};border-radius:3px}
+h2 span{font-size:11px;font-weight:500;color:#5a6b70}
+table{width:100%;border-collapse:collapse}td{padding:4px 8px;border-bottom:1px solid #e3ebec;vertical-align:top}
+td.n{width:26px;color:#8a999d;font-size:11px}td.r,.r{text-align:right;white-space:nowrap;font-weight:700}small{color:#7a8a8e;font-size:10.5px;font-weight:400}
+tr:nth-child(even) td{background:#f7fafa}
+.pk{column-span:all;margin-bottom:16px}.pkr{display:flex;justify-content:space-between;gap:14px;padding:7px 10px;border-bottom:1px solid #e3ebec}.pkr small{display:block;margin-top:2px}
+.note{margin-top:14px;font-size:11px;color:#6a7a7e;border-top:1px dashed #cdd9db;padding-top:8px}
+.ft{position:fixed;left:0;right:0;bottom:0;padding:8px 26px;font-size:11.5px;text-align:center;color:#fff;background:${acc}}
+.pr{position:fixed;top:12px;right:14px}.pr button{background:${acc};color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
+@media print{.pr{display:none}body{padding:0 0 40px}}
+@media (max-width:640px){.cols{column-count:1}.hd h1{font-size:19px}}
+</style></head><body>
+<div class="pr"><button onclick="window.print()">Print</button></div>
+<div class="hd">${logo ? `<img src="${esc2(logo)}" alt="">` : ""}<div><h1>${esc2(L.name || "Rate list")}</h1><p>${esc2([L.tagline, L.address].filter(Boolean).join(" · "))}${L.phone ? `<br>Phone: ${esc2(L.phone)}` : ""}${L.email ? ` · ${esc2(L.email)}` : ""}</p></div></div>
+<div class="bar">TEST RATE LIST<span>As on ${esc2(fmtDate(today()))}</span></div>
+${pkh}<div class="cols">${sec}</div>
+<div class="note">All rates are in Indian Rupees (₹). Rates may change without prior notice. Please ask the lab for the latest rates and for report timings.</div>
+${foot ? `<div class="ft">${esc2(foot)}</div>` : ""}
+</body></html>`;
           const url = URL.createObjectURL(new Blob([html], { type: "text/html" })); const w = window.open(url, "_blank"); if (!w) toast("Please allow pop-ups to print the rate list.", "err");
         };
         act.insertBefore(b, act.firstChild);
