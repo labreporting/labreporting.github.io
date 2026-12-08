@@ -795,6 +795,7 @@ views.control = {
           ${sw("c_mt", M.on, "Close the website for labs", "Labs see your message and cannot work. You (admin) can still log in.")}
           <label for="c_mtm">Message<textarea id="c_mtm" rows="2" placeholder="We are updating the software. Back in 30 minutes.">${esc(M.msg || "")}</textarea></label></section>
         <section class="card form"><h2>New labs</h2>
+          ${sw("c_signup", A.signupOn !== false, "Allow new sign-ups", "Off: nobody can create a new account (existing labs keep working). Use this if you want to onboard labs only by yourself.")}
           ${sw("c_demo", A.demoOn !== false, "Free 3-day demo", "On: new labs get the demo. Off: new labs must buy a plan first.")}
         </section>
         <section class="card form"><h2>Login page</h2>
@@ -813,7 +814,7 @@ views.control = {
     $("#c_colr").onclick = () => { reset = true; $("#c_col").value = "#0b6e78"; S.dirty = true; };
     $("#c_save").onclick = async () => {
       const features = {}; window.FEATURES.forEach(f => { features[f.k] = $("#f_" + f.k).checked; });
-      const d = { features, maintenance: { on: $("#c_mt").checked, msg: $("#c_mtm").value.trim() }, demoOn: $("#c_demo").checked, loginTitle: $("#c_lt").value.trim(), loginSub: $("#c_ls").value.trim(), themeColor: reset || $("#c_col").value === "#0b6e78" ? "" : $("#c_col").value };
+      const d = { features, maintenance: { on: $("#c_mt").checked, msg: $("#c_mtm").value.trim() }, demoOn: $("#c_demo").checked, signupOn: $("#c_signup").checked, loginTitle: $("#c_lt").value.trim(), loginSub: $("#c_ls").value.trim(), themeColor: reset || $("#c_col").value === "#0b6e78" ? "" : $("#c_col").value };
       if (d.gaId && !/^G-[A-Z0-9]{6,}$/.test(d.gaId)) { toast("Analytics ID should look like G-XXXXXXXXXX", "err"); return; }
       try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; successPop({ title: "Website updated ✓", msg: "The changes are live for all labs now." + (d.maintenance.on ? "\n\nMaintenance mode is ON: labs cannot work until you switch it off." : ""), actions: [{ label: "OK", primary: true }] }); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
@@ -1207,5 +1208,6 @@ render();
   });
 })();
 </script>
+<script src="modal-guard.js"></script>
 </body>
 </html>

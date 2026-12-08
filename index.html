@@ -3288,7 +3288,8 @@ const loginView = {
       </aside>`;
     const pw = (id, ac) => `<div class="pw"><input id="${id}" type="password" autocomplete="${ac}" required minlength="6"><button type="button" data-pw="${id}" aria-label="Show password">Show</button></div>`;
     const demo = loginMode === "demo";
-    if (loginMode === "signup" || demo) return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
+    if (S.app.signupOn === false && (loginMode === "signup" || loginMode === "demo")) loginMode = "login";
+    if (loginMode === "signup" || loginMode === "demo") return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
         ${demo ? `<div class="demo-tag">FREE DEMO · ${TRIAL_DAYS} DAYS</div><h1>Start your free demo</h1><div class="sub">Create your lab account. All features are free for ${TRIAL_DAYS} days, then choose a plan.</div>` : `<h1>Create your lab account</h1><div class="sub">After signing up, start the free demo or enter your activation code.</div>`}
         <form class="form" id="signForm">
           <label for="sg_lab">Lab name<input id="sg_lab" required placeholder="e.g. Lakshmi Pathology Centre"></label>
@@ -3316,9 +3317,9 @@ const loginView = {
           <button class="btn wide" type="submit" id="lg_btn">Log in</button>
         </form>
         <div class="auth-or"><span>or</span></div>
-        ${S.app.demoOn === false ? "" : `<button class="btn demo wide" type="button" id="toDemo"><b>Start 3-day free demo</b><small>No payment needed. Try every feature for ${TRIAL_DAYS} days.</small></button>`}
+        ${S.app.demoOn === false || S.app.signupOn === false ? "" : `<button class="btn demo wide" type="button" id="toDemo"><b>Start 3-day free demo</b><small>No payment needed. Try every feature for ${TRIAL_DAYS} days.</small></button>`}
         ${(() => { let pl = []; try { pl = appPlans(); } catch (e) {} if (!pl.length) return ""; const m = Math.min(...pl.map(p => p.price / (p.days / 30))); return `<p class="small muted" style="text-align:center;margin:12px 0 0">Plans start at just <b>₹${Math.round(m)}/month</b> after the demo</p>`; })()}
-        <div class="auth-alt">New lab? <a href="#" id="toSignup">Create an account</a></div>${help}
+        ${S.app.signupOn === false ? `<div class="auth-alt">New accounts are closed right now. Please call the software provider.</div>` : `<div class="auth-alt">New lab? <a href="#" id="toSignup">Create an account</a></div>`}${help}
         <div class="auth-help legal"><a href="home.html">About</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="refund.html" target="_blank" rel="noopener">Refund</a> · <a href="dpa.html" target="_blank" rel="noopener">Data Agreement</a></div>
       </div></section></div>`;
   },
@@ -3638,6 +3639,7 @@ function applyTheme() {
 document.addEventListener("click", e => { const b = e.target && e.target.closest && e.target.closest("#themeBtn"); if (!b) return; let v = "auto"; try { v = localStorage.getItem("theme") || "auto"; } catch (x) { } const nx = v === "auto" ? "dark" : v === "dark" ? "light" : "auto"; try { localStorage.setItem("theme", nx); } catch (x) { } applyTheme(); toast("Theme: " + (nx === "auto" ? "same as device" : nx)); });
 applyTheme();
 </script>
+<script src="modal-guard.js"></script>
 <script src="extras.js"></script>
 </body>
 </html>

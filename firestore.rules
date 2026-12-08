@@ -104,7 +104,11 @@ service cloud.firestore {
 
     // Lab profile filled at sign-up.
     match /users/{uid} {
-      allow read, create, update: if signedIn() && request.auth.uid == uid;
+      allow read, update: if signedIn() && request.auth.uid == uid;
+      // The software owner can close new sign-ups from the admin panel (Website Control).
+      allow create: if signedIn() && request.auth.uid == uid
+        && (!exists(/databases/$(database)/documents/app/settings)
+            || get(/databases/$(database)/documents/app/settings).data.get('signupOn', true) != false);
     }
 
     // Plan of each lab.

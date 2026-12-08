@@ -883,6 +883,7 @@
       if (e.target.closest("#pmOut")) { close(); const lb = document.getElementById("logoutBtn"); if (lb) lb.click(); }
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+    const gq = document.getElementById("gq"); if (gq && !gq.dataset.full) { gq.dataset.full = gq.placeholder; const fit = () => { gq.placeholder = innerWidth <= 600 ? "Search patient…" : gq.dataset.full; }; fit(); addEventListener("resize", fit); }
   })();
 
   if (typeof render === "function" && (PORTAL || S.user)) { try { render(); } catch (e) {} }
