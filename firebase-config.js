@@ -15,5 +15,5 @@ window.FIREBASE_CONFIG = {
 window.ADMIN_EMAILS = ["nikhilchaudhari807@gmail.com"];
 
 // Name shown on the login page, and an optional support number for customers (e.g. "98xxxxxxxx").
-window.APP_NAME = "Aysoft";
+window.APP_NAME = "PathoSaathi";
 window.SUPPORT_PHONE = "";

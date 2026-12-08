@@ -1,6 +1,6 @@
 {
-  "name": "Aysoft Pathology Lab",
-  "short_name": "Aysoft",
+  "name": "PathoSaathi Pathology Lab",
+  "short_name": "PathoSaathi",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f1f5f6",
