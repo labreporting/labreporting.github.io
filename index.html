@@ -513,11 +513,12 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const r2 = n => Math.round((+n || 0) * 100) / 100;
 const inr = n => "₹" + r2(n).toLocaleString("en-IN", {maximumFractionDigits:2});
 const rsPdf = n => "Rs. " + r2(n).toLocaleString("en-IN", {minimumFractionDigits:2, maximumFractionDigits:2});
-const num = v => { if (v === null || v === undefined || String(v).trim() === "") return null; const n = Number(String(v).trim()); return isFinite(n) ? n : null; };
+// A result like 1,60,000 or 1,200 (thousand separators) is a number too; hex like 0x10 is not.
+const num = v => { if (v === null || v === undefined) return null; let s = String(v).trim(); if (s === "") return null; if (/^[+-]?\d{1,3}(,\d{2,3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, ""); if (/^[+-]?0[xob]/i.test(s)) return null; const n = Number(s); return isFinite(n) ? n : null; };
 const pad = n => String(n).padStart(2, "0");
 const ymd = d => { d = new Date(d); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
 const today = () => ymd(new Date());
-const fmtDate = s => { if (!s) return ""; const d = new Date(s.length === 10 ? s + "T00:00:00" : s); return d.toLocaleDateString("en-IN", {day:"2-digit", month:"short", year:"numeric"}); };
+const fmtDate = s => { if (!s) return ""; s = String(s); const d = new Date(s.length === 10 ? s + "T00:00:00" : s); return isNaN(d) ? s : d.toLocaleDateString("en-IN", {day:"2-digit", month:"short", year:"numeric"}); };
 const fmtDT = s => { if (!s) return ""; const d = new Date(s); return fmtDate(s) + ", " + d.toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}); };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const clean = o => JSON.parse(JSON.stringify(o));
@@ -788,7 +789,7 @@ async function saveCaseWithRegNo(id, c) {
     toast("Could not get a Reg No. Nothing was saved. Please press Save again.", "err"); return false;
   }
 }
-const pname = p => [p.title, p.name].filter(Boolean).join(" ");
+const pname = p => p ? [p.title, p.name].filter(Boolean).join(" ") : "";
 const ageSex = p => (p.age ? p.age + " " + (p.ageUnit || "Years") : "") + (p.gender ? " / " + p.gender : "");
 
 /* ---------------- router ---------------- */
@@ -1904,7 +1905,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFillColor(...tint(BASE, 0.55)); doc.rect(0, H - 9.4, W, 0.9, "F");
     const fi = footInfo(L); if (fi) { doc.setFont("helvetica", "bold"); let s = 8; doc.setFontSize(s); while (doc.getTextWidth(fi) > W - 2 * M && s > 5.5) { s -= 0.2; doc.setFontSize(s); } doc.setTextColor(255); doc.text(fi, W / 2, H - 3.4, { align: "center" }); }
   }
-  pdfOut(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc);
+  pdfOut(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\p{L}\p{N}_\-]+/gu, "_") + ".pdf", doc);
 }
 
 /* Classic report for pre-printed letterhead: typewriter font, boxed patient block,
@@ -1984,7 +1985,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
   doc.text("*** End of Report ***", W / 2, y + 3, { align: "center" });
   const pages = doc.internal.getNumberOfPages();
   for (let i = 1; i <= pages; i++) { doc.setPage(i); if (opt.foot) opt.foot(); if (pages > 1) { doc.setFont(F, "normal"); doc.setFontSize(8.5); doc.setTextColor(80); doc.text("Page " + i + " of " + pages, W - M, H - BOT + 4, { align: "right" }); } }
-  pdfOut(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc);
+  pdfOut(("Report_" + c.regNo + "_" + (p.name || "patient")).replace(/[^\p{L}\p{N}_\-]+/gu, "_") + ".pdf", doc);
 }
 
 /* ---------------- PDF: bill ---------------- */
@@ -2084,7 +2085,7 @@ function makeLabelPDF(c) {
     if (bars) { const total = bars.reduce((a, b) => a + b, 0) + 20, mod = Math.min(0.4, 44 / total); let x = 2 + 10 * mod; bars.forEach((b, j) => { if (j % 2 === 0) doc.rect(x, 15.2, b * mod, 6, "F"); x += b * mod; }); }
     doc.setFontSize(7); doc.text(String(c.regNo || "") + "-" + (i + 1), W / 2, 23.9, { align: "center" });
   });
-  saveFile(("Labels_" + c.regNo).replace(/[^\w\-]+/g, "_") + ".pdf", doc.output("blob"));
+  saveFile(("Labels_" + c.regNo).replace(/[^\p{L}\p{N}_\-]+/gu, "_") + ".pdf", doc.output("blob"));
 }
 
 function makeBillPDF(c, withLH) {
@@ -2116,7 +2117,7 @@ function makeBillPDF(c, withLH) {
   }
   doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(110); doc.text("Thank you. This is a computer-generated receipt.", W / 2, Math.min(y + 12, H - BOT - 2), { align: "center" });
   if (withLH) for (let i = 1; i <= doc.internal.getNumberOfPages(); i++) { doc.setPage(i); drawLetterFooter(doc, L, key, false); }
-  saveFile(("Bill_" + c.regNo + "_" + (c.patient?.name || "patient")).replace(/[^\w\-]+/g, "_") + ".pdf", doc.output("blob"));
+  saveFile(("Bill_" + c.regNo + "_" + (c.patient?.name || "patient")).replace(/[^\p{L}\p{N}_\-]+/gu, "_") + ".pdf", doc.output("blob"));
 }
 
 /* ---------------- tests master ---------------- */
@@ -2222,6 +2223,7 @@ let pw = null;
 views.package = {
   html(id) {
     const isNew = id === "new", k = isNew ? null : S.packages.find(x => x.id === id);
+    if (!isNew && !k) pw = null;
     if (!isNew && !k) return `<div class="card empty">${S.got.tests ? "Package not found. <a href=\"#tests\">Back</a>" : "Loading…"}</div>`;
     pw = isNew ? { id: newId(), name: "", price: "", testIds: [] } : { ...clone(k), testIds: k.testIds || [] };
     return `<div class="top"><div><h1>${isNew ? "Add package" : esc(pw.name)}</h1><div class="sub"><a href="#tests">← Tests &amp; Rates</a></div></div></div>
@@ -2256,6 +2258,7 @@ views.test = {
   html(id) {
     const isNew = id === "new";
     const t = isNew ? null : S.tests.find(x => x.id === id);
+    if (!isNew && !t) tw = null;
     if (!isNew && !t) return S.got.tests ? `<div class="card empty">Test not found. <a href="#tests">Back</a></div>` : `<div class="card empty">Loading…</div>`;
     tw = isNew ? { id: newId(), name: "", category: "", price: "", sample: "", method: "", code: "", note: "", params: [{ name: "", unit: "", low: "", high: "", lowF: "", highF: "", ref: "", options: "", formula: "" }] } : clone(t);
     const cats = [...new Set(S.tests.map(x => x.category).filter(Boolean))];
