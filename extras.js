@@ -822,5 +822,68 @@
     };
   }
 
+
+  /* ---- Phone menu: one clear "Menu" button with every option, Log out, plan and help links ---- */
+  (function phoneMenu() {
+    const side = document.querySelector(".side"); if (!side || document.getElementById("pmBtn")) return;
+    const css = document.createElement("style");
+    css.textContent = `#pmBtn,#pmFab{display:none}
+@media (max-width:900px){
+  #pmBtn{display:inline-flex;align-items:center;gap:6px;flex:none;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-weight:700;font-size:14px;padding:9px 12px;cursor:pointer}
+  body.auth #pmBtn,body.auth #pmFab{display:none}
+  #pmFab{display:flex;position:fixed;right:14px;bottom:16px;z-index:30;align-items:center;gap:6px;background:var(--accent,#0b6e78);color:#fff;text-decoration:none;font-weight:700;padding:13px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+  body.auth #pmFab,body.pm-open #pmFab,body.pm-hidefab #pmFab{display:none}
+}
+#pmOv{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:none}
+#pmOv.on{display:block}
+#pmPanel{position:absolute;inset:0 0 0 0;max-width:520px;margin:0 auto;background:var(--bg,#f1f5f6);color:var(--ink,#0f2a2e);overflow-y:auto;padding:14px 14px 40px;-webkit-overflow-scrolling:touch}
+#pmPanel .pmtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+#pmPanel .pmtop b{font-size:18px}
+#pmPanel .pmx{border:0;background:var(--card,#fff);border-radius:10px;font-size:20px;line-height:1;padding:8px 13px;cursor:pointer;color:inherit}
+#pmPanel .pmwho{font-size:13px;color:var(--muted,#5b7075);margin:0 0 12px;word-break:break-all}
+#pmPanel h4{margin:16px 2px 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#5b7075)}
+#pmPanel .pmgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#pmPanel .pmgrid a{display:flex;align-items:center;gap:10px;background:var(--card,#fff);border:1px solid var(--line,#dbe6e8);border-radius:12px;padding:13px 12px;color:inherit;text-decoration:none;font-weight:600;font-size:14.5px;min-height:52px}
+#pmPanel .pmgrid a.on{border-color:var(--accent,#0b6e78);color:var(--accent,#0b6e78)}
+#pmPanel .pmgrid svg{flex:none;width:22px;height:22px}
+#pmPanel .pmbox{background:var(--card,#fff);border:1px solid var(--line,#dbe6e8);border-radius:12px;padding:12px;margin-top:10px;font-size:13px}
+#pmPanel .pmlegal{margin-top:14px;font-size:12.5px;text-align:center;color:var(--muted,#5b7075)}
+#pmPanel .pmlegal a{color:inherit;margin:0 4px}
+#pmPanel .pmout{width:100%;margin-top:14px;justify-content:center;padding:13px}`;
+    document.head.appendChild(css);
+    const btn = document.createElement("button"); btn.id = "pmBtn"; btn.type = "button"; btn.setAttribute("aria-label", "Open menu");
+    btn.innerHTML = '<span style="font-size:18px;line-height:1">☰</span> Menu';
+    side.insertBefore(btn, side.firstChild.nextSibling || null);
+    const fab = document.createElement("a"); fab.id = "pmFab"; fab.href = "#register"; fab.innerHTML = "＋ New Patient"; document.body.appendChild(fab);
+    const ov = document.createElement("div"); ov.id = "pmOv"; document.body.appendChild(ov);
+    const close = () => { ov.classList.remove("on"); document.body.classList.remove("pm-open"); };
+    const fabSync = () => { const h = location.hash.replace("#", ""); document.body.classList.toggle("pm-hidefab", !h || /^(register|case|login|help)/.test(h) || !!document.getElementById("signForm") || !document.getElementById("whoami") || !(S && S.user && S.status === "ready")); };
+    window.addEventListener("hashchange", () => { fabSync(); close(); });
+    setInterval(fabSync, 1500); fabSync();
+    const open = () => {
+      const nav = document.getElementById("nav"); if (!nav) return;
+      let sec = "", html = "", cur = "";
+      Array.from(nav.children).forEach(el => {
+        if (el.classList.contains("navsec")) { if (cur) html += `<h4>${esc(sec)}</h4><div class="pmgrid">${cur}</div>`; sec = el.textContent; cur = ""; return; }
+        if (el.tagName !== "A" || getComputedStyle(el).display === "none") return;
+        const svg = el.querySelector("svg"), label = (el.querySelector("span") || el).textContent.trim();
+        cur += `<a href="${esc(el.getAttribute("href") || "#")}" data-pmid="${esc(el.id || "")}" class="${el.classList.contains("on") ? "on" : ""}">${svg ? svg.outerHTML : ""}<span>${esc(label)}</span></a>`;
+      });
+      if (cur) html += `<h4>${esc(sec)}</h4><div class="pmgrid">${cur}</div>`;
+      const who = (document.getElementById("whoami") || {}).textContent || "", plan = (document.getElementById("planBox") || {}).innerHTML || "";
+      const nm = (S.lab && S.lab.name) || (S.profile && S.profile.labName) || "";
+      ov.innerHTML = `<div id="pmPanel" role="dialog" aria-label="Menu"><div class="pmtop"><b>${esc(nm || "Menu")}</b><button class="pmx" type="button" aria-label="Close menu">✕</button></div>${who ? `<p class="pmwho">${esc(who)}</p>` : ""}${html}${plan ? `<div class="pmbox">${plan}</div>` : ""}<button class="btn ghost pmout" id="pmOut" type="button">Log out</button><div class="pmlegal"><a href="home.html">About</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="refund.html" target="_blank" rel="noopener">Refund</a></div></div>`;
+      ov.classList.add("on"); document.body.classList.add("pm-open");
+    };
+    btn.onclick = open;
+    ov.addEventListener("click", e => {
+      if (e.target === ov || e.target.closest(".pmx")) { close(); return; }
+      const a = e.target.closest("a[data-pmid]");
+      if (a) { if (a.dataset.pmid === "navInstall") { e.preventDefault(); close(); const ni = document.getElementById("navInstall"); if (ni) ni.click(); } else close(); return; }
+      if (e.target.closest("#pmOut")) { close(); const lb = document.getElementById("logoutBtn"); if (lb) lb.click(); }
+    });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+  })();
+
   if (typeof render === "function" && (PORTAL || S.user)) { try { render(); } catch (e) {} }
 })();
