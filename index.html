@@ -1388,7 +1388,7 @@ views.case = {
     });
     $$("#resBox [data-ti]").forEach(inp => {
       const pr = () => cw.tests[+inp.dataset.ti].params[+inp.dataset.pi];
-      inp.addEventListener("focus", () => { const p = pr(); if (p && p.soft && !p.manual) setTimeout(() => { try { inp.select(); } catch (e) {} }, 0); });   // typing replaces the auto value at once
+      inp.addEventListener("focus", () => { const p = pr(); if (p && p.soft && !p.manual) setTimeout(() => { try { if (document.activeElement === inp) inp.select(); } catch (e) {} }, 0); });   // typing replaces the auto value at once
       inp.addEventListener("blur", () => { const p = pr(); if (p && p.soft && !String(inp.value).trim()) { delete p.manual; recalc(+inp.dataset.ti); } });
     });
     $$("#resBox [data-ti]").forEach(inp => inp.onkeydown = e => {
