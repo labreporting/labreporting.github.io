@@ -543,14 +543,15 @@
           const pkh = pk.length ? `<section class="pk"><h2>Health packages<span>${pk.length} packages</span></h2>${pk.map(k => { const names = (k.testIds || []).map(id => (S.tests.find(t => t.id === id) || {}).name).filter(Boolean); return `<div class="pkr"><div><b>${esc2(k.name)}</b>${names.length ? `<small>Includes ${names.length} tests: ${esc2(names.join(", "))}</small>` : ""}</div><div class="r">${inr(k.price)}</div></div>`; }).join("")}</section>` : "";
           const foot = [L.homeCollection !== false ? "Home collection available" : "", L.timings ? "Timing: " + L.timings : "", L.phone ? "Call: " + L.phone : ""].filter(Boolean).join("  |  ");
           const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc2(L.name || "Lab")} - Test rate list</title><style>
-@page{size:A4;margin:12mm}*{box-sizing:border-box}
-body{font:13px/1.45 "Segoe UI",Arial,sans-serif;margin:0;padding:22px 26px 60px;color:#14262a;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+@page{size:A4;margin:0}*{box-sizing:border-box}
+.wrap{padding:12mm 12mm 16mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+body{font:13px/1.45 "Segoe UI",Arial,sans-serif;margin:0;padding:0;color:#14262a;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .hd{display:flex;align-items:center;gap:16px;padding-bottom:12px;border-bottom:3px solid ${acc}}
 .hd img{height:64px;width:64px;object-fit:contain}.hd h1{margin:0;font-size:25px;letter-spacing:.2px;color:${acc};text-transform:uppercase}
 .hd p{margin:3px 0 0;color:#4a5b60;font-size:12.5px}
 .bar{display:flex;justify-content:space-between;align-items:center;background:${acc};color:#fff;margin:14px 0 6px;padding:9px 14px;border-radius:6px;font-weight:700;letter-spacing:.08em}
 .bar span{font-weight:500;letter-spacing:0;font-size:12.5px}
-.cols{column-count:2;column-gap:22px}.cat,.pk{break-inside:avoid;margin:0 0 14px}
+.cols{column-count:2;column-gap:22px}.cat{margin:0 0 14px}.pk{break-inside:avoid;margin:0 0 14px}h2{break-after:avoid}tr{break-inside:avoid}
 h2{display:flex;justify-content:space-between;align-items:baseline;margin:0;padding:6px 10px;font-size:13px;color:${acc};background:${acc}18;border-left:4px solid ${acc};border-radius:3px}
 h2 span{font-size:11px;font-weight:500;color:#5a6b70}
 table{width:100%;border-collapse:collapse}td{padding:4px 8px;border-bottom:1px solid #e3ebec;vertical-align:top}
@@ -560,15 +561,15 @@ tr:nth-child(even) td{background:#f7fafa}
 .note{margin-top:14px;font-size:11px;color:#6a7a7e;border-top:1px dashed #cdd9db;padding-top:8px}
 .ft{position:fixed;left:0;right:0;bottom:0;padding:8px 26px;font-size:11.5px;text-align:center;color:#fff;background:${acc}}
 .pr{position:fixed;top:12px;right:14px}.pr button{background:${acc};color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
-@media print{.pr{display:none}body{padding:0 0 40px}}
+@media print{.pr{display:none}}
 @media (max-width:640px){.cols{column-count:1}.hd h1{font-size:19px}}
 </style></head><body>
 <div class="pr"><button onclick="window.print()">Print</button></div>
-<div class="hd">${logo ? `<img src="${esc2(logo)}" alt="">` : ""}<div><h1>${esc2(L.name || "Rate list")}</h1><p>${esc2([L.tagline, L.address].filter(Boolean).join(" · "))}${L.phone ? `<br>Phone: ${esc2(L.phone)}` : ""}${L.email ? ` · ${esc2(L.email)}` : ""}</p></div></div>
+<div class="wrap"><div class="hd">${logo ? `<img src="${esc2(logo)}" alt="">` : ""}<div><h1>${esc2(L.name || "Rate list")}</h1><p>${esc2([L.tagline, L.address].filter(Boolean).join(" · "))}${L.phone ? `<br>Phone: ${esc2(L.phone)}` : ""}${L.email ? ` · ${esc2(L.email)}` : ""}</p></div></div>
 <div class="bar">TEST RATE LIST<span>As on ${esc2(fmtDate(today()))}</span></div>
 ${pkh}<div class="cols">${sec}</div>
 <div class="note">All rates are in Indian Rupees (₹). Rates may change without prior notice. Please ask the lab for the latest rates and for report timings.</div>
-${foot ? `<div class="ft">${esc2(foot)}</div>` : ""}
+</div>${foot ? `<div class="ft">${esc2(foot)}</div>` : ""}
 </body></html>`;
           const url = URL.createObjectURL(new Blob([html], { type: "text/html" })); const w = window.open(url, "_blank"); if (!w) toast("Please allow pop-ups to print the rate list.", "err");
         };
