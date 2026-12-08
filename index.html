@@ -1397,7 +1397,7 @@ views.case = {
       $("#c_adv").oninput = e => { adv().text = e.target.value; dirty = true; };
       $("#c_advgen").onclick = async () => { if (String(cw.advice.text || "").trim() && !(await confirmBox("Replace the text with new advice written from the current results? Your edits will be lost.", "Replace"))) return; gen(); };
     }
-    clearInterval(S.autoT); S.autoT = setInterval(async () => { if (dirty && cw && !isOffline() && location.hash.indexOf("case") >= 0 && cw.status !== "completed") { if (await put("cases/" + cw.id, stripId(cw))) { dirty = false; toast("Draft auto-saved"); } } }, 45000);
+    clearInterval(S.autoT); S.autoT = setInterval(async () => { if (dirty && cw && location.hash.indexOf("case") >= 0 && cw.status !== "completed") { if (await put("cases/" + cw.id, stripId(cw))) dirty = false; } }, 20000);   // silent draft save, also without internet (kept on this device, uploaded later)
     const saveCase = async (msg) => { const ok = await put("cases/" + cw.id, stripId(cw)); if (ok) { dirty = false; if (msg) toast(msg); } return ok; };
     $("#c_save") && ($("#c_save").onclick = () => saveCase("Draft saved"));
     $("#c_done").onclick = async () => {
