@@ -603,13 +603,15 @@ function waitSave(p) {
   return Promise.race([p, new Promise(res => setTimeout(() => {
     res("queued");
     // Show a small "uploading" strip at the top (not a popup) until the server confirms.
+    if (navigator.onLine !== false) S.deadUntil = Date.now() + 45000;
     S.syncing = true; if (typeof renderBanner === "function") renderBanner();
-    const done = () => { S.syncing = false; if (typeof renderBanner === "function") renderBanner(); };
+    const done = () => { S.deadUntil = 0; S.syncing = false; if (typeof renderBanner === "function") renderBanner(); };
     p.then(done, e => { done(); console.error("Save failed after delay:", e); toast("A save did not reach the server and was undone: " + errMsg(e), "err"); });
     if (Date.now() - queuedToast > 600000) { queuedToast = Date.now(); toast(navigator.onLine === false ? "Saved on this device. It will upload when the internet is back." : "Saved. Still uploading…", "info"); }
-  }, navigator.onLine === false ? 350 : 9000))]);
+  }, isOffline() ? 350 : 2500))]);
 }
-const isOffline = () => navigator.onLine === false;
+// "Offline" also covers a connection that is switched on but does not answer: after a save is not confirmed in time, we work as offline for 45 seconds, so the next saves are instant.
+const isOffline = () => navigator.onLine === false || Date.now() < (S.deadUntil || 0);
 async function put(path, data) {
   if (S.isStaff && S.staffRole === "viewer") { toast("You have view-only access. Ask the lab owner to change your role.", "warn"); return false; }
   if (!S.db) { toast("Database is not connected, so nothing can be saved.", "err"); return false; }
@@ -756,8 +758,10 @@ async function saveCaseWithRegNo(id, c) {
   const prefix = today().slice(2).replace(/-/g, "");
   const localMax = () => { let m = 0; S.cases.forEach(x => { if (x.regNo) { const n = parseInt(String(x.regNo).split("-")[1], 10); if (n > m) m = n; } }); return m; };
   try {
+    // No internet (or a connection that does not answer): skip the server check at once and save on this device. Waiting for the server made registering slow.
+    if (isOffline()) { const e0 = new Error("offline"); e0.code = "unavailable"; throw e0; }
     const ref = S.db.doc(lp("config/counter")), caseRef = S.db.doc(lp("cases/" + id));
-    const out = await S.db.runTransaction(async tx => {
+    const out = await Promise.race([S.db.runTransaction(async tx => {
       const snap = await tx.get(ref), csnap = await tx.get(caseRef), d = snap.exists ? snap.data() : {};
       if (csnap.exists) return csnap.data().regNo;              // this patient was already saved: never make a second report
       let n = Math.max(+d.n || 0, localMax()) + 1, regNo = "", free = false;
@@ -771,7 +775,7 @@ async function saveCaseWithRegNo(id, c) {
       tx.set(ref, { day: prefix, n, total });
       tx.set(caseRef, clean({ ...c, regNo, serial: total }));
       return regNo;
-    });
+    }), new Promise((_, rej) => setTimeout(() => { S.deadUntil = Date.now() + 45000; const e1 = new Error("slow"); e1.code = "unavailable"; rej(e1); }, 4000))]);
     c.regNo = out; return true;
   } catch (e) {
     if (e && e.code === "permission-denied") { toast(errMsg(e), "err"); return false; }
@@ -871,6 +875,7 @@ async function fixOfflineRegs() {
 }
 window.addEventListener("offline", () => { renderBanner(); });
 window.addEventListener("online", async () => {
+  S.deadUntil = 0;
   if (!S.user || !S.db) return;
   S.syncing = true; renderBanner();
   try { await Promise.race([S.db.waitForPendingWrites(), new Promise((_, r) => setTimeout(r, 20000))]); toast("Back online. All offline work is uploaded ✓"); } catch (e) {}
@@ -1185,8 +1190,8 @@ async function saveReg(goResults) {
     if (goResults) { location.hash = "case-" + id; toast("Patient registered. Reg No " + c.regNo + " · enter the results below."); return; }
     location.hash = "cases";
     const m = money(c);
-    successPop({ title: "Patient registered", msg: pname(c.patient) + "  ·  Reg No " + c.regNo + "  ·  Bill " + inr(m.net) + (m.due > 0 ? " (due " + inr(m.due) + ")" : " (paid)"),
-      actions: [{ label: "Enter results now", primary: true, fn: () => location.hash = "case-" + id }, { label: "Download bill / receipt", fn: () => makeBillPDF({ ...c, id }) }, { label: "Register next patient", fn: () => { location.hash = "register"; } }] });
+    // A small message instead of a popup: a busy lab registers many patients and a popup after each one slows the work.
+    toast("Patient registered · " + pname(c.patient) + " · Reg No " + c.regNo + " · Bill " + inr(m.net) + (m.due > 0 ? " (due " + inr(m.due) + ")" : " (paid)"));
   }
   else { $("#r_save").disabled = false; $("#r_save2").disabled = false; }
 }
@@ -2420,7 +2425,7 @@ views.bookings = {
       if (!d.name || !d.address || !d.date) { toast("Enter the patient name, address and date.", "err"); return; }
       const old = bkEdit ? S.bookings.find(x => x.id === bkEdit) : null;
       d.status = old ? old.status || "booked" : "booked"; d.createdAt = old ? old.createdAt : new Date().toISOString();
-      if (await put("bookings/" + (bkEdit || newId()), d)) { dirty = false; bkEdit = null; successPop({ title: "Booking saved ✓", msg: `Pick-up for ${d.name} on ${fmtDate(d.date)}.`, actions: [{ label: "OK", primary: true }] }); render(); }
+      if (await put("bookings/" + (bkEdit || newId()), d)) { dirty = false; bkEdit = null; toast(`Booking saved · Pick-up for ${d.name} on ${fmtDate(d.date)}`); render(); }
     };
     $("#bk_cancel") && ($("#bk_cancel").onclick = () => { dirty = false; bkEdit = null; render(); });
     $$("[data-be]").forEach(b => b.onclick = () => { dirty = false; bkEdit = b.dataset.be; render(); window.scrollTo(0, 0); });
