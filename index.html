@@ -1382,8 +1382,14 @@ views.case = {
       dirty = true;
       const ti = +inp.dataset.ti, pi = +inp.dataset.pi;
       const pr = cw.tests[ti].params[pi]; pr.value = inp.value;
-      if (pr.soft) { if (inp.value.trim()) pr.manual = true; else delete pr.manual; }
+      // Auto-filled value (soft formula): while the user is typing it must NOT jump back. Even when the box is emptied it stays empty until the user leaves the box; then the calculated value comes back.
+      if (pr.soft) pr.manual = true;
       showFlag(ti, pi); recalc(ti);
+    });
+    $$("#resBox [data-ti]").forEach(inp => {
+      const pr = () => cw.tests[+inp.dataset.ti].params[+inp.dataset.pi];
+      inp.addEventListener("focus", () => { const p = pr(); if (p && p.soft && !p.manual) setTimeout(() => { try { inp.select(); } catch (e) {} }, 0); });   // typing replaces the auto value at once
+      inp.addEventListener("blur", () => { const p = pr(); if (p && p.soft && !String(inp.value).trim()) { delete p.manual; recalc(+inp.dataset.ti); } });
     });
     $$("#resBox [data-ti]").forEach(inp => inp.onkeydown = e => {
       if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox [data-ti]:not([readonly])"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); }

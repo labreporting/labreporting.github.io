@@ -1,5 +1,5 @@
 // Offline-capable service worker: the website opens and works without internet.
-const V = "lab-v45";
+const V = "lab-v46";
 const CORE = ["./", "404.html", "index.html", "default-tests.js", "legacy-defaults.js", "features.js", "extras.js", "modal-guard.js", "advice.js", "logo.js", "codes.js", "firebase-config.js", "manifest.webmanifest", "dpa.html", "favicon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const LIBS = [
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
