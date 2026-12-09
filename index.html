@@ -1397,7 +1397,7 @@ views.case = {
       inp.addEventListener("blur", () => { const p = pr(); if (p && p.soft && !String(inp.value).trim()) { delete p.manual; recalc(+inp.dataset.ti); } });
     });
     $$("#resBox [data-ti]").forEach(inp => inp.onkeydown = e => {
-      if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox [data-ti]:not([readonly])"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); }
+      if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox [data-ti]:not([readonly])"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); else if (!e.repeat && i === all.length - 1 && $("#c_done") && !$("#c_done").disabled) $("#c_done").click(); }   // Enter on the very last result = Save & mark report ready
     });
     $("#c_rem").oninput = e => { dirty = true; cw.remarks = e.target.value; };
     if ($("#c_advon")) {
