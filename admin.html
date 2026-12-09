@@ -857,7 +857,7 @@ views.report = {
     const f = S.repQ.m, L = f === "all" ? SL : SL.filter(s => new Date(s.at).toISOString().slice(0, 7) === f);
     const tot = L.reduce((a, s) => a + s.amt, 0), online = L.filter(s => s.via.startsWith("Online")).reduce((a, s) => a + s.amt, 0);
     return `<div class="top"><div><h1>Sales Report</h1><div class="sub">Activation codes and online payments together</div></div><button class="btn ghost" id="rcsv" type="button">Download CSV</button></div>
-      <div class="kpis">${kpiI("wallet", "c1", "Total sales", inr(tot), L.length + " sales")}${kpiI("bill", "c3", "Online", inr(online), "Razorpay")}${kpiI("key", "c6", "By code", inr(tot - online), "Sold by you")}${kpiI("check", "c2", "Average sale", inr(L.length ? tot / L.length : 0))}</div>
+      <div class="kpis">${kpiI("wallet", "c1", "Total sales", inr(tot), L.length + " sales")}${kpiI("bill", "c3", "Online", inr(online), "Cashfree")}${kpiI("key", "c6", "By code", inr(tot - online), "Sold by you")}${kpiI("check", "c2", "Average sale", inr(L.length ? tot / L.length : 0))}</div>
       <section class="card"><div class="actions" style="margin-bottom:12px"><label for="rm" style="flex-direction:row;align-items:center;gap:8px">Month <select id="rm" style="width:auto"><option value="all">All time</option>${months.map(m => `<option value="${m}" ${m === f ? "selected" : ""}>${new Date(m + "-15").toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</option>`).join("")}</select></label></div>
         ${L.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Lab / email</th><th>Plan</th><th>Source</th><th class="num">Amount</th></tr></thead><tbody>${L.map(s => `<tr><td class="small">${esc(fmtD(s.at))}</td><td>${esc(s.lab || "-")}</td><td>${esc(s.plan)}</td><td class="small" style="font-family:var(--font-num)">${esc(s.via)}</td><td class="num"><b>${inr(s.amt)}</b></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No sales yet.</div>`}</section>`;
   },
@@ -874,18 +874,18 @@ views.payments = {
     const sum = P.filter(p => p.status === "approved").reduce((a, p) => a + (+p.amount || 0), 0);
     const row = p => `<tr><td class="small">${esc(fmtD(tsMs(p.createdAt)))}</td><td><b>${esc(p.labName || "-")}</b><div class="small muted">${esc(p.email || "")}${p.mobile ? " · " + esc(p.mobile) : ""}</div></td>
       <td>${esc(planLabel(+p.days || 0))}</td><td class="num"><b>${inr(p.amount)}</b></td>
-      <td><a class="small" href="https://dashboard.razorpay.com/app/payments/${encodeURIComponent(p.paymentId || p.id)}" target="_blank" rel="noopener" style="font-family:var(--font-num)">${esc(p.paymentId || p.id)} ↗</a></td>
+      <td><span style="font-family:var(--font-num)">${esc(p.ref || p.paymentId || p.id)}</span><div class="small muted">${esc(p.paymentId || "")}</div></td>
       <td>${p.status === "pending" ? `<div class="actions" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-ok="${esc(p.id)}" type="button">Activate plan</button><button class="btn ghost sm" data-no="${esc(p.id)}" type="button">Reject</button></div>` : `<span class="pill ${p.status === "approved" ? "completed" : "due"}">${p.status === "approved" ? "Activated" : "Rejected"}</span>`}</td></tr>`;
     return `<div class="top"><div><h1>Payments</h1><div class="sub">${pend.length} waiting · ${inr(sum)} received online</div></div><button class="btn ghost" id="pcsv" type="button">Download CSV</button></div>
-      ${pend.length ? `<div class="banner" style="background:#fff7e6;color:#7a4300;border-color:#f6d39a">Check each payment in your Razorpay dashboard (click the payment ID). If it shows <b>Captured</b>, press <b>Activate plan</b>.</div>` : ""}
-      <section class="card">${P.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Lab</th><th>Plan</th><th class="num">Amount</th><th>Razorpay payment ID</th><th></th></tr></thead><tbody>${P.map(row).join("")}</tbody></table></div>`
-        : `<p class="muted" style="margin:0">No online payments yet. Set the plans and your Razorpay Key ID in Software Settings. Labs then pay from their Plan &amp; Activation page.</p>`}</section>`;
+      ${pend.length ? `<div class="banner" style="background:#fff7e6;color:#7a4300;border-color:#f6d39a">Check each payment in your <a href="https://merchant.cashfree.com/" target="_blank" rel="noopener">Cashfree dashboard</a> (Transactions). Match the lab\'s <b>reference / Order ID</b> and the amount. If it shows <b>Success</b>, press <b>Activate plan</b>.</div>` : ""}
+      <section class="card">${P.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Lab</th><th>Plan</th><th class="num">Amount</th><th>Reference (lab entered)</th><th></th></tr></thead><tbody>${P.map(row).join("")}</tbody></table></div>`
+        : `<p class="muted" style="margin:0">No online payments yet. Add a Cashfree payment link to each plan in Plans &amp; Pricing. Labs then pay from their Plan &amp; Activation page.</p>`}</section>`;
   },
   bind() {
     $("#pcsv").onclick = () => downloadCSV("payments.csv", [["Date", "Lab", "Email", "Mobile", "Plan", "Amount", "Payment ID", "Status"], ...(S.payments || []).map(p => [fmtD(tsMs(p.createdAt)), p.labName || "", p.email || "", p.mobile || "", planLabel(+p.days || 0), p.amount || 0, p.paymentId || p.id, p.status])]);
     $$("[data-ok]").forEach(b => b.onclick = async () => {
       const p = S.payments.find(x => x.id === b.dataset.ok); if (!p) return;
-      if (!(await confirmBox(`Activate the ${planLabel(+p.days)} plan for ${p.labName || p.email}?\n\nFirst check that payment ${p.paymentId} for ${inr(p.amount)} shows "Captured" in Razorpay.`, "Activate plan", { title: "Activate plan?" }))) return;
+      if (!(await confirmBox(`Activate the ${planLabel(+p.days)} plan for ${p.labName || p.email}?\n\nFirst check that payment ${p.paymentId} for ${inr(p.amount)} shows "Success" in Cashfree (reference ${p.ref || "-"}).`, "Activate plan", { title: "Activate plan?" }))) return;
       b.disabled = true;
       try {
         const cur = S.lic[p.uid], now = Date.now();
@@ -900,7 +900,7 @@ views.payments = {
     });
     $$("[data-no]").forEach(b => b.onclick = async () => {
       const p = S.payments.find(x => x.id === b.dataset.no); if (!p) return;
-      if (!(await confirmBox(`Reject payment ${p.paymentId}? Use this only if the payment is not in your Razorpay dashboard.`, "Reject"))) return;
+      if (!(await confirmBox(`Reject payment ${p.paymentId}? Use this only if the payment is not in your Cashfree dashboard.`, "Reject"))) return;
       try { await S.db.doc("payments/" + p.id).update({ status: "rejected", rejectedAt: firebase.firestore.FieldValue.serverTimestamp() }); toast("Payment marked as rejected"); } catch (e) { toast(errMsg(e), "err"); }
     });
   }
@@ -1023,20 +1023,22 @@ views.plans = {
       <td><input data-i="${i}" data-k="price" type="number" min="1" value="${esc(p.price || "")}" placeholder="e.g. 499"></td>
       <td><input data-i="${i}" data-k="mrp" type="number" min="0" value="${esc(p.mrp || "")}" placeholder="optional"></td>
       <td><input data-i="${i}" data-k="note" value="${esc(p.note || "")}" placeholder="e.g. Diwali offer"></td>
+      <td><input data-i="${i}" data-k="payLink" type="url" value="${esc(p.payLink || "")}" placeholder="https://payments.cashfree.com/forms/..." style="min-width:230px"></td>
       <td style="text-align:center"><input type="radio" name="pop" data-pop="${i}"${p.popular ? " checked" : ""} aria-label="Most popular"></td>
       <td><button class="btn danger sm" type="button" data-rm="${i}" aria-label="Remove plan">✕</button></td></tr>`;
     return `<div class="top"><div><h1>Plans &amp; Pricing</h1><div class="sub">These plans and prices are shown to every lab on its Plan &amp; Activation page</div></div>
         <div class="actions" style="margin:0"><a class="btn ghost" href="${labUrl()}#activate" target="_blank" rel="noopener">Open lab website</a><button class="btn" id="pl_save" type="button">Save plans</button></div></div>
       <section class="card form">
         <h2>Your plans</h2>
-        <div class="tbl-wrap"><table class="plans"><thead><tr><th>Plan name</th><th>Duration</th><th>Price (₹)</th><th>Old price (₹)</th><th>Offer text</th><th>Popular</th><th></th></tr></thead><tbody id="plRows">${P.map(row).join("")}</tbody></table></div>
+        <div class="tbl-wrap"><table class="plans"><thead><tr><th>Plan name</th><th>Duration</th><th>Price (₹)</th><th>Old price (₹)</th><th>Offer text</th><th>Cashfree payment link</th><th>Popular</th><th></th></tr></thead><tbody id="plRows">${P.map(row).join("")}</tbody></table></div>
         <div class="actions"><button class="btn ghost sm" id="pl_add" type="button"${P.length >= 6 ? " disabled" : ""}>+ Add plan</button><span class="small muted">Old price shows crossed out with "% off". Leave price empty to hide a plan.</span></div>
       </section>
       <section class="card" style="margin-top:16px"><h2>How labs will see it</h2><div id="plPrev">${planCardsHtml(P)}</div></section>
       <section class="card form" style="margin-top:16px;max-width:720px">
-        <h2>Online payment (Razorpay)</h2>
-        <label for="a_rzp">Razorpay Key ID (starts with rzp_live_ or rzp_test_)<input id="a_rzp" value="${esc(S.app.razorpayKey || "")}" placeholder="rzp_live_xxxxxxxxxxxxxx" autocomplete="off" style="font-family:var(--font-num)"></label>
-        <p class="small muted" style="margin:-6px 0 0">Only the <b>Key ID</b> goes here, never the Key Secret. Without a Key ID, the plan buttons open WhatsApp to your support number instead, so you can send an activation code.</p>
+        <h2>Online payment (Cashfree)</h2>
+        <p class="small muted" style="margin:0 0 6px"><b>How to set up (no secret key needed on the website):</b></p>
+        <ol class="small muted" style="margin:0;padding-left:18px;line-height:1.6"><li>Cashfree dashboard → <b>Payment Forms</b> or <b>Payment Links</b> → create one for each plan with the <b>same amount</b> as the price above.</li><li>Copy the link (starts with https://) and paste it in the "Cashfree payment link" column of that plan.</li><li>Save plans. Labs now see "Subscribe &amp; pay" for that plan. A plan without a link shows "Buy this plan" and opens WhatsApp.</li><li>After a lab pays and enters the reference, it appears in <b>Payments</b>. Check it in Cashfree and press <b>Activate plan</b>.</li></ol>
+        <p class="small muted" style="margin:8px 0 0">Coupons do not apply to plans with a payment link (the link has a fixed amount). Never put the Cashfree Secret Key anywhere on this website.</p>
       </section>`;
   },
   bind() {
@@ -1045,15 +1047,14 @@ views.plans = {
     $$("#plRows [data-pop]").forEach(el => el.onchange = () => { S.dirty = true; P.forEach((p, i) => { if (+el.dataset.pop === i) p.popular = true; else delete p.popular; }); prev(); });
     $$("#plRows [data-rm]").forEach(b => b.onclick = () => { S.dirty = true; P.splice(+b.dataset.rm, 1); render(); });
     $("#pl_add").onclick = () => { S.dirty = true; const used = P.map(p => +p.days); P.push({ days: (DUR.find(d => !used.includes(d[0])) || DUR[0])[0], price: "" }); render(); };
-    $("#a_rzp").addEventListener("input", () => S.dirty = true);
     $("#pl_save").onclick = async () => {
-      const key = $("#a_rzp").value.trim();
-      if (key && !/^rzp_(live|test)_[A-Za-z0-9]+$/.test(key)) { toast("Razorpay Key ID looks wrong. It starts with rzp_live_ or rzp_test_.", "err"); return; }
-      const plans = P.filter(p => +p.days > 0 && +p.price > 0).map(p => ({ days: +p.days, price: +p.price, ...(p.name && p.name.trim() ? { name: p.name.trim() } : {}), ...(+p.mrp > +p.price ? { mrp: +p.mrp } : {}), ...(p.note && p.note.trim() ? { note: p.note.trim() } : {}), ...(p.popular ? { popular: true } : {}) }));
+      const badLink = P.find(p => p.payLink && String(p.payLink).trim() && !/^https:\/\/[^\s"'<>]+$/i.test(String(p.payLink).trim()));
+      if (badLink) { toast("A Cashfree payment link must start with https:// and have no spaces.", "err"); return; }
+      const plans = P.filter(p => +p.days > 0 && +p.price > 0).map(p => ({ days: +p.days, price: +p.price, ...(p.name && p.name.trim() ? { name: p.name.trim() } : {}), ...(+p.mrp > +p.price ? { mrp: +p.mrp } : {}), ...(p.note && p.note.trim() ? { note: p.note.trim() } : {}), ...(p.popular ? { popular: true } : {}), ...(p.payLink && String(p.payLink).trim() ? { payLink: String(p.payLink).trim() } : {}) }));
       if (!plans.length && !(await confirmBox("No plan has a price. Labs will not see any plan to buy. Save anyway?", "Save"))) return;
       try {
-        await S.db.doc("app/settings").set({ plans, razorpayKey: key }, { merge: true });
-        S.app = { ...S.app, plans, razorpayKey: key }; S.planDraft = null; S.dirty = false;
+        await S.db.doc("app/settings").set({ plans }, { merge: true });
+        S.app = { ...S.app, plans }; S.planDraft = null; S.dirty = false;
         successPop({ title: "Plans saved ✓", msg: `${plans.length} plan${plans.length === 1 ? "" : "s"} now show on every lab's Plan & Activation page.`, actions: [{ label: "OK", primary: true }] });
         render();
       } catch (e) { toast(errMsg(e), "err"); }
@@ -1088,7 +1089,7 @@ views.settings = {
         </div>
         <label for="a_ga">Google Analytics ID (optional, like G-XXXXXXXXXX. Only page names are tracked, never patient data)<input id="a_ga" value="${esc(A.gaId || "")}" placeholder="G-XXXXXXXXXX"></label>
         <label for="a_addr">Business address (shown in policies)<input id="a_addr" value="${esc(A.bizAddress || "")}" placeholder="Shop / office address, city, state, PIN"></label>
-        <p class="small muted" style="margin:0">Your policy pages: <a target="_blank" rel="noopener" href="${esc(labUrl() + "privacy.html")}">Privacy</a> · <a target="_blank" rel="noopener" href="${esc(labUrl() + "terms.html")}">Terms</a> · <a target="_blank" rel="noopener" href="${esc(labUrl() + "refund.html")}">Refund</a>. Give these links to Razorpay.</p>
+        <p class="small muted" style="margin:0">Your policy pages: <a target="_blank" rel="noopener" href="${esc(labUrl() + "privacy.html")}">Privacy</a> · <a target="_blank" rel="noopener" href="${esc(labUrl() + "terms.html")}">Terms</a> · <a target="_blank" rel="noopener" href="${esc(labUrl() + "refund.html")}">Refund</a>. Give these links to Cashfree.</p>
         <p class="small muted" style="margin:0">Plans, prices and online payment are on the <a href="#plans">Plans &amp; Pricing</a> page.</p>
         <label for="a_notice">Notice for all labs (shown at the top of their screen, leave empty for none)<textarea id="a_notice" placeholder="e.g. New feature: WhatsApp report message. Diwali offer: 2 years at the price of 1!">${esc(A.notice || "")}</textarea></label>
         <div><button class="btn" id="a_save" type="button">Save settings</button></div>

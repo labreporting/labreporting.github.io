@@ -83,11 +83,11 @@ Free (Spark) plan mein roz 50,000 reads aur 20,000 writes milte hain, aur 1 GB s
 - A test is not split across two pages when it fits on one page; the department heading moves with it.
 - Existing labs: Tests & Rates → Update now, to get the new auto calculations.
 
-## Version 11: 3-day free demo and online subscription (Razorpay)
+## Version 11: 3-day free demo and online subscription (Cashfree)
 
 - Login page: **Start 3-day free demo**. One demo per account (enforced by the Firestore rules).
 - During the demo a yellow bar shows days left; after 3 days the lab is locked for new entries (data stays safe) and asks to subscribe.
-- Plan & Activation page shows the plans set in Admin → Software Settings. "Subscribe & pay" opens Razorpay (UPI, card, net banking, wallet).
-- After payment the lab sees "Payment successful". Admin → Payments shows it; check it in the Razorpay dashboard and press **Activate plan**.
-- Admin → Software Settings: plan days and prices, and the Razorpay **Key ID** (never the Key Secret).
+- Plan & Activation page shows the plans set in Admin → Software Settings. "Subscribe & pay" opens Cashfree (UPI, card, net banking, wallet).
+- After payment the lab sees "Payment successful". Admin → Payments shows it; check it in the Cashfree dashboard and press **Activate plan**.
+- Admin → Software Settings: plan days and prices, and the Cashfree **Key ID** (never the Key Secret).
 - **Re-publish firestore.rules** in Firebase after this update (needed for the demo and payments).

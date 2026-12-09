@@ -140,8 +140,8 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.owner == request.auth.uid || isStaffWriter(resource.data.owner));
     }
 
-    // Online payments (Razorpay). A lab owner records their own payment as "pending";
-    // the admin checks it in the Razorpay dashboard and activates the plan from the admin panel.
+    // Online payments (Cashfree). A lab owner records their own payment as "pending";
+    // the admin checks it in the Cashfree dashboard and activates the plan from the admin panel.
     match /payments/{id} {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
       allow create: if signedIn()
