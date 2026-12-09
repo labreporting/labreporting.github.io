@@ -609,7 +609,7 @@ function waitSave(p) {
     S.syncing = true; if (typeof renderBanner === "function") renderBanner();
     const done = () => { S.deadUntil = 0; S.syncing = false; if (typeof renderBanner === "function") renderBanner(); };
     p.then(done, e => { done(); console.error("Save failed after delay:", e); toast("A save did not reach the server and was undone: " + errMsg(e), "err"); });
-    if (Date.now() - queuedToast > 600000) { queuedToast = Date.now(); toast(navigator.onLine === false ? "Saved on this device. It will upload when the internet is back." : "Saved. Still uploading…", "info"); }
+    if (navigator.onLine === false && Date.now() - queuedToast > 600000) { queuedToast = Date.now(); toast("Saved on this device. It will upload when the internet is back.", "info"); }   // online-but-slow: only the top strip, no popup
   }, isOffline() ? 350 : 2500))]);
 }
 // "Offline" also covers a connection that is switched on but does not answer: after a save is not confirmed in time, we work as offline for 45 seconds, so the next saves are instant.
@@ -1426,7 +1426,7 @@ views.case = {
       if (cw.status !== "completed") { cw.status = "completed"; cw.completedAt = new Date().toISOString(); } if (await saveCase()) {
       await deductStock(cw); S.rvLH = undefined; location.hash = "view-" + cw.id;
     } };
-    $("#c_reopen") && ($("#c_reopen").onclick = async () => { cw.status = "pending"; if (await saveCase("Marked as pending")) render(); });
+    $("#c_reopen") && ($("#c_reopen").onclick = async () => { cw.status = "pending"; if (await saveCase()) render(); });
     const linkNow = async () => { if (dirty) { if (!(await saveCase())) return null; } const url = await publishReport(cw, saveCase); if (!url) toast("Online report link is off. Publish the latest Firestore rules (see README) to turn on QR links.", "warn"); return url; };
     const pdfWith = async lh => { const url = await linkNow(); if (url === null) return; makeReportPDF(cw, lh, undefined, url); };
     $("#c_pdf").onclick = async () => { if (dirty && !(await saveCase())) return; S.rvLH = true; location.hash = "view-" + cw.id; };
@@ -1449,19 +1449,19 @@ views.case = {
       if (!(await confirmBox(`Remove ${t.name} from this patient? Its price will be removed from the bill.`, "Remove"))) return;
       cw.tests.splice(+b.dataset.rm, 1);
       const m = money(cw); if (cw.discount > m.sub) cw.discount = m.sub;
-      if (await saveCase("Test removed")) render();
+      if (await saveCase()) render();
     });
     $("#c_add") && ($("#c_add").onclick = async () => {
       const t = S.tests.find(x => x.id === $("#c_addSel").value); if (!t) return;
       cw.tests.push(caseTest(t, +t.price || 0));
       if (cw.status === "completed") cw.status = "pending";
-      if (await saveCase("Test added")) render();
+      if (await saveCase()) render();
     });
     $("#e_save").onclick = async () => {
       if (badMobile($("#e_mobile").value)) { toast("Mobile number must be exactly 10 digits.", "err"); return; }
       Object.assign(cw.patient, { title: $("#e_title").value, name: $("#e_name").value.trim(), age: $("#e_age").value, ageUnit: $("#e_unit").value, gender: $("#e_gender").value, mobile: $("#e_mobile").value.trim(), refDoctor: $("#e_doc").value.trim() });
       if (!cw.patient.name) { toast("Name can't be empty.", "err"); return; }
-      if (await saveCase("Patient details updated")) render();
+      if (await saveCase()) render();
     };
     $("#p_add") && ($("#p_add").onclick = async () => {
       const amt = +$("#p_amt").value; const m = money(cw);
@@ -1473,7 +1473,7 @@ views.case = {
     $("#d_save").onclick = async () => {
       const d = Math.max(0, +$("#d_amt").value || 0), m = money(cw);
       if (d > m.sub) { toast("Discount can't be more than the subtotal.", "err"); return; }
-      cw.discount = r2(d); if (await saveCase("Discount updated")) render();
+      cw.discount = r2(d); if (await saveCase()) render();
     };
     $("#c_del").onclick = async () => {
       if (!(await confirmBox(`Delete ${pname(cw.patient)} (${cw.regNo})?\n\nThe report, the bill and the online report opened by its QR code will all be removed permanently.`, "Delete", { title: "Delete this patient record?" }))) return;
