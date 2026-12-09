@@ -3438,7 +3438,7 @@ function payRefBox(plan) {
   return new Promise(res => {
     const m = $("#modal"), amt = planPrice(plan);
     m.innerHTML = `<div class="mback"><div class="mbox pop" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h3 id="mTitle">Pay ₹${esc(amt)} · ${esc(planLabel(+plan.days))} plan</h3>
-      <p><b>Step 1.</b> Open the secure Cashfree page and pay by UPI, card or net banking.</p>
+      <p><b>Step 1.</b> Open the secure Cashfree page and pay by UPI, card or net banking. In the form, use <b>this same email: ${esc(S.user.email || "")}</b> so your plan starts automatically.</p>
       <div class="pact" style="justify-content:flex-start"><a class="btn" id="pr_open" href="${esc(String(plan.payLink).trim())}" target="_blank" rel="noopener noreferrer">Open payment page ↗</a></div>
       <p style="margin-top:14px"><b>Step 2.</b> After paying, type the Cashfree Order ID / UPI reference (UTR) from your payment message, then press "I have paid".</p>
       <label for="pr_ref">Payment reference (Order ID / UTR)<input id="pr_ref" autocomplete="off" placeholder="e.g. 4123456789"></label>
@@ -3451,6 +3451,8 @@ function payRefBox(plan) {
 async function payPlan(plan, btn) {
   if (!payLinkOk(plan.payLink)) { toast("Online payment is not set up for this plan. Please call " + (S.app.supportPhone || "the software provider") + " for an activation code.", "warn"); return; }
   const ref = await payRefBox(plan); if (!ref) return;
+  const recent = (S.payments || []).find(x => x.auto && x.status === "approved" && +x.days === +plan.days && Date.now() - (tsMs(x.createdAt) || 0) < 12 * 3600 * 1000);
+  if (recent) { successPop({ title: "Your plan is already active ✓", msg: "We received your payment and started the " + planLabel(+plan.days) + " plan automatically. You do not need to do anything more.", actions: [{ label: "OK", primary: true }] }); return; }
   if (btn) btn.disabled = true;
   const pr = S.profile || {}, pid = "CF" + newToken().slice(0, 10).toUpperCase();
   try {

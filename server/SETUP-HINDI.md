@@ -1,0 +1,38 @@
+# Automatic plan activation (Cashfree -> Cloudflare Worker -> Firebase)
+
+Lab Cashfree form se pay kare to plan apne aap chalu ho jata hai. Ye server free hai.
+**Kisi bhi secret (Cashfree Secret Key, Firebase service-account JSON) ko chat, website ya GitHub par mat daalna.**
+Sirf Cloudflare ke "Secrets" box mein daalna hai.
+
+## 1. Firebase ki chaabi (service account)
+1. Firebase Console -> Project settings -> **Service accounts** -> **Generate new private key**.
+2. Ek `.json` file download hogi. Use khol kar poora text copy kar lo (ye step 3 mein chahiye).
+
+## 2. Cashfree ka Secret Key
+Cashfree dashboard -> **Developers -> API Keys** -> **Secret Key** copy karo (Live mode ka).
+
+## 3. Cloudflare Worker banao
+1. dash.cloudflare.com par free account banao -> **Workers & Pages -> Create -> Create Worker**.
+2. Naam: `pathosaathi-pay` -> **Deploy** -> **Edit code**.
+3. Pehla code hata kar `server/cashfree-worker.js` ka poora code paste karo -> **Deploy**.
+4. **Settings -> Variables and Secrets -> Add** (type: *Secret*):
+   - `CASHFREE_SECRET` = Cashfree ka Secret Key
+   - `SA_JSON` = step 1 wali poori JSON file ka text
+5. Worker ka address aisa hoga: `https://pathosaathi-pay.<tumhara-naam>.workers.dev`
+   Browser mein kholo: "PathoSaathi payment webhook is running." dikhna chahiye.
+
+## 4. Cashfree mein webhook jodo
+Cashfree -> **Developers -> Webhooks -> Add Webhook URL** -> event: **Payment Forms**
+URL: `https://pathosaathi-pay.<tumhara-naam>.workers.dev/cashfree`
+
+## 5. Test
+1. Admin -> Plans & Pricing mein har plan ka Cashfree form link save hona chahiye.
+2. Ek lab account se form mein **wahi email** daal kar (login email) pay karo (pehle Rs 1 ka test form).
+3. 1 minute mein lab ka plan badh jana chahiye, aur Admin -> Payments mein **Auto-activated** dikhna chahiye.
+
+## Kaise kaam karta hai
+- Signature check: Cashfree ke asli bheje hue payment hi maane jaate hain.
+- Plan: form ke link se pata chalta hai ki kaunsa plan hai (isliye har plan ka alag form).
+- Lab: form ke email se (nahi mila to mobile se) lab dhoondta hai.
+- Amount plan ki price se kam ho, lab pause ho, ya lab na mile -> auto-activate nahi hota, Payments mein **pending** dikhta hai. Admin dekh kar activate kare.
+- Ek order do baar activate nahi hota.
