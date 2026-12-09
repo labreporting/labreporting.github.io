@@ -2,7 +2,7 @@
 // Loaded automatically for a new lab, and by "Update standard tests" on the Tests & Rates page.
 // Rates are examples only — each lab sets its own rate; updating never changes a lab's rates.
 // Every lab should still check ranges against its own analyser / kit insert.
-window.STD_TESTS_VER = 5;   // raise when ranges/parameters change, so labs see "Update standard tests"
+window.STD_TESTS_VER = 6;   // raise when ranges/parameters change, so labs see "Update standard tests"
 (function () {
   // n = number result: (name, unit, low, high, lowFemale, highFemale, referenceText)
   const n = (name, unit = "", low = "", high = "", lowF = "", highF = "", ref = "") => ({ name, unit, low: String(low), high: String(high), lowF: String(lowF), highF: String(highF), ref });
@@ -17,6 +17,7 @@ window.STD_TESTS_VER = 5;   // raise when ranges/parameters change, so labs see 
 
   const PN = "Negative, Positive", NR = "Non-Reactive, Reactive", GRADE = "Nil, Trace, +, ++, +++, ++++", SEEN = "Not seen, Seen";
   const CELLS = "Nil, 0-1, 1-2, 2-4, 3-5, 4-6, 6-8, 8-10, 10-15, 15-20, Plenty";
+  const WIDOPT = "No Agglutination, 1:20, 1:40, 1:80, 1:160, 1:320, 1:640";
   const TITRE = "Negative, 1:20, 1:40, 1:80, 1:160, 1:320, 1:640, Positive";
   const HAEM = "Haematology", BIO = "Biochemistry", HOR = "Hormones / Immunoassay", SER = "Serology", CLIN = "Clinical Pathology";
 
@@ -42,6 +43,28 @@ window.STD_TESTS_VER = 5;   // raise when ranges/parameters change, so labs see 
       h("Platelets"),
       n("Platelet Count", "lakh/cumm", 1.5, 4.1),
       n("MPV", "fL", 7.5, 11.5)]),
+    t("cbc_full", "Complete Blood Count (CBC) - Detailed", HAEM, 350, "CBC+", "EDTA Blood", "Automated Cell Counter", [
+      n("Hemoglobin", "g/dL", "13.5", "17.5", "12.0", "15.5"),
+      n("Total Leukocyte Count (TLC)", "/cumm", 4000, 11000),
+      h("Differential Leucocyte Count (DLC)"),
+      n("Neutrophils", "%", 40, 75),
+      n("Lymphocytes", "%", 20, 45),
+      n("Monocytes", "%", 2, 10),
+      n("Eosinophils", "%", 1, 5),
+      n("Red Blood Count (RBC)", "million/µl", 3.8, 4.8),
+      n("Packed Cell Volume (PCV/HCT)", "%", 36, 46),
+      sf(n("Mean Corpuscular Volume (MCV)", "fL", "83.0", "101.0"), "{Packed Cell Volume (PCV/HCT)} / {Red Blood Count (RBC)} * 10"),
+      sf(n("Mean Corpuscular Hemoglobin (MCH)", "pg", 27, 32), "{Hemoglobin} / {Red Blood Count (RBC)} * 10"),
+      sf(n("Mean Corpuscular Hb Concentration (MCHC)", "g/dL", 31.5, 34.5), "{Hemoglobin} / {Packed Cell Volume (PCV/HCT)} * 100"),
+      n("RDW-SD", "fl", 37, 54),
+      n("RDW-CV", "%", 11.6, 14),
+      n("Platelet Count", "lakh/cumm", 1.5, 4.5),
+      n("Mean Platelet Volume (MPV)", "fL", 6.5, "12.0"),
+      n("Platelet Haematocrit (PCT)", "%", 0.1, 0.28),
+      n("Platelet Distribution Width (PDW)", "fl", 15, 18)]),
+    t("malaria_pvpf", "Malaria Parasite P. Vivax and P. Falciparum Antigen", HAEM, 300, "MPAG2", "EDTA Whole Blood", "Rapid card", [
+      x("Plasmodium Vivax Antigen", "Negative", PN), x("Plasmodium Falciparum Antigen", "Negative", PN)],
+      "1. In the gametogony stage, P. falciparum antigen may not be secreted. Such carriers may show a falsely negative result.\n2. This test is also used to see response to treatment. A positive result 5 - 10 days after treatment may indicate a resistant strain of malaria.\n3. Test conducted on EDTA whole blood."),
     t("hb", "Haemoglobin (Hb)", HAEM, 60, "HB", "EDTA Blood", "", [n("Haemoglobin", "g/dL", "13.0", "17.0", "12.0", "15.0")]),
     t("tlcdlc", "TLC & DLC", HAEM, 120, "TLC/DLC", "EDTA Blood", "", [
       n("Total WBC Count", "/cumm", 4000, 11000),
@@ -156,6 +179,9 @@ window.STD_TESTS_VER = 5;   // raise when ranges/parameters change, so labs see 
     t("widal", "Widal Test (Slide)", SER, 150, "WIDAL", "Serum", "Slide agglutination", [
       x("S. Typhi O", "< 1:80", TITRE), x("S. Typhi H", "< 1:160", TITRE), x("S. Paratyphi AH", "< 1:80", TITRE), x("S. Paratyphi BH", "< 1:80", TITRE), x("Interpretation", "Negative", PN)],
       "Titres of 1:160 and above for O antigen are significant. A rising titre on repeat test is more meaningful."),
+    t("widal_slide", "Widal Test - Slide Agglutination", SER, 150, "WIDAL2", "Serum", "Slide agglutination based assay", [
+      x("Salmonella Typhi -\"O\" Antigen", "No Agglutination", WIDOPT), x("Salmonella Typhi -\"H\" Antigen", "No Agglutination", WIDOPT), x("Salmonella Paratyphi - A-H Antigen", "No Agglutination", WIDOPT), x("Salmonella Paratyphi - B-H Antigen", "No Agglutination", WIDOPT), x("IMPRESSION", "Negative", PN)],
+      "Widal test is a serological test used in the diagnosis of enteric (typhoid) fever. The patient's serum is mixed with killed Salmonella antigens (O, H, AH, BH) and observed for clumping, which shows that the matching antibody is present."),
     t("typhidot", "Typhi Dot (IgM / IgG)", SER, 400, "TYPHI", "Serum", "Rapid card", [x("Typhoid IgM", "Negative", PN), x("Typhoid IgG", "Negative", PN)]),
     t("crp", "CRP (Quantitative)", SER, 350, "CRP", "Serum", "Turbidimetry", [n("C-Reactive Protein", "mg/L", 0, 6, "", "", "< 6")]),
     t("ra", "RA Factor", SER, 300, "RA", "Serum", "Turbidimetry / Latex", [n("RA Factor", "IU/mL", 0, 20, "", "", "< 20")]),
