@@ -801,6 +801,8 @@ function cur() {
   return i < 0 ? { name: h, arg: "" } : { name: h.slice(0, i), arg: h.slice(i + 1) };
 }
 const views = {};
+const brandKey = "brand";
+const cachedBrand = () => { try { const v = (localStorage.getItem(brandKey) || "").split("|"); return S.user && v[0] === S.user.uid ? v.slice(1).join("|") : ""; } catch (e) { return ""; } };
 function render() {
   if (PUB) return renderPublic();
   if (S.status === "verify") return;
@@ -815,7 +817,7 @@ function render() {
   const navKey = { case: "cases", view: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
   const L = S.lab || {};
-  const labName = L.name || S.profile.labName || "PathoSaathi";
+  const labName = L.name || cachedBrand() || S.profile.labName || "PathoSaathi";
   $("#brandName").textContent = labName;
   { const lg = labLogo(S.lab || {}), bm = $("#brandMark"); if (lg) { if (bm.dataset.src !== lg) { bm.innerHTML = `<img src="${lg}" alt="">`; bm.dataset.src = lg; } } else { bm.textContent = labName.trim().charAt(0).toUpperCase() || "L"; bm.dataset.src = ""; } }
   document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
@@ -830,10 +832,20 @@ function render() {
   if (S.isStaff && (S.licState === "none" || S.licState === "expired" || S.licState === "suspended")) { $("#view").innerHTML = `<div class="card login" style="margin:60px auto;max-width:460px;text-align:center"><h1>Lab plan not active</h1><p class="muted">The plan of <b>${esc((S.lab && S.lab.name) || "your lab")}</b> has ended or is paused. Please ask the lab owner to renew it. Then you can continue.</p></div>`; return; }
   if (S.user && !S.isAdmin && !S.isStaff && (S.licState === "none" || (S.licState === "expired" && isTrial())) && r.name !== "activate") { $("#view").innerHTML = views.activate.html(); views.activate.bind(); $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === "activate")); return; }
   if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
+  if (S.user && !S.isAdmin && S.status === "loading" && !["activate", "help", "settings"].includes(r.name)) { $("#view").innerHTML = `<div class="card empty">Loading…</div>`; return; }   // no half-empty page (0 patients, wrong name) while the data arrives
   $("#view").innerHTML = fn.html(r.arg);
   fn.bind && fn.bind(r.arg);
   try { gaTrack(r.name); } catch (e) {}
   if (!S.isAdmin) [["wa", "#c_wa"], ["sms", "#c_sms"], ["labels", "#c_lab"]].forEach(([k, sel]) => { if (!featOn(k)) $$(sel).forEach(b => b.style.display = "none"); });
+}
+// When the lab changes its name, the old name must not stay anywhere in the database: the sign-up profile (admin list), staff links and the online copies of reports.
+async function syncLabName(name) {
+  try { if (S.user && (S.profile || {}).labName !== name) await waitSave(S.db.doc("users/" + S.user.uid).set({ labName: name }, { merge: true })); } catch (e) {}
+  try { for (const m of (S.staff || [])) { const em = String(m.email || m.id || "").toLowerCase(); if (em) await waitSave(S.db.doc("staffLinks/" + em).update({ labName: name })).catch(() => {}); } } catch (e) {}
+  try {
+    const ids = (S.cases || []).filter(c => c.shareId).map(c => c.shareId);
+    for (let i = 0; i < ids.length; i += 25) await Promise.all(ids.slice(i, i + 25).map(id => S.db.doc("reports/" + id).update({ "lab.name": name }).catch(() => {})));
+  } catch (e) {}
 }
 /* ---------------- install as an app (desktop and phone) ---------------- */
 let deferredInstall = null;
@@ -983,7 +995,7 @@ views.dashboard = {
     const tc = {}; S.cases.filter(c => c.date >= days[0].k).forEach(c => { (c.packages || []).forEach(k => tc["Package: " + k.name] = (tc["Package: " + k.name] || 0) + 1); (c.tests || []).filter(x => !x.pkg).forEach(x => tc[x.name] = (tc[x.name] || 0) + 1); });
     const top = Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 6), tmax = Math.max(1, ...top.map(x => x[1]));
     return `
-      <div class="top"><div><div class="hello">${hello()} 👋</div><h1>${esc(S.lab.name || S.profile.labName || "Dashboard")}</h1><div class="sub">Here's what's happening in your lab today</div></div>
+      <div class="top"><div><div class="hello">${hello()} 👋</div><h1>${esc(S.lab.name || cachedBrand() || S.profile.labName || "Dashboard")}</h1><div class="sub">Here's what's happening in your lab today</div></div>
         <div class="actions"><a class="btn ghost" href="#summary">View summary</a><a class="btn" href="#register">+ New Patient</a></div></div>
       <div class="kpis">
         ${kpiI("users", "c1", "Patients today", todays.length, ready + " report" + (ready === 1 ? "" : "s") + " ready")}
@@ -1477,12 +1489,12 @@ views.case = {
     };
     $("#c_del").onclick = async () => {
       if (!(await confirmBox(`Delete ${pname(cw.patient)} (${cw.regNo})?\n\nThe report, the bill and the online report opened by its QR code will all be removed permanently.`, "Delete", { title: "Delete this patient record?" }))) return;
-      // Delete the record and its online (QR) copy together, so nothing of it stays in the database.
+      // Delete the record and every online copy of it (QR report and patient-portal entry), so nothing of it stays in the database.
       try {
-        const b = S.db.batch();
-        b.delete(S.db.doc(lp("cases/" + cw.id)));
-        if (cw.shareId) b.delete(S.db.doc("reports/" + cw.shareId));
-        await waitSave(b.commit());
+        const owner = S.labUid || S.user.uid, pk = window.portalKeyOf ? await window.portalKeyOf(cw, owner).catch(() => "") : "";
+        await waitSave(S.db.doc(lp("cases/" + cw.id)).delete());
+        if (cw.shareId) await waitSave(S.db.doc("reports/" + cw.shareId).delete()).catch(() => {});
+        if (pk) await waitSave(S.db.doc("portal/" + pk).delete()).catch(() => {});
         dirty = false; toast("Record deleted. Its online report link no longer works."); location.hash = "cases";
       } catch (e) { toast(errMsg(e), "err"); }
     };
@@ -3081,7 +3093,8 @@ views.settings = {
       L.lhBottom = Math.min(120, Math.max(10, num($("#s_lhBottom").value) ?? 40));
       L.newPagePerDept = $("#s_newPage").checked;
       if (!L.name) { toast("Enter your lab name.", "err"); return; }
-      if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); }
+      const prevName = (S.lab && S.lab.name) || "", prevProf = (S.profile && S.profile.labName) || "";
+      if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); if (!S.isStaff && (L.name !== prevName || L.name !== prevProf)) syncLabName(L.name); }
     };
     const allCases = async () => (await S.db.collection(lp("cases")).get()).docs.map(d => ({ ...d.data(), id: d.id }));
     $("#bk_csv").onclick = async () => {
@@ -3635,7 +3648,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     // Until the lab fills Lab Settings, use the name / mobile / email given at sign-up
     // (so reports, the online report and its "Call lab" button are never blank).
     let labRaw = {};
-    const mergeLab = () => { const L = { ...labRaw }, p = S.profile || {}; if (!L.name && p.labName) L.name = p.labName; if (!L.phone && p.mobile) L.phone = p.mobile; if (!L.email && p.email) L.email = p.email; S.lab = L; };
+    const mergeLab = () => { const L = { ...labRaw }, p = S.profile || {}; if (!L.name) { const cb = !(S.got && S.got.lab) ? cachedBrand() : ""; if (cb) L.name = cb; else if (p.labName) L.name = p.labName; } else { try { localStorage.setItem(brandKey, S.user.uid + "|" + L.name); } catch (e) {} } if (!L.phone && p.mobile) L.phone = p.mobile; if (!L.email && p.email) L.email = p.email; S.lab = L; };
     unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); }, () => {}));
     unsubs.push(db.collection(lp("cases")).orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
     unsubs.push(db.collection(lp("tests")).onSnapshot(s => {

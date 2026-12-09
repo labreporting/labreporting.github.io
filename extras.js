@@ -482,6 +482,7 @@
     const data = new TextEncoder().encode(owner + "|" + String(regNo).trim().toLowerCase() + "|" + mobile);
     const h = await crypto.subtle.digest("SHA-256", data); return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, "0")).join("");
   }
+  window.portalKeyOf = async (c, owner) => { const mb = mob10(c.patient && c.patient.mobile); return c.regNo && mb.length === 10 ? portalKey(owner, c.regNo, mb) : ""; };
   // every report that is shared also gets a portal entry, so the patient can find it with Reg No + mobile
   const pub0 = publishReport;
   publishReport = async function (c, saveFn) {
