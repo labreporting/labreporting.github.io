@@ -3438,7 +3438,7 @@ function payRefBox(plan) {
   return new Promise(res => {
     const m = $("#modal"), amt = planPrice(plan);
     m.innerHTML = `<div class="mback"><div class="mbox pop" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h3 id="mTitle">Pay ₹${esc(amt)} · ${esc(planLabel(+plan.days))} plan</h3>
-      <p><b>Step 1.</b> Open the secure Cashfree page and pay by UPI, card or net banking. In the form, use <b>this same email: ${esc(S.user.email || "")}</b> so your plan starts automatically.</p>
+      <p><b>Step 1.</b> Open the secure Cashfree page and pay by UPI, card or net banking. In the form, type this in the <b>Lab login email</b> field: <b>${esc(S.user.email || "")}</b>. Then your plan starts automatically.</p>
       <div class="pact" style="justify-content:flex-start"><a class="btn" id="pr_open" href="${esc(String(plan.payLink).trim())}" target="_blank" rel="noopener noreferrer">Open payment page ↗</a></div>
       <p style="margin-top:14px"><b>Step 2.</b> After paying, type the Cashfree Order ID / UPI reference (UTR) from your payment message, then press "I have paid".</p>
       <label for="pr_ref">Payment reference (Order ID / UTR)<input id="pr_ref" autocomplete="off" placeholder="e.g. 4123456789"></label>

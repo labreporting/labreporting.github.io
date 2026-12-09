@@ -62,22 +62,26 @@ async function handle(raw, env) {
   const slug = lastSeg(form.form_url) || String(form.form_id || "").toLowerCase();
   const plan = plans.find(p => p.payLink && (lastSeg(p.payLink) === slug));
   if (!plan) return "ignored: form is not a plan link (" + slug + ")";
-  const amount = +o.order_amount || 0, email = String(cd.customer_email || "").trim().toLowerCase(), phone = tail10(cd.customer_phone);
+  const amount = +o.order_amount || 0, phone = tail10(cd.customer_phone);
+  // Lab email: the form's own "Lab login email" field is best; UPI payments often send a placeholder @cashfree.com email, which is ignored.
+  const fe = (cd.customer_fields || []).find(f => /e-?mail|login/i.test(String(f.title || "")) && /@/.test(String(f.value || "")));
+  const emails = [fe && fe.value, cd.customer_email].map(x => String(x || "").trim().toLowerCase()).filter(x => x && !/@cashfree\.com$/.test(x));
+  const email = emails[0] || "";
 
-  // 2) which lab paid? email first, then mobile
-  let uid = "", prof = {};
-  if (email) { const d = (await fs.query("users", "email", email))[0]; if (d) { uid = d.name.split("/").pop(); prof = d.fields; } }
-  if (!uid && phone.length === 10) { const d = (await fs.query("users", "mobile", phone))[0]; if (d) { uid = d.name.split("/").pop(); prof = d.fields; } }
+  // 2) which lab paid? Email = sure match. Mobile only = a guess (an admin must confirm it).
+  let uid = "", prof = {}, by = "";
+  for (const e of emails) { const d = (await fs.query("users", "email", e))[0]; if (d) { uid = d.name.split("/").pop(); prof = d.fields; by = "email"; break; } }
+  if (!uid && phone.length === 10) { const ds = await fs.query("users", "mobile", phone); if (ds.length === 1) { uid = ds[0].name.split("/").pop(); prof = ds[0].fields; by = "mobile"; } }
 
   const now = new Date(), common = { email: email || val(prof.email) || "", labName: val(prof.labName) || cd.customer_name || "", mobile: phone, days: +plan.days, amount, listPrice: +plan.price, coupon: "", paymentId: orderId, ref: orderId, provider: "cashfree", createdAt: now };
   const payDoc = { name: fs.name("payments/" + orderId) };
   const lic = uid ? await fs.get("licenses/" + uid) : null, L = lic ? lic.fields : {};
   const suspended = !!(L.suspended && L.suspended.booleanValue);
-  const safe = uid && !suspended && amount >= +plan.price;
+  const safe = uid && by === "email" && !suspended && amount >= +plan.price;
 
   if (!safe) {   // cannot activate safely: leave it for the admin
-    const why = !uid ? "Lab not found for this email/mobile" : suspended ? "Lab account is paused" : "Amount is less than the plan price";
-    const r = await fs.commit([{ update: { ...payDoc, fields: fieldsOf({ ...common, uid, status: "pending", unmatched: !uid, note: why }) }, currentDocument: { exists: false } }]);
+    const why = !uid ? "Lab not found for this email/mobile" : by !== "email" ? "Matched by mobile number only. Check it is the right lab, then press Activate" : suspended ? "Lab account is paused" : "Amount is less than the plan price";
+    const r = await fs.commit([{ update: { ...payDoc, fields: fieldsOf({ ...common, uid, status: "pending", unmatched: !uid, matchedBy: by, note: why }) }, currentDocument: { exists: false } }]);
     return r.ok ? "saved pending: " + why : r.status === 409 ? "duplicate" : "commit failed " + r.status + " " + r.text;
   }
 

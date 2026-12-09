@@ -25,6 +25,11 @@ Cashfree dashboard -> **Developers -> API Keys** -> **Secret Key** copy karo (Li
 Cashfree -> **Developers -> Webhooks -> Add Webhook URL** -> event: **Payment Forms**
 URL: `https://pathosaathi-pay.<tumhara-naam>.workers.dev/cashfree`
 
+## 4b. Har Cashfree form mein ek extra field jodo (zaroori)
+Form edit karo -> Step 3 (extra fields) mein ek **Text field** jodo, naam: **Lab login email** (required).
+Lab is box mein apna login email likhega. UPI se pay karne par Cashfree kabhi-kabhi nakli email (no-reply@cashfree.com) bhejta hai, isliye ye field zaroori hai.
+Email se lab mile to plan turant chalu. Sirf mobile se mile to admin ko "Activate" dabana padta hai (galat lab ko plan na mile).
+
 ## 5. Test
 1. Admin -> Plans & Pricing mein har plan ka Cashfree form link save hona chahiye.
 2. Ek lab account se form mein **wahi email** daal kar (login email) pay karo (pehle Rs 1 ka test form).
