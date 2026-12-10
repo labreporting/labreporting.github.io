@@ -940,8 +940,7 @@ views.notify = {
     const who = n => n.to === "all" ? "All labs" : ((S.users || []).find(u => u.id === n.to) || {}).labName || n.to;
     return `<div class="top"><div><h1>Notifications</h1><div class="sub">Messages that labs see under the 🔔 bell on their website</div></div></div>
       <section class="card form" style="max-width:760px"><h2>Send a notification</h2>
-        <label for="n_to">Send to<input id="n_to" list="n_labs" value="${esc(to ? lab(to) : "All labs")}" autocomplete="off" placeholder="All labs, or type a lab name to pick one"></label>
-        <datalist id="n_labs"><option value="All labs">${labs.map(l => `<option value="${esc(lab(l))}">`).join("")}</datalist>
+        <label for="n_to">Send to<select id="n_to"><option value="all">All labs (everyone)</option>${labs.map(l => `<option value="${esc(l.id)}"${to && to.id === l.id ? " selected" : ""}>${esc(lab(l))}</option>`).join("")}</select></label>
         <label for="n_title">Title (short)<input id="n_title" maxlength="80" placeholder="e.g. Payment verification"></label>
         <label for="n_msg">Message<textarea id="n_msg" rows="4" maxlength="600" placeholder="Write the message the lab owner will read"></textarea></label>
         <div class="actions" style="flex-wrap:wrap"><span class="small muted">Quick text:</span>
@@ -955,8 +954,8 @@ views.notify = {
     $$("[data-q]").forEach(b => b.onclick = () => { const q = Q[+b.dataset.q]; $("#n_title").value = q[0]; $("#n_msg").value = q[1]; S.dirty = true; });
     ["n_to", "n_title", "n_msg"].forEach(id => $("#" + id).addEventListener("input", () => S.dirty = true));
     $("#n_send").onclick = async () => {
-      const labs = S.users || [], lab = n => `${n.labName || "(no name)"} · ${n.email || ""}`, v = $("#n_to").value.trim(), msg = $("#n_msg").value.trim(), title = $("#n_title").value.trim();
-      let to = "all"; if (v && v.toLowerCase() !== "all labs") { const f = labs.find(x => lab(x) === v); if (!f) { toast("Pick the lab from the list that appears while typing.", "err"); return; } to = f.id; }
+      const v = $("#n_to").value, msg = $("#n_msg").value.trim(), title = $("#n_title").value.trim();
+      const to = v || "all";
       if (!msg) { toast("Write the message first.", "err"); return; }
       if (to === "all" && !(await confirmBox("Send this to ALL labs?", "Send", { title: "Send to everyone?" }))) return;
       try { await S.db.collection("notifications").add({ to, title, message: msg, createdAt: firebase.firestore.FieldValue.serverTimestamp(), by: (S.user && S.user.email) || "" }); S.dirty = false; S.notifyTo = null; toast("Notification sent"); render(); } catch (e) { toast(errMsg(e), "err"); }
