@@ -10,7 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="admin.webmanifest">
 <meta name="theme-color" content="#0b6e78">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -383,7 +383,7 @@ table.plans input{width:100%}
       <a href="#settings" data-r="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Software Settings</span></a>
       <a href="#tools" data-r="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Tools</span></a>
     </nav>
-    <div class="foot"><div id="whoami"></div><a class="btn ghost sm" id="openLab" href="./" target="_blank" rel="noopener" style="margin-top:8px">Open lab website</a><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
+    <div class="foot"><div id="whoami"></div><button class="btn sm" id="instBtn" type="button" style="margin-top:8px;display:none">Install Admin app</button><a class="btn ghost sm" id="openLab" href="./" target="_blank" rel="noopener" style="margin-top:8px">Open lab website</a><button class="btn ghost sm" id="logoutBtn" type="button" style="margin-top:6px;display:none">Log out</button></div>
   </aside>
   <main>
     <header class="topbar">
@@ -1270,6 +1270,17 @@ render();
     unsubs.push(db.collection("agents").limit(500).onSnapshot(s => { S.agents = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((x, y) => String(x.name).localeCompare(String(y.name))); onData(); }, () => {}));
     unsubs.push(db.collection("licenses").limit(2000).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.lic = m; ready(); }, fail));
   });
+})();
+</script>
+<script>
+// Install the admin console as its own app (separate from the lab app).
+(function () {
+  let dp = null; const b = () => document.getElementById("instBtn");
+  const standalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch (e) { return false; } };
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); dp = e; if (b() && !standalone()) b().style.display = ""; });
+  window.addEventListener("appinstalled", () => { dp = null; if (b()) b().style.display = "none"; });
+  document.addEventListener("click", async e => { if (!(e.target.closest && e.target.closest("#instBtn")) || !dp) return; const p = dp; dp = null; try { p.prompt(); await p.userChoice; } catch (x) {} if (b()) b().style.display = "none"; });
+  if ("serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}));
 })();
 </script>
 <script src="modal-guard.js"></script>
