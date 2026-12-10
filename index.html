@@ -832,7 +832,7 @@ function render() {
   if (S.isStaff && (S.licState === "none" || S.licState === "expired" || S.licState === "suspended")) { $("#view").innerHTML = `<div class="card login" style="margin:60px auto;max-width:460px;text-align:center"><h1>Lab plan not active</h1><p class="muted">The plan of <b>${esc((S.lab && S.lab.name) || "your lab")}</b> has ended or is paused. Please ask the lab owner to renew it. Then you can continue.</p></div>`; return; }
   if (S.user && !S.isAdmin && !S.isStaff && (S.licState === "none" || (S.licState === "expired" && isTrial())) && r.name !== "activate") { $("#view").innerHTML = views.activate.html(); views.activate.bind(); $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === "activate")); return; }
   if (S.status === "noconfig") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto"><h1>Setup needed</h1><p>Firebase is not connected yet. Open <b>firebase-config.js</b> in your GitHub repo and paste your Firebase web config there. The steps are in README.md.</p></div>`; return; }
-  if (S.user && !S.isAdmin && S.status === "loading" && !["activate", "help", "settings"].includes(r.name)) { $("#view").innerHTML = `<div class="card empty">Loading…</div>`; return; }   // no half-empty page (0 patients, wrong name) while the data arrives
+  if (S.user && !S.isAdmin && S.status === "loading" && !["activate", "help"].includes(r.name)) { $("#view").innerHTML = `<div class="card empty">Loading…</div>`; return; }   // no half-empty page (0 patients, wrong name) while the data arrives
   $("#view").innerHTML = fn.html(r.arg);
   fn.bind && fn.bind(r.arg);
   try { gaTrack(r.name); } catch (e) {}
@@ -3503,7 +3503,7 @@ views.activate = {
     const plans = appPlans(), canPay = anyPayLink();
     const best = plans.find(p => p.popular) || (plans.length > 1 ? plans.reduce((a, p) => (p.price / p.days < a.price / a.days ? p : a), plans[0]) : null);
     const pend = (S.payments || []).filter(p => p.status === "pending");
-    const planHtml = st === "admin" || st === "suspended" ? "" : `
+    const planHtml = st === "admin" || st === "suspended" || st === "loading" ? "" : `
       <section class="card" style="max-width:860px;margin-top:16px"><h2>${isRenewing() ? "Renew your plan" : st === "trial" || st === "trialEnded" || st === "none" ? "Activate your plan" : "Choose a plan"}</h2>
         ${isRenewing() ? renewNote() : ""}
         ${pend.length ? `<div class="paynote">✓ Payment of ₹${esc(pend[0].amount)} noted (ref ${esc(pend[0].ref || pend[0].paymentId)}). Your plan will be activated once we confirm it.</div>` : ""}

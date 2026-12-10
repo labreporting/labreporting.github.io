@@ -539,6 +539,8 @@ function render() {
   const r = views[cur()] ? cur() : "dashboard";
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === r));
   $("#banner").innerHTML = S.status === "loading" ? `<div class="banner">Loading…</div>` : S.status === "denied" ? `<div class="banner">This account can't read admin data. Add your email to isAdmin() in the Firestore rules and publish them.</div>` : "";
+  // The settings pages build their forms from app/settings: never show (or save) them before it has loaded, or an empty form could overwrite the real settings.
+  if (["control", "plans", "settings", "coupons"].includes(r) && !S.appReady) { $("#view").innerHTML = `<div class="card empty">${S.appFail ? "Settings could not be loaded. Check the internet and refresh this page." : "Loading…"}</div>`; return; }
   $("#view").innerHTML = views[r].html();
   views[r].bind && views[r].bind();
 }
@@ -1195,7 +1197,7 @@ render();
   const app = firebase.initializeApp(cfg, "admin-console");
   const auth = app.auth(), db = app.firestore(); S.db = db; S.auth = auth;
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
-  db.doc("app/settings").get().then(s => { S.app = s.exists ? s.data() : {}; onData(); }).catch(() => {});
+  db.doc("app/settings").get().then(s => { S.app = s.exists ? s.data() : {}; S.appReady = true; S.planDraft = null; onData(); }).catch(() => { S.appFail = true; onData(); });
   $("#logoutBtn").onclick = () => auth.signOut();
   let unsubs = [];
   auth.onAuthStateChanged(async user => {
