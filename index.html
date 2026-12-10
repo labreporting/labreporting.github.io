@@ -1129,6 +1129,18 @@ views.register = {
     $("#r_dtype").addEventListener("change", renderBill);
     $("#r_full").onclick = () => { $("#r_paid").value = calcReg().net; renderBill(); };
     f.onsubmit = e => { e.preventDefault(); saveReg(true); };
+    // Enter moves to the next box (name > age > gender > mobile > referred by > address > test search); it never saves by mistake.
+    const ORDER = ["r_name", "r_age", "r_gender", "r_mobile", "r_doc", "r_addr", "r_q"], BILL = ["r_disc", "r_dtype", "r_paid", "r_mode"];
+    f.addEventListener("keydown", e => {
+      if (e.key !== "Enter" || e.isComposing) return;
+      const t = e.target; if (!t || !/^(INPUT|SELECT)$/.test(t.tagName) || t.type === "checkbox" || t.type === "button") return;
+      e.preventDefault();
+      let i = ORDER.indexOf(t.id), list = ORDER;
+      if (i < 0) { const j = ["r_title"].indexOf(t.id); if (j === 0) { $("#r_name").focus(); return; } if (["r_unit"].includes(t.id)) { $("#r_gender").focus(); return; } if (["r_sample", "r_coll"].includes(t.id)) { $("#r_q").focus(); return; } list = BILL; i = BILL.indexOf(t.id); }
+      if (i < 0) return;
+      if (list === BILL && i === BILL.length - 1) { saveReg(true); return; }   // Enter on the last billing box = Save & enter results
+      const nx = $("#" + list[i + 1]); if (nx) { nx.focus(); if (nx.select && nx.tagName === "INPUT" && nx.type !== "datetime-local") try { nx.select(); } catch (x) {} }
+    });
     $("#r_save2").onclick = () => { if (f.reportValidity()) saveReg(false); };
   }
 };
