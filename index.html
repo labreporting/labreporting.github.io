@@ -3455,7 +3455,9 @@ async function startTrial(user) {
 let couponIn = "";
 const couponOf = () => { const c = String(couponIn || "").trim().toUpperCase(); if (!c) return null; return (Array.isArray(S.app.coupons) ? S.app.coupons : []).find(k => k.code === c && !k.off && (!k.until || Date.parse(k.until + "T23:59:59") >= nowMs())) || null; };
 const planPrice = p => { if (typeof payLinkOk === "function" && payLinkOk(p.payLink)) return Math.max(1, Math.round(+p.price)); const c = couponOf(); let v = +p.price; if (c) v = c.type === "flat" ? v - (+c.value || 0) : v - v * (+c.value || 0) / 100; return Math.max(1, Math.round(v)); };
-const appPlans = () => (Array.isArray(S.app.plans) ? S.app.plans : []).filter(p => +p.days > 0 && +p.price > 0).sort((a, b) => a.days - b.days);
+// A lab that already has a paid plan sees the Renewal plans; a new lab (or one on the free demo) sees the Activation plans. If one list is empty the other is shown, so there is always something to buy.
+const isRenewing = () => !!S.license && !isTrial() && !S.isAdmin;
+const appPlans = () => { const all = (Array.isArray(S.app.plans) ? S.app.plans : []).filter(p => +p.days > 0 && +p.price > 0), want = isRenewing() ? "renew" : "new", mine = all.filter(p => (p.kind === "renew" ? "renew" : "new") === want); return (mine.length ? mine : all).sort((a, b) => a.days - b.days); };
 const payLinkOk = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || "").trim());
 const anyPayLink = () => appPlans().some(p => payLinkOk(p.payLink));
 // Cashfree Payment Link: the lab opens the plan's payment page, pays, then confirms here. The admin checks it in the Cashfree dashboard and activates the plan.
@@ -3495,7 +3497,7 @@ views.activate = {
     const best = plans.find(p => p.popular) || (plans.length > 1 ? plans.reduce((a, p) => (p.price / p.days < a.price / a.days ? p : a), plans[0]) : null);
     const pend = (S.payments || []).filter(p => p.status === "pending");
     const planHtml = st === "admin" || st === "suspended" ? "" : `
-      <section class="card" style="max-width:860px;margin-top:16px"><h2>${st === "active" ? "Renew / extend your plan" : "Choose a plan"}</h2>
+      <section class="card" style="max-width:860px;margin-top:16px"><h2>${isRenewing() ? "Renew your plan" : st === "trial" || st === "trialEnded" || st === "none" ? "Activate your plan" : "Choose a plan"}</h2>
         ${pend.length ? `<div class="paynote">✓ Payment of ₹${esc(pend[0].amount)} noted (ref ${esc(pend[0].ref || pend[0].paymentId)}). Your plan will be activated once we confirm it.</div>` : ""}
         ${plans.length && !canPay && (S.app.coupons || []).length ? `<div class="row" style="align-items:flex-end;margin:4px 0 12px"><label for="cp_in" style="max-width:260px">Have a coupon code?<input id="cp_in" value="${esc(couponIn)}" placeholder="e.g. FIRST500" autocomplete="off" style="text-transform:uppercase"></label><button class="btn ghost sm" id="cp_apply" type="button" style="margin-bottom:2px">Apply</button>${couponOf() ? `<span class="small" style="color:var(--ok);margin-bottom:8px">✓ Coupon ${esc(couponOf().code)} applied</span>` : ""}</div>` : ""}
         ${plans.length ? `<div class="plangrid">${plans.map((p, i) => { const off = +p.mrp > +p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0; return `<div class="plancard${p === best ? " best" : ""}">${p === best ? `<span class="ptag">${p.popular ? "Most popular" : "Best value"}</span>` : ""}

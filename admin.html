@@ -1018,24 +1018,27 @@ function planCardsHtml(plans) {
 views.plans = {
   html() {
     if (!S.planDraft) S.planDraft = (Array.isArray(S.app.plans) && S.app.plans.length ? S.app.plans : [{ days: 30, price: "" }, { days: 180, price: "" }, { days: 365, price: "" }]).map(p => ({ ...p }));
-    const P = S.planDraft;
-    const row = (p, i) => `<tr>
+    const P = S.planDraft, pk = p => (p.kind === "renew" ? "renew" : "new");
+    const row = (p, i, kind) => `<tr>
       <td><input data-i="${i}" data-k="name" value="${esc(p.name || "")}" placeholder="${esc(planLabel(+p.days || 30))}"></td>
       <td><select data-i="${i}" data-k="days">${DUR.map(([d, l]) => `<option value="${d}"${+p.days === d ? " selected" : ""}>${l}</option>`).join("")}${p.days && !DUR.some(x => x[0] === +p.days) ? `<option value="${esc(p.days)}" selected>${esc(p.days)} days</option>` : ""}</select></td>
       <td><input data-i="${i}" data-k="price" type="number" min="1" value="${esc(p.price || "")}" placeholder="e.g. 499"></td>
       <td><input data-i="${i}" data-k="mrp" type="number" min="0" value="${esc(p.mrp || "")}" placeholder="optional"></td>
       <td><input data-i="${i}" data-k="note" value="${esc(p.note || "")}" placeholder="e.g. Diwali offer"></td>
       <td><input data-i="${i}" data-k="payLink" type="url" value="${esc(p.payLink || "")}" placeholder="https://payments.cashfree.com/forms/..." style="min-width:230px"></td>
-      <td style="text-align:center"><input type="radio" name="pop" data-pop="${i}"${p.popular ? " checked" : ""} aria-label="Most popular"></td>
+      <td style="text-align:center"><input type="radio" name="pop_${kind}" data-pop="${i}"${p.popular ? " checked" : ""} aria-label="Most popular"></td>
       <td><button class="btn danger sm" type="button" data-rm="${i}" aria-label="Remove plan">✕</button></td></tr>`;
-    return `<div class="top"><div><h1>Plans &amp; Pricing</h1><div class="sub">These plans and prices are shown to every lab on its Plan &amp; Activation page</div></div>
+    const KIND = { new: ["Activation plans (new labs)", "Shown to labs that just registered or are on the free demo. This is their first purchase."], renew: ["Renewal plans (existing labs)", "Shown to labs that already have a paid plan, so they can renew. Make these cheaper if you want to reward loyal labs."] };
+    const sect = kind => { const idx = P.map((p, i) => [p, i]).filter(([p]) => pk(p) === kind), n = idx.length;
+      return `<section class="card form" style="margin-top:16px">
+        <h2>${KIND[kind][0]}</h2><p class="small muted" style="margin:-6px 0 8px">${KIND[kind][1]}</p>
+        <div class="tbl-wrap"><table class="plans" data-kind="${kind}"><thead><tr><th>Plan name</th><th>Duration</th><th>Price (₹)</th><th>Old price (₹)</th><th>Offer text</th><th>Cashfree payment link</th><th>Popular</th><th></th></tr></thead><tbody>${idx.map(([p, i]) => row(p, i, kind)).join("")}</tbody></table></div>
+        <div class="actions"><button class="btn ghost sm" data-add="${kind}" type="button"${n >= 6 ? " disabled" : ""}>+ Add plan</button><span class="small muted">Old price shows crossed out with "% off". Leave price empty to hide a plan.</span></div>
+        <h3 style="margin:16px 0 8px;font-size:14px">How labs will see it</h3><div id="plPrev_${kind}">${planCardsHtml(P.filter(p => pk(p) === kind))}</div>
+      </section>`; };
+    return `<div class="top"><div><h1>Plans &amp; Pricing</h1><div class="sub">New labs see the Activation plans. Labs that already have a paid plan see the Renewal plans.</div></div>
         <div class="actions" style="margin:0"><a class="btn ghost" href="${labUrl()}#activate" target="_blank" rel="noopener">Open lab website</a><button class="btn" id="pl_save" type="button">Save plans</button></div></div>
-      <section class="card form">
-        <h2>Your plans</h2>
-        <div class="tbl-wrap"><table class="plans"><thead><tr><th>Plan name</th><th>Duration</th><th>Price (₹)</th><th>Old price (₹)</th><th>Offer text</th><th>Cashfree payment link</th><th>Popular</th><th></th></tr></thead><tbody id="plRows">${P.map(row).join("")}</tbody></table></div>
-        <div class="actions"><button class="btn ghost sm" id="pl_add" type="button"${P.length >= 6 ? " disabled" : ""}>+ Add plan</button><span class="small muted">Old price shows crossed out with "% off". Leave price empty to hide a plan.</span></div>
-      </section>
-      <section class="card" style="margin-top:16px"><h2>How labs will see it</h2><div id="plPrev">${planCardsHtml(P)}</div></section>
+      ${sect("new")}${sect("renew")}
       <section class="card form" style="margin-top:16px;max-width:720px">
         <h2>Online payment (Cashfree)</h2>
         <p class="small muted" style="margin:0 0 6px"><b>How to set up (no secret key needed on the website):</b></p>
@@ -1044,15 +1047,16 @@ views.plans = {
       </section>`;
   },
   bind() {
-    const P = S.planDraft, prev = () => { $("#plPrev").innerHTML = planCardsHtml(P); };
-    $$("#plRows [data-k]").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => { S.dirty = true; const p = P[+el.dataset.i], k = el.dataset.k; p[k] = ["days", "price", "mrp"].includes(k) ? (+el.value || "") : el.value; prev(); }));
-    $$("#plRows [data-pop]").forEach(el => el.onchange = () => { S.dirty = true; P.forEach((p, i) => { if (+el.dataset.pop === i) p.popular = true; else delete p.popular; }); prev(); });
-    $$("#plRows [data-rm]").forEach(b => b.onclick = () => { S.dirty = true; P.splice(+b.dataset.rm, 1); render(); });
-    $("#pl_add").onclick = () => { S.dirty = true; const used = P.map(p => +p.days); P.push({ days: (DUR.find(d => !used.includes(d[0])) || DUR[0])[0], price: "" }); render(); };
+    const P = S.planDraft, pk = p => (p.kind === "renew" ? "renew" : "new");
+    const prev = () => ["new", "renew"].forEach(k => { const el = $("#plPrev_" + k); if (el) el.innerHTML = planCardsHtml(P.filter(p => pk(p) === k)); });
+    $$("table.plans [data-k]").forEach(el => el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => { S.dirty = true; const p = P[+el.dataset.i], k = el.dataset.k; p[k] = ["days", "price", "mrp"].includes(k) ? (+el.value || "") : el.value; prev(); }));
+    $$("table.plans [data-pop]").forEach(el => el.onchange = () => { S.dirty = true; const kind = pk(P[+el.dataset.pop]); P.forEach((p, i) => { if (pk(p) !== kind) return; if (+el.dataset.pop === i) p.popular = true; else delete p.popular; }); prev(); });
+    $$("table.plans [data-rm]").forEach(b => b.onclick = () => { S.dirty = true; P.splice(+b.dataset.rm, 1); render(); });
+    $$("[data-add]").forEach(b => b.onclick = () => { S.dirty = true; const kind = b.dataset.add, used = P.filter(p => pk(p) === kind).map(p => +p.days); P.push({ days: (DUR.find(d => !used.includes(d[0])) || DUR[0])[0], price: "", ...(kind === "renew" ? { kind: "renew" } : {}) }); render(); });
     $("#pl_save").onclick = async () => {
       const badLink = P.find(p => p.payLink && String(p.payLink).trim() && !/^https:\/\/[^\s"'<>]+$/i.test(String(p.payLink).trim()));
       if (badLink) { toast("A Cashfree payment link must start with https:// and have no spaces.", "err"); return; }
-      const plans = P.filter(p => +p.days > 0 && +p.price > 0).map(p => ({ days: +p.days, price: +p.price, ...(p.name && p.name.trim() ? { name: p.name.trim() } : {}), ...(+p.mrp > +p.price ? { mrp: +p.mrp } : {}), ...(p.note && p.note.trim() ? { note: p.note.trim() } : {}), ...(p.popular ? { popular: true } : {}), ...(p.payLink && String(p.payLink).trim() ? { payLink: String(p.payLink).trim() } : {}) }));
+      const plans = P.filter(p => +p.days > 0 && +p.price > 0).map(p => ({ days: +p.days, price: +p.price, ...(p.name && p.name.trim() ? { name: p.name.trim() } : {}), ...(+p.mrp > +p.price ? { mrp: +p.mrp } : {}), ...(p.note && p.note.trim() ? { note: p.note.trim() } : {}), ...(p.popular ? { popular: true } : {}), ...(p.kind === "renew" ? { kind: "renew" } : {}), ...(p.payLink && String(p.payLink).trim() ? { payLink: String(p.payLink).trim() } : {}) }));
       if (!plans.length && !(await confirmBox("No plan has a price. Labs will not see any plan to buy. Save anyway?", "Save"))) return;
       try {
         await S.db.doc("app/settings").set({ plans }, { merge: true });
