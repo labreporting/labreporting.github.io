@@ -379,6 +379,11 @@ b.high{color:#d21414}b.low{color:#1d4ed8}
 .kitchk input{width:auto}
 .hello{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:2px}
 body.auth .topbar{display:none}
+.bellbtn{position:relative;padding:6px 10px}.bellbtn[hidden],.bellN[hidden],#bellPanel[hidden]{display:none!important}.bellN{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
+#bellPanel{position:fixed;top:64px;right:16px;width:min(380px,92vw);max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.22);z-index:60;padding:6px}
+#bellPanel .bh{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-weight:700}
+#bellPanel .bi{padding:10px;border-top:1px solid var(--line);border-radius:8px}#bellPanel .bi.new{background:var(--accent-soft)}
+#bellPanel .bi b{display:block;margin-bottom:2px}#bellPanel .bi p{margin:0;white-space:pre-wrap;word-break:break-word;font-size:13.5px}#bellPanel .bi small{color:var(--muted)}
 body.auth #banner,body.auth #view{padding:0}
 @media (max-width:900px){
   .app{grid-template-columns:1fr}
@@ -392,7 +397,7 @@ body.auth #banner,body.auth #view{padding:0}
   #banner,#view{padding-left:14px;padding-right:14px}
   .grid3{grid-template-columns:minmax(0,1fr)}
   .kpis:has(.ik){grid-template-columns:1fr 1fr}
-  .tb-right .btn{display:none}
+  .tb-right .btn:not(.bellbtn){display:none}
   .kpi.ik{flex-direction:column;align-items:flex-start;gap:8px}
 }
 @media print{.side,.topbar{display:none}}
@@ -495,8 +500,9 @@ img,svg,canvas,video{max-width:100%}
   <main>
     <header class="topbar">
       <div class="tb-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="gq" type="search" placeholder="Search patient by name, mobile or Reg No… (press Enter)" aria-label="Search patients"></div>
-      <div class="tb-right"><span class="tb-date" id="tbDate"></span><button class="btn ghost sm" id="themeBtn" type="button" aria-label="Change theme" style="padding:6px 10px">🌓</button><a class="btn sm" href="#register">+ New Patient</a><div class="avatar" id="tbAv" title="">L</div></div>
+      <div class="tb-right"><span class="tb-date" id="tbDate"></span><button class="btn ghost sm bellbtn" id="bellBtn" type="button" aria-label="Notifications" title="Notifications" hidden>🔔<span class="bellN" id="bellN" hidden></span></button><button class="btn ghost sm" id="themeBtn" type="button" aria-label="Change theme" style="padding:6px 10px">🌓</button><a class="btn sm" href="#register">+ New Patient</a><div class="avatar" id="tbAv" title="">L</div></div>
     </header>
+    <div id="bellPanel" hidden></div>
     <div id="banner"></div>
     <div id="view"></div>
   </main>
@@ -826,6 +832,7 @@ function render() {
   $("#tbDate").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
   $("#tbAv").textContent = (S.user && S.user.email || "L").charAt(0).toUpperCase(); $("#tbAv").title = S.user ? S.user.email : "";
   renderPlanBox();
+  try { bellUpdate(); } catch (e) {}
   $("#logoutBtn").style.display = S.user ? "" : "none";
   if (S.status === "login") { $("#view").innerHTML = loginView.html(); loginView.bind(); return; }
   // No plan, or the free demo has ended: only the Plan & Activation page opens (the server rules block saving too).
@@ -838,6 +845,30 @@ function render() {
   try { gaTrack(r.name); } catch (e) {}
   if (!S.isAdmin) [["wa", "#c_wa"], ["sms", "#c_sms"], ["labels", "#c_lab"]].forEach(([k, sel]) => { if (!featOn(k)) $$(sel).forEach(b => b.style.display = "none"); });
 }
+/* ---------------- notifications bell ---------------- */
+const seenKey = () => "notifSeen_" + (S.user ? S.user.uid : "");
+const bellSeen = () => { try { return +localStorage.getItem(seenKey()) || 0; } catch (e) { return 0; } };
+function bellUpdate() {
+  const b = $("#bellBtn"); if (!b) return;
+  b.hidden = !S.user || S.isAdmin;
+  const seen = bellSeen(), n = (S.notifs || []).filter(x => tsMs(x.createdAt) > seen).length, c = $("#bellN");
+  c.hidden = !n; c.textContent = n > 9 ? "9+" : n;
+  if (!$("#bellPanel").hidden) bellRender();
+}
+function bellRender(markSeen) {
+  const p = $("#bellPanel"), seen = bellSeen(), L = S.notifs || [];
+  p.innerHTML = `<div class="bh"><span>Notifications</span><button class="btn ghost sm" type="button" id="bellX" aria-label="Close">✕</button></div>` + (L.length ? L.map(x => `<div class="bi${tsMs(x.createdAt) > seen ? " new" : ""}">${x.title ? `<b>${esc(x.title)}</b>` : ""}<p>${esc(x.message || "")}</p><small>${esc(fmtDate(new Date(tsMs(x.createdAt) || Date.now()).toISOString()))}</small></div>`).join("") : `<div class="bi" style="color:var(--muted)">No notifications yet.</div>`);
+  $("#bellX").onclick = () => { p.hidden = true; };
+}
+document.addEventListener("click", e => {
+  const p = $("#bellPanel"); if (!p) return;
+  if (e.target.closest && e.target.closest("#bellBtn")) {
+    if (p.hidden) { bellRender(); p.hidden = false; const mx = Math.max(0, ...(S.notifs || []).map(x => tsMs(x.createdAt))); setTimeout(() => { try { localStorage.setItem(seenKey(), String(Math.max(mx, Date.now() - 1))); } catch (x) {} bellUpdate(); }, 1500); }
+    else p.hidden = true;
+    return;
+  }
+  if (!p.hidden && !(e.target.closest && e.target.closest("#bellPanel"))) p.hidden = true;
+});
 // When the lab changes its name, the old name must not stay anywhere in the database: the sign-up profile (admin list), staff links and the online copies of reports.
 async function syncLabName(name) {
   try { if (S.user && (S.profile || {}).labName !== name) await waitSave(S.db.doc("users/" + S.user.uid).set({ labName: name }, { merge: true })); } catch (e) {}
@@ -3667,6 +3698,10 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     watchLic();
     S.payments = [];
     unsubs.push(db.collection("payments").where("uid", "==", user.uid).onSnapshot(s => { S.payments = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)); if (location.hash === "#activate" && !dirty) render(); }, () => {}));
+    // Notifications from the software owner (bell at the top). Sent to this lab or to all labs.
+    S.notifs = []; { const nA = {}, nB = {}, nTo = S.labUid || user.uid, build = () => { S.notifs = [...Object.values(nA), ...Object.values(nB)].sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)); bellUpdate(); };
+      const on = (box, q) => unsubs.push(q.onSnapshot(sn => { Object.keys(box).forEach(k => delete box[k]); sn.docs.forEach(d => { box[d.id] = { ...d.data(), id: d.id }; }); build(); }, () => {}));
+      if (!S.isAdmin) { on(nA, db.collection("notifications").where("to", "==", nTo)); on(nB, db.collection("notifications").where("to", "==", "all")); } }
     // Until the lab fills Lab Settings, use the name / mobile / email given at sign-up
     // (so reports, the online report and its "Call lab" button are never blank).
     let labRaw = {};

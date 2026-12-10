@@ -373,6 +373,7 @@ table.plans input{width:100%}
       <a href="#labs" data-r="labs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg><span>Labs / Customers</span></a>
       <a href="#payments" data-r="payments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><span>Payments</span><b class="navbadge" id="payBadge" hidden></b></a>
       <a href="#support" data-r="support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Support Inbox</span><b class="navbadge" id="supBadge" hidden></b></a>
+      <a href="#notify" data-r="notify"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>Notifications</a>
       <a href="#control" data-r="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Website Control</span></a>
       <a href="#plans" data-r="plans"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4 12 22l-9-9V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Plans &amp; Pricing</span></a>
       <a href="#report" data-r="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Sales Report</span></a>
@@ -740,7 +741,9 @@ views.labs = {
             ${l.mobile ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(waLink(l.mobile, remindMessage(l)))}">WhatsApp</a>` : ""}
             <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="30">+1M</button>
             <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="365">+1Y</button>
+            <button class="btn ghost sm" data-adj="${esc(l.id)}">± Days</button>
             <button class="btn ghost sm" data-set="${esc(l.id)}">Set date</button>
+            <button class="btn ghost sm" data-nt="${esc(l.id)}">Notify</button>
             ${l.lic ? `<button class="btn ghost sm" data-ft="${esc(l.id)}">Features</button>` : ""}
             <button class="btn ghost sm" data-ag="${esc(l.id)}">Agent</button>
             ${l.lic ? `<button class="btn ${l.lic.suspended ? "ghost" : "danger"} sm" data-sus="${esc(l.id)}">${l.lic.suspended ? "Resume" : "Pause"}</button>` : ""}
@@ -758,6 +761,17 @@ views.labs = {
       } catch (e) { toast(errMsg(e), "err"); }
     };
     $$("[data-ext]").forEach(b => b.onclick = () => { const id = b.dataset.ext, l = S.lic[id]; const base = l && tsMs(l.validUntil) > Date.now() ? tsMs(l.validUntil) : Date.now(); setUntil(id, base + (+b.dataset.days) * DAY, "Plan extended till"); });
+    $$("[data-nt]").forEach(b => b.onclick = () => { S.notifyTo = b.dataset.nt; location.hash = "notify"; });
+    $$("[data-adj]").forEach(b => b.onclick = () => {
+      const id = b.dataset.adj, l = S.lic[id], u = S.users.find(x => x.id === id) || {};
+      if (!l) { toast("This lab has no plan yet. Use +1M or Set date first.", "warn"); return; }
+      const cur = tsMs(l.validUntil);
+      modal(`<h2>Add or remove days</h2><p class="small muted">${esc(u.labName || "This lab")}: plan valid till <b>${esc(fmtD(cur))}</b>. Type a plus number to add days, or a minus number (like -30) to remove days.</p><label for="adjd">Days (+ or -)<input id="adjd" type="number" step="1" placeholder="e.g. 30 or -30"></label><p class="small" id="adjp" style="margin:6px 0 0"></p><div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="adjNo" type="button">Cancel</button><button class="btn" id="adjYes" type="button">Save</button></div>`);
+      const prevw = () => { const d = parseInt($("#adjd").value, 10); $("#adjp").textContent = Number.isFinite(d) && d ? "New end date: " + fmtD(cur + d * DAY) : ""; };
+      $("#adjd").addEventListener("input", prevw); $("#adjd").focus();
+      $("#adjNo").onclick = closeModal;
+      $("#adjYes").onclick = async () => { const d = parseInt($("#adjd").value, 10); if (!Number.isFinite(d) || !d) { toast("Type the number of days, like 30 or -30.", "err"); return; } const nu = cur + d * DAY; closeModal(); if (nu < Date.now() && !(await confirmBox("This will end the plan today or earlier, so the lab stops working at once. Continue?", "Continue"))) return; setUntil(id, nu, "Plan now valid till"); };
+    });
     $$("[data-set]").forEach(b => b.onclick = () => {
       const id = b.dataset.set, l = S.lic[id];
       modal(`<h2>Set plan end date</h2><label for="sd">Plan valid till<input id="sd" type="date" value="${ymdIn(l ? tsMs(l.validUntil) : Date.now() + 365 * DAY)}"></label><div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="sdNo">Cancel</button><button class="btn" id="sdYes">Save</button></div>`);
@@ -877,7 +891,7 @@ views.payments = {
     const row = p => `<tr><td class="small">${esc(fmtD(tsMs(p.createdAt)))}</td><td><b>${esc(p.labName || "-")}</b><div class="small muted">${esc(p.email || "")}${p.mobile ? " · " + esc(p.mobile) : ""}</div></td>
       <td>${esc(planLabel(+p.days || 0))}</td><td class="num"><b>${inr(p.amount)}</b></td>
       <td><span style="font-family:var(--font-num)">${esc(p.ref || p.paymentId || p.id)}</span><div class="small muted">${esc(p.paymentId || "")}</div></td>
-      <td>${p.status === "pending" && !p.uid ? `<div class="small" style="color:#b45309;max-width:210px">No lab found for ${esc(p.email || p.mobile || "this payment")}. Match it with the lab's own entry below, then reject this one.</div><div class="actions" style="gap:6px"><button class="btn ghost sm" data-no="${esc(p.id)}" type="button">Reject</button></div>` : p.status === "pending" ? `${p.note ? `<div class="small" style="color:#b45309;max-width:230px;margin-bottom:6px">${esc(p.note)}</div>` : ""}<div class="actions" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-ok="${esc(p.id)}" type="button">Activate plan</button><button class="btn ghost sm" data-no="${esc(p.id)}" type="button">Reject</button></div>` : `<span class="pill ${p.status === "approved" ? "completed" : "due"}">${p.status === "approved" ? (p.auto || p.autoApproved ? "Auto-activated" : "Activated") : "Rejected"}</span>`}</td></tr>`;
+      <td>${p.status === "pending" && !p.uid ? `<div class="small" style="color:#b45309;max-width:210px">No lab found for ${esc(p.email || p.mobile || "this payment")}. Match it with the lab's own entry below, then reject this one.</div><div class="actions" style="gap:6px"><button class="btn ghost sm" data-no="${esc(p.id)}" type="button">Reject</button></div>` : p.status === "pending" ? `${p.note ? `<div class="small" style="color:#b45309;max-width:230px;margin-bottom:6px">${esc(p.note)}</div>` : ""}<div class="actions" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-ok="${esc(p.id)}" type="button">Activate plan</button><button class="btn ghost sm" data-no="${esc(p.id)}" type="button">Reject</button></div>` : `<span class="pill ${p.status === "approved" ? "completed" : "due"}">${p.status === "approved" ? (p.auto || p.autoApproved ? "Auto-activated" : "Activated") : p.status === "reverted" ? "Undone" : "Rejected"}</span>${p.status === "approved" && p.uid ? ` <button class="btn ghost sm" data-undo="${esc(p.id)}" type="button">Undo</button>` : ""}`}</td></tr>`;
     return `<div class="top"><div><h1>Payments</h1><div class="sub">${pend.length} waiting · ${inr(sum)} received online</div></div><button class="btn ghost" id="pcsv" type="button">Download CSV</button></div>
       ${pend.length ? `<div class="banner" style="background:#fff7e6;color:#7a4300;border-color:#f6d39a">Check each payment in your <a href="https://merchant.cashfree.com/" target="_blank" rel="noopener">Cashfree dashboard</a> (Transactions). Match the lab\'s <b>reference / Order ID</b> and the amount. If it shows <b>Success</b>, press <b>Activate plan</b>.</div>` : ""}
       <section class="card">${P.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Lab</th><th>Plan</th><th class="num">Amount</th><th>Reference (lab entered)</th><th></th></tr></thead><tbody>${P.map(row).join("")}</tbody></table></div>`
@@ -902,11 +916,52 @@ views.payments = {
         successPop({ title: "Plan activated ✓", msg: `${p.labName || p.email} is active till ${fmtD(until)}.`, actions: [{ label: "OK", primary: true }] });
       } catch (e) { b.disabled = false; toast(errMsg(e), "err"); }
     });
+    $$("[data-undo]").forEach(b => b.onclick = async () => {
+      const p = S.payments.find(x => x.id === b.dataset.undo); if (!p || !p.uid) return;
+      const cur = S.lic[p.uid]; if (!cur) { toast("This lab has no plan to change.", "warn"); return; }
+      const nu = tsMs(cur.validUntil) - (+p.days) * DAY;
+      if (!(await confirmBox(`Undo this activation?\n\n${planLabel(+p.days)} will be removed from ${p.labName || p.email}. Their plan will end on ${fmtD(nu)}.`, "Undo activation", { title: "Undo activation?" }))) return;
+      try { const batch = S.db.batch(); batch.update(S.db.doc("licenses/" + p.uid), { validUntil: firebase.firestore.Timestamp.fromMillis(nu) }); batch.update(S.db.doc("payments/" + p.id), { status: "reverted", revertedAt: firebase.firestore.FieldValue.serverTimestamp() }); await batch.commit(); toast("Activation undone"); } catch (e) { toast(errMsg(e), "err"); }
+    });
     $$("[data-no]").forEach(b => b.onclick = async () => {
       const p = S.payments.find(x => x.id === b.dataset.no); if (!p) return;
       if (!(await confirmBox(`Reject payment ${p.paymentId}? Use this only if the payment is not in your Cashfree dashboard.`, "Reject"))) return;
       try { await S.db.doc("payments/" + p.id).update({ status: "rejected", rejectedAt: firebase.firestore.FieldValue.serverTimestamp() }); toast("Payment marked as rejected"); } catch (e) { toast(errMsg(e), "err"); }
     });
+  }
+};
+
+/* ---------------- notifications to labs ---------------- */
+views.notify = {
+  html() {
+    const labs = (S.users || []).slice().sort((x, y) => String(x.labName || "").localeCompare(String(y.labName || ""))), lab = n => `${n.labName || "(no name)"} · ${n.email || ""}`;
+    const to = S.notifyTo ? labs.find(x => x.id === S.notifyTo) : null;
+    const list = (S.notifs || []).slice().sort((x, y) => tsMs(y.createdAt) - tsMs(x.createdAt));
+    const who = n => n.to === "all" ? "All labs" : ((S.users || []).find(u => u.id === n.to) || {}).labName || n.to;
+    return `<div class="top"><div><h1>Notifications</h1><div class="sub">Messages that labs see under the 🔔 bell on their website</div></div></div>
+      <section class="card form" style="max-width:760px"><h2>Send a notification</h2>
+        <label for="n_to">Send to<input id="n_to" list="n_labs" value="${esc(to ? lab(to) : "All labs")}" autocomplete="off" placeholder="All labs, or type a lab name to pick one"></label>
+        <datalist id="n_labs"><option value="All labs">${labs.map(l => `<option value="${esc(lab(l))}">`).join("")}</datalist>
+        <label for="n_title">Title (short)<input id="n_title" maxlength="80" placeholder="e.g. Payment verification"></label>
+        <label for="n_msg">Message<textarea id="n_msg" rows="4" maxlength="600" placeholder="Write the message the lab owner will read"></textarea></label>
+        <div class="actions" style="flex-wrap:wrap"><span class="small muted">Quick text:</span>
+          <button class="btn ghost sm" type="button" data-q="0">Payment verifying</button><button class="btn ghost sm" type="button" data-q="1">Plan activated</button><button class="btn ghost sm" type="button" data-q="2">Renewal reminder</button><button class="btn ghost sm" type="button" data-q="3">Plan corrected</button></div>
+        <div class="actions"><button class="btn" id="n_send" type="button">Send notification</button></div>
+      </section>
+      <section class="card" style="margin-top:16px"><h2>Sent notifications</h2>${list.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>To</th><th>Message</th><th></th></tr></thead><tbody>${list.map(n => `<tr><td class="small">${esc(fmtD(tsMs(n.createdAt)))}</td><td>${esc(who(n))}</td><td>${n.title ? `<b>${esc(n.title)}</b><div class="small">${esc(n.message || "")}</div>` : esc(n.message || "")}</td><td><button class="btn danger sm" data-del="${esc(n.id)}" type="button">Delete</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted" style="margin:0">Nothing sent yet.</p>`}</section>`;
+  },
+  bind() {
+    const Q = [["Payment received", "Your payment is being verified. Once it is verified, your plan days will be added automatically."], ["Plan activated", "Your payment is verified and the plan days have been added to your account. Thank you!"], ["Plan ending soon", "Your plan is about to end. Please renew from Plan & Activation so your lab keeps working without a break."], ["Plan corrected", "Your plan days were corrected by the software team. Please check the end date under Plan & Activation."]];
+    $$("[data-q]").forEach(b => b.onclick = () => { const q = Q[+b.dataset.q]; $("#n_title").value = q[0]; $("#n_msg").value = q[1]; S.dirty = true; });
+    ["n_to", "n_title", "n_msg"].forEach(id => $("#" + id).addEventListener("input", () => S.dirty = true));
+    $("#n_send").onclick = async () => {
+      const labs = S.users || [], lab = n => `${n.labName || "(no name)"} · ${n.email || ""}`, v = $("#n_to").value.trim(), msg = $("#n_msg").value.trim(), title = $("#n_title").value.trim();
+      let to = "all"; if (v && v.toLowerCase() !== "all labs") { const f = labs.find(x => lab(x) === v); if (!f) { toast("Pick the lab from the list that appears while typing.", "err"); return; } to = f.id; }
+      if (!msg) { toast("Write the message first.", "err"); return; }
+      if (to === "all" && !(await confirmBox("Send this to ALL labs?", "Send", { title: "Send to everyone?" }))) return;
+      try { await S.db.collection("notifications").add({ to, title, message: msg, createdAt: firebase.firestore.FieldValue.serverTimestamp(), by: (S.user && S.user.email) || "" }); S.dirty = false; S.notifyTo = null; toast("Notification sent"); render(); } catch (e) { toast(errMsg(e), "err"); }
+    };
+    $$("[data-del]").forEach(b => b.onclick = async () => { if (!(await confirmBox("Delete this notification? Labs will no longer see it.", "Delete"))) return; try { await S.db.doc("notifications/" + b.dataset.del).delete(); toast("Deleted"); } catch (e) { toast(errMsg(e), "err"); } });
   }
 };
 
@@ -1212,6 +1267,7 @@ render();
     unsubs.push(db.collection("users").limit(2000).onSnapshot(s => { S.users = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, fail));
     unsubs.push(db.collection("support").orderBy("createdAt", "desc").limit(300).onSnapshot(s => { S.tickets = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, () => {}));
     unsubs.push(db.collection("payments").orderBy("createdAt", "desc").limit(500).onSnapshot(s => { S.payments = s.docs.map(d => ({ ...d.data(), id: d.id })); ready(); }, () => {}));
+    unsubs.push(db.collection("notifications").limit(500).onSnapshot(s => { S.notifs = s.docs.map(d => ({ ...d.data(), id: d.id })); onData(); }, () => {}));
     unsubs.push(db.collection("agents").limit(500).onSnapshot(s => { S.agents = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((x, y) => String(x.name).localeCompare(String(y.name))); onData(); }, () => {}));
     unsubs.push(db.collection("licenses").limit(2000).onSnapshot(s => { const m = {}; s.docs.forEach(d => m[d.id] = d.data()); S.lic = m; ready(); }, fail));
   });

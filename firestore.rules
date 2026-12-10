@@ -111,6 +111,11 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/app/settings).data.get('signupOn', true) != false);
     }
 
+    // Notifications from the software owner (admin writes them). A lab reads those sent to it or to everyone.
+    match /notifications/{id} {
+      allow read: if signedIn() && (resource.data.to == 'all' || resource.data.to == request.auth.uid || isStaff(resource.data.to));
+    }
+
     // Plan of each lab.
     match /licenses/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isStaff(uid));
