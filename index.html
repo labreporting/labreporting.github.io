@@ -615,7 +615,7 @@ function waitSave(p) {
     S.syncing = true; if (typeof renderBanner === "function") renderBanner();
     const done = () => { S.deadUntil = 0; S.syncing = false; if (typeof renderBanner === "function") renderBanner(); };
     p.then(done, e => { done(); console.error("Save failed after delay:", e); toast("A save did not reach the server and was undone: " + errMsg(e), "err"); });
-    if (navigator.onLine === false && Date.now() - queuedToast > 600000) { queuedToast = Date.now(); toast("Saved on this device. It will upload when the internet is back.", "info"); }   // online-but-slow: only the top strip, no popup
+    // No popup here: the orange "You are offline" strip at the top already says everything is saved on this device.
   }, isOffline() ? 350 : 2500))]);
 }
 // "Offline" also covers a connection that is switched on but does not answer: after a save is not confirmed in time, we work as offline for 45 seconds, so the next saves are instant.
