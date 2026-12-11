@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin.html
 Disallow: /auth-action.html
 
-Sitemap: https://labreporting.github.io/sitemap.xml
+Sitemap: https://pathosathi.in/sitemap.xml

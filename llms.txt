@@ -3,12 +3,12 @@
 > PathoSaathi is simple pathology lab software that runs in the browser (and installs like an app on phone or computer). A lab can register patients, enter test results, print or download reports on its own letterhead, bill patients, track samples and stock, and share reports on WhatsApp with a secure QR link. It works offline and syncs when the internet returns. A free 3-day demo is available.
 
 ## Main pages
-- [About and features](https://labreporting.github.io/home.html): what the software does, how it works and FAQ.
-- [Home and login](https://labreporting.github.io/): sign up for the free demo or log in to the lab software.
-- [Privacy Policy](https://labreporting.github.io/privacy.html): how lab and patient data is handled.
-- [Terms of Service](https://labreporting.github.io/terms.html): rules for using the software.
-- [Refund Policy](https://labreporting.github.io/refund.html): refund terms for paid plans.
-- [Data Processing Agreement](https://labreporting.github.io/dpa.html): how the software processes patient data for labs.
+- [About and features](https://pathosathi.in/home.html): what the software does, how it works and FAQ.
+- [Home and login](https://pathosathi.in/): sign up for the free demo or log in to the lab software.
+- [Privacy Policy](https://pathosathi.in/privacy.html): how lab and patient data is handled.
+- [Terms of Service](https://pathosathi.in/terms.html): rules for using the software.
+- [Refund Policy](https://pathosathi.in/refund.html): refund terms for paid plans.
+- [Data Processing Agreement](https://pathosathi.in/dpa.html): how the software processes patient data for labs.
 
 ## What the software does
 - Patient registration with Patient ID, visit history and search.
