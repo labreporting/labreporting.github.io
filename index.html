@@ -2685,7 +2685,7 @@ async function deductStock(cw) {
     ids.forEach(id => { b.update(S.db.doc(lp("items/" + id)), { usedTests: inc(use[id]) }); b.set(S.db.doc(lp("stocklog/" + newId())), { itemId: id, tests: use[id], date: today(), type: "report", regNo: cw.regNo || "", caseId: cw.id, createdAt: now }); });
     b.update(S.db.doc(lp("cases/" + cw.id)), { stockDone: true });
     await waitSave(b.commit()); cw.stockDone = true;
-    toast("Stock updated: " + ids.map(id => (S.items.find(x => x.id === id) || {}).name + " −" + use[id]).join(", "));
+    // Routine, so no popup. Only a low or out-of-stock warning below.
     const low = ids.map(id => S.items.find(x => x.id === id)).filter(it => it && itemLeft(it) - use[it.id] <= 0);
     if (low.length) setTimeout(() => toast("Out of stock: " + low.map(x => x.name).join(", ") + ". Add stock on the Stock / Kits page.", "warn"), 1800);
   } catch (e) { console.warn("deductStock", e); toast("Report saved, but stock could not be updated: " + errMsg(e), "err"); }
