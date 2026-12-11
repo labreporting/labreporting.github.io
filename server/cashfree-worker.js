@@ -1,4 +1,4 @@
-// PathoSaathi: automatic plan activation after a Cashfree Payment Form payment.
+// PathoSathi: automatic plan activation after a Cashfree Payment Form payment.
 // Runs as a free Cloudflare Worker. Cashfree calls POST /cashfree after each payment.
 // Secrets (set in Cloudflare, NEVER in the website):  CASHFREE_SECRET  and  SA_JSON (Firebase service account JSON).
 // What it does: checks the Cashfree signature -> finds the plan from the form link -> finds the lab by email (or mobile)
@@ -102,7 +102,7 @@ async function handle(raw, env) {
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
-    if (req.method === "GET") return new Response("PathoSaathi payment webhook is running.", { status: 200 });
+    if (req.method === "GET") return new Response("PathoSathi payment webhook is running.", { status: 200 });
     if (req.method !== "POST" || u.pathname !== "/cashfree") return new Response("Not found", { status: 404 });
     const raw = await req.text(), ts = req.headers.get("x-webhook-timestamp") || "", sig = req.headers.get("x-webhook-signature") || "";
     if (!env.CASHFREE_SECRET || !env.SA_JSON) return new Response("Worker secrets are not set", { status: 500 });

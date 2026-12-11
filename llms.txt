@@ -1,6 +1,6 @@
-# PathoSaathi
+# PathoSathi
 
-> PathoSaathi is simple pathology lab software that runs in the browser (and installs like an app on phone or computer). A lab can register patients, enter test results, print or download reports on its own letterhead, bill patients, track samples and stock, and share reports on WhatsApp with a secure QR link. It works offline and syncs when the internet returns. A free 3-day demo is available.
+> PathoSathi is simple pathology lab software that runs in the browser (and installs like an app on phone or computer). A lab can register patients, enter test results, print or download reports on its own letterhead, bill patients, track samples and stock, and share reports on WhatsApp with a secure QR link. It works offline and syncs when the internet returns. A free 3-day demo is available.
 
 ## Main pages
 - [About and features](https://pathosathi.in/home.html): what the software does, how it works and FAQ.

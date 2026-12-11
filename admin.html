@@ -364,7 +364,7 @@ table.plans input{width:100%}
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="mark" id="admMark" style="color:#0a3a40">A</div><div><b>Admin Console</b><small id="brandSub">PathoSaathi</small></div></div>
+    <div class="brand"><div class="mark" id="admMark" style="color:#0a3a40">A</div><div><b>Admin Console</b><small id="brandSub">PathoSathi</small></div></div>
     <nav id="nav">
       <div class="navsec">Overview</div>
       <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
@@ -489,7 +489,7 @@ const errMsg = e => e && e.code === "permission-denied" ? "Permission denied. Ch
 /* ---------------- state ---------------- */
 const S = { db: null, user: null, status: "loading", codes: [], users: [], lic: {}, app: {}, fresh: [], dirty: false,
   codeQ: { f: "all", q: "" }, labQ: { f: "all", q: "" } };
-const appName = () => S.app.appName || window.APP_NAME || "PathoSaathi";
+const appName = () => S.app.appName || window.APP_NAME || "PathoSathi";
 const safeImg = u => /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(String(u || "")) ? u : "";
 const appLogo = () => safeImg(S.app.appLogo) || window.DEFAULT_LOGO || "";
 
@@ -1138,7 +1138,7 @@ views.settings = {
           <div><b>Software logo</b><div class="small muted" style="margin:2px 0 8px">Shown on the login page, the top-left of this console, the labs' screens and the browser tab. Labs without their own logo also use it on reports.</div>
             <input type="file" id="a_logoFile" accept="image/png,image/jpeg,image/webp" style="display:none"><button class="btn ghost sm" id="a_logoPick" type="button">Upload logo</button> <button class="btn ghost sm" id="a_logoDef" type="button">Use default logo</button></div>
         </div>
-        <label for="a_name">Software name (login page and messages)<input id="a_name" value="${esc(A.appName || "")}" placeholder="${esc(window.APP_NAME || "PathoSaathi")}"></label>
+        <label for="a_name">Software name (login page and messages)<input id="a_name" value="${esc(A.appName || "")}" placeholder="${esc(window.APP_NAME || "PathoSathi")}"></label>
         <div class="row">
           <label for="a_phone">Support / sales mobile<input id="a_phone" value="${esc(A.supportPhone || "")}" placeholder="e.g. 9876543210"></label>
           <label for="a_price">Price shown to customers<input id="a_price" value="${esc(A.priceText || "")}" placeholder="e.g. ₹2999 / year"></label>

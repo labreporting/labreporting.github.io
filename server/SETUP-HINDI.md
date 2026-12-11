@@ -19,7 +19,7 @@ Cashfree dashboard -> **Developers -> API Keys** -> **Secret Key** copy karo (Li
    - `CASHFREE_SECRET` = Cashfree ka Secret Key
    - `SA_JSON` = step 1 wali poori JSON file ka text
 5. Worker ka address aisa hoga: `https://pathosaathi-pay.<tumhara-naam>.workers.dev`
-   Browser mein kholo: "PathoSaathi payment webhook is running." dikhna chahiye.
+   Browser mein kholo: "PathoSathi payment webhook is running." dikhna chahiye.
 
 ## 4. Cashfree mein webhook jodo
 Cashfree -> **Developers -> Webhooks -> Add Webhook URL** -> event: **Payment Forms**

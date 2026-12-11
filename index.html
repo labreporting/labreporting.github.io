@@ -6,11 +6,11 @@
 <script>if (/[?&]oobCode=/.test(location.search) && /[?&]mode=/.test(location.search)) location.replace("auth-action.html" + location.search);</script>
 <script>if (location.protocol === "http:" && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname)) location.replace("https:" + location.href.substring(location.protocol.length));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PathoSaathi - Pathology Lab Software for Reports, Billing &amp; QR Reports</title>
+<title>PathoSathi - Pathology Lab Software for Reports, Billing &amp; QR Reports</title>
 <meta name="description" content="Simple pathology lab software: register patients, enter results, print reports with your letterhead, bill, send reports on WhatsApp and share QR online reports. Works offline. 3-day free demo.">
 <link rel="canonical" href="https://pathosathi.in/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="PathoSaathi"><meta property="og:title" content="PathoSaathi - Pathology Lab Software"><meta property="og:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab. Works offline. 3-day free demo."><meta property="og:url" content="https://pathosathi.in/"><meta property="og:image" content="https://pathosathi.in/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="PathoSaathi - Pathology Lab Software"><meta name="twitter:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab."><meta name="twitter:image" content="https://pathosathi.in/og-image.png">
+<meta property="og:type" content="website"><meta property="og:site_name" content="PathoSathi"><meta property="og:title" content="PathoSathi - Pathology Lab Software"><meta property="og:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab. Works offline. 3-day free demo."><meta property="og:url" content="https://pathosathi.in/"><meta property="og:image" content="https://pathosathi.in/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="PathoSathi - Pathology Lab Software"><meta name="twitter:description" content="Reports, billing, WhatsApp and QR online reports for your pathology lab."><meta name="twitter:image" content="https://pathosathi.in/og-image.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -468,10 +468,10 @@ img,svg,canvas,video{max-width:100%}
 </style>
 </head>
 <body>
-<noscript><div style="padding:24px;font-family:sans-serif"><h1>PathoSaathi - Pathology Lab Software</h1><p>PathoSaathi helps pathology labs register patients, enter results, print reports on their own letterhead, bill patients and share reports on WhatsApp and QR. Please turn on JavaScript to use the software. <a href="home.html">Read about the features</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p></div></noscript>
+<noscript><div style="padding:24px;font-family:sans-serif"><h1>PathoSathi - Pathology Lab Software</h1><p>PathoSathi helps pathology labs register patients, enter results, print reports on their own letterhead, bill patients and share reports on WhatsApp and QR. Please turn on JavaScript to use the software. <a href="home.html">Read about the features</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p></div></noscript>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="mark" id="brandMark">L</div><div><b id="brandName">PathoSaathi</b><small>Pathology</small></div></div>
+    <div class="brand"><div class="mark" id="brandMark">L</div><div><b id="brandName">PathoSathi</b><small>Pathology</small></div></div>
     <nav id="nav">
       <div class="navsec">Work</div>
       <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
@@ -823,7 +823,7 @@ function render() {
   const navKey = { case: "cases", view: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
   const L = S.lab || {};
-  const labName = L.name || cachedBrand() || S.profile.labName || "PathoSaathi";
+  const labName = L.name || cachedBrand() || S.profile.labName || "PathoSathi";
   $("#brandName").textContent = labName;
   { const lg = labLogo(S.lab || {}), bm = $("#brandMark"); if (lg) { if (bm.dataset.src !== lg) { bm.innerHTML = `<img src="${lg}" alt="">`; bm.dataset.src = lg; } } else { bm.textContent = labName.trim().charAt(0).toUpperCase() || "L"; bm.dataset.src = ""; } }
   document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
@@ -2577,7 +2577,7 @@ views.help = {
           <label for="h_sub">Subject<select id="h_sub">${["Question about the software", "Problem / error", "Plan, payment or activation", "New feature request", "Other"].map(x => `<option>${x}</option>`).join("")}</select></label>
           <input id="hp_help" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <label for="h_msg">Your message *<textarea id="h_msg" rows="5" maxlength="2900" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
-          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${S.app.supportEmail ? `<a class="btn ghost" href="mailto:${esc(S.app.supportEmail)}">Email us</a>` : ""}${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, "Namaste, mujhe " + (S.app.appName || "PathoSaathi") + " me help chahiye. Lab: " + (S.lab.name || S.profile.labName || "")) || "#")}">WhatsApp us</a>` : ""}</div>
+          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${S.app.supportEmail ? `<a class="btn ghost" href="mailto:${esc(S.app.supportEmail)}">Email us</a>` : ""}${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, "Namaste, mujhe " + (S.app.appName || "PathoSathi") + " me help chahiye. Lab: " + (S.lab.name || S.profile.labName || "")) || "#")}">WhatsApp us</a>` : ""}</div>
         </section>
         <section class="card form"><h2>Check my connection</h2>
           <p class="small muted" style="margin:-6px 0 0">If saving is slow, fails, or old data comes back after saving, press this. It tests your internet, plan and saving, and shows what is wrong.</p>
@@ -3284,7 +3284,7 @@ function applyTheme() {
 // Software name and logo chosen by the admin: browser tab title and tab icon.
 function applyBrand() {
   try {
-    const n = (S.app && S.app.appName) || window.APP_NAME || "PathoSaathi", lg = appLogo();
+    const n = (S.app && S.app.appName) || window.APP_NAME || "PathoSathi", lg = appLogo();
     if (!/^(\s*)$/.test(n) && document.title.indexOf(" - Pathology Lab Software") > -1) document.title = n + " - Pathology Lab Software for Reports, Billing & QR Reports";
     if (lg) { let l = document.querySelector('link[rel="icon"]'); if (!l) { l = document.createElement("link"); l.rel = "icon"; document.head.appendChild(l); } if (l.dataset.b !== lg) { l.type = "image/jpeg"; l.href = lg; l.dataset.b = lg; } }
   } catch (e) { }
@@ -3349,7 +3349,7 @@ const siteUrl = () => location.origin + location.pathname;
 let loginMode = "login";
 const loginView = {
   html() {
-    const appName = S.app.appName || window.APP_NAME || "PathoSaathi";
+    const appName = S.app.appName || window.APP_NAME || "PathoSathi";
     const ck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
     const sup = S.app.supportPhone || window.SUPPORT_PHONE;
     const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}${S.app.supportEmail ? `<br><span class="small">Email: ${esc(S.app.supportEmail)}</span>` : ""}${S.app.supportHours ? `<br><span class="small">Support hours: ${esc(S.app.supportHours)}</span>` : ""}</div>` : "";
@@ -3571,13 +3571,13 @@ views.activate = {
   bind() {
     $$("[data-inv]").forEach(b => b.onclick = () => {
       const p = (S.payments || []).filter(x => x.paymentId)[+b.dataset.inv]; if (!p) return;
-      const A = S.app || {}, biz = A.bizName || A.appName || "PathoSaathi", no = "INV-" + String(p.paymentId).slice(-8).toUpperCase();
+      const A = S.app || {}, biz = A.bizName || A.appName || "PathoSathi", no = "INV-" + String(p.paymentId).slice(-8).toUpperCase();
       const w = window.open("", "_blank"); if (!w) { toast("Allow pop-ups to print the invoice.", "warn"); return; }
-      w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(no)}</title><style>body{font:14px Arial;margin:30px;color:#111}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #bbb;padding:8px;text-align:left}.r{text-align:right}</style><div style="display:flex;justify-content:space-between"><div><h2 style="margin:0">${esc(biz)}</h2><small>${esc(A.bizAddress || "")}<br>${esc([A.supportPhone, A.supportEmail].filter(Boolean).join(" · "))}${A.gstin ? "<br>GSTIN: " + esc(A.gstin) : ""}</small></div><div class="r"><b>INVOICE</b><br>${esc(no)}<br><small>Date: ${esc(fmtDate(new Date(tsMs(p.createdAt) || Date.now()).toISOString()))}</small></div></div><p>Billed to: <b>${esc(p.labName || S.profile.labName || "")}</b><br>${esc(p.email || "")}</p><table><tr><th>Description</th><th class="r">Amount</th></tr><tr><td>${esc(S.app.appName || "PathoSaathi")} software plan, ${esc(planLabel(+p.days || 0))}${p.coupon ? " (coupon " + esc(p.coupon) + ")" : ""}</td><td class="r">₹${esc(p.amount)}</td></tr><tr><th>Total paid</th><th class="r">₹${esc(p.amount)}</th></tr></table><p><small>Payment ID: ${esc(p.paymentId)}. Computer generated invoice.</small></p><script>onload=function(){print()}<\/script>`);
+      w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(no)}</title><style>body{font:14px Arial;margin:30px;color:#111}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #bbb;padding:8px;text-align:left}.r{text-align:right}</style><div style="display:flex;justify-content:space-between"><div><h2 style="margin:0">${esc(biz)}</h2><small>${esc(A.bizAddress || "")}<br>${esc([A.supportPhone, A.supportEmail].filter(Boolean).join(" · "))}${A.gstin ? "<br>GSTIN: " + esc(A.gstin) : ""}</small></div><div class="r"><b>INVOICE</b><br>${esc(no)}<br><small>Date: ${esc(fmtDate(new Date(tsMs(p.createdAt) || Date.now()).toISOString()))}</small></div></div><p>Billed to: <b>${esc(p.labName || S.profile.labName || "")}</b><br>${esc(p.email || "")}</p><table><tr><th>Description</th><th class="r">Amount</th></tr><tr><td>${esc(S.app.appName || "PathoSathi")} software plan, ${esc(planLabel(+p.days || 0))}${p.coupon ? " (coupon " + esc(p.coupon) + ")" : ""}</td><td class="r">₹${esc(p.amount)}</td></tr><tr><th>Total paid</th><th class="r">₹${esc(p.amount)}</th></tr></table><p><small>Payment ID: ${esc(p.paymentId)}. Computer generated invoice.</small></p><script>onload=function(){print()}<\/script>`);
       w.document.close();
     });
     $("#cp_apply") && ($("#cp_apply").onclick = () => { couponIn = $("#cp_in").value.trim().toUpperCase(); if (couponIn && !couponOf()) { toast("This coupon is not valid or has expired.", "err"); couponIn = ""; } else if (couponIn) toast("Coupon applied. Prices below are updated."); render(); });
-    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!payLinkOk(p.payLink)) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "PathoSaathi"} ka ${planLabel(+p.days)} plan (₹${planPrice(p)}${couponOf() ? ", coupon " + couponOf().code : ""}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
+    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!payLinkOk(p.payLink)) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "PathoSathi"} ka ${planLabel(+p.days)} plan (₹${planPrice(p)}${couponOf() ? ", coupon " + couponOf().code : ""}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
     $("#ac_trial") && ($("#ac_trial").onclick = async () => {
       $("#ac_trial").disabled = true;
       try { await startTrial(); }
