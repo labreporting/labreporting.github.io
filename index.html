@@ -379,6 +379,7 @@ b.high{color:#d21414}b.low{color:#1d4ed8}
 .kitchk input{width:auto}
 .hello{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:2px}
 body.auth .topbar{display:none}
+#sg_refW[hidden]{display:none!important}
 .bellbtn{position:relative;padding:6px 10px}.bellbtn[hidden],.bellN[hidden],#bellPanel[hidden]{display:none!important}.bellN{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px}
 #bellPanel{position:fixed;top:64px;right:16px;width:min(380px,92vw);max-height:70vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.22);z-index:60;padding:6px}
 #bellPanel .bh{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-weight:700}
@@ -3392,14 +3393,17 @@ const loginView = {
         <form class="form" id="signForm">
           <label for="sg_lab">Lab name<input id="sg_lab" required placeholder="e.g. Lakshmi Pathology Centre"></label>
           <div class="row">
-            <label for="sg_owner">Owner name<input id="sg_owner" required></label>
-            <label for="sg_mobile">Mobile<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digit mobile number" required></label>
+            <label for="sg_mobile">Mobile<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digit mobile number" required placeholder="10 digit number"></label>
+            <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
+          </div>
+          <label for="sg_pass">Password (8+ characters, letters and numbers)${pw("sg_pass", "new-password")}</label>
+          <div class="row">
+            <label for="sg_owner">Owner name (optional)<input id="sg_owner" autocomplete="name"></label>
+            <label for="sg_uid">User ID (optional)<input id="sg_uid" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. lakshmilab"></label>
           </div>
           <input id="hp_site" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
-          <label for="sg_ref">Agent mobile / referral code (optional)<input id="sg_ref" maxlength="20" autocomplete="off" placeholder="Only if an agent told you about us"></label>
-          <label for="sg_uid">Choose a User ID (for login)<input id="sg_uid" maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. lakshmilab (letters, numbers, . _ ; 4-20)"></label>
-          <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
-          <label for="sg_pass">Password (8+ characters, letters and numbers)${pw("sg_pass", "new-password")}</label>
+          <div style="text-align:right;margin:-4px 0 0"><a href="#" id="sg_refT" style="font-size:12.5px;font-weight:600">+ Referral code</a></div>
+          <label for="sg_ref" id="sg_refW" hidden>Agent mobile / referral code<input id="sg_ref" maxlength="20" autocomplete="off" placeholder="Only if an agent told you about us"></label>
           <label for="sg_agree" style="flex-direction:row;align-items:flex-start;gap:8px;font-size:13px;font-weight:400"><input id="sg_agree" type="checkbox" required style="margin-top:3px"><span>I accept the <a href="terms.html" target="_blank" rel="noopener">Terms</a>, <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a> and <a href="dpa.html" target="_blank" rel="noopener">Data Processing Agreement</a>. I understand my lab is responsible for patient data and for the correctness of reports.</span></label>
           <button class="btn wide" type="submit" id="sg_btn">${demo ? "Start free demo" : "Create account"}</button>
         </form>
@@ -3436,6 +3440,7 @@ const loginView = {
     $$("[data-pw]").forEach(b => b.onclick = () => { const i = $("#" + b.dataset.pw); const show = i.type === "password"; i.type = show ? "text" : "password"; b.textContent = show ? "Hide" : "Show"; b.setAttribute("aria-label", show ? "Hide password" : "Show password"); });
     if (loginMode === "signup" || loginMode === "demo") {
       $("#toLogin").onclick = e => { e.preventDefault(); loginMode = "login"; render(); };
+      if ($("#sg_refT")) $("#sg_refT").onclick = e => { e.preventDefault(); const w = $("#sg_refW"); w.hidden = !w.hidden; $("#sg_refT").textContent = w.hidden ? "+ Referral code" : "– Referral code"; if (!w.hidden) $("#sg_ref").focus(); };
       $("#signForm").onsubmit = async e => {
         e.preventDefault();
         if ($("#hp_site") && $("#hp_site").value) return;                       // a robot filled the hidden field
