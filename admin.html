@@ -11,7 +11,7 @@
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="admin.webmanifest">
-<meta name="theme-color" content="#0b5ec4">
+<meta name="theme-color" content="#0b6e78">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap"></noscript>
@@ -24,8 +24,8 @@
 <style>
 /* Layout: fixed left rail (top strip on phones) + scrolling work area of cards. Clinical slate with a lab-teal accent. */
 :root{
-  --bg:#f2f3f6; --card:#ffffff; --ink:#131a2e; --muted:#5d6b7b; --line:#dde0e8;
-  --accent:#0b5ec4; --accent-ink:#ffffff; --accent-soft:#e4eefb;
+  --bg:#f2f5f6; --card:#ffffff; --ink:#13262e; --muted:#5d727b; --line:#dde5e8;
+  --accent:#0b6e78; --accent-ink:#ffffff; --accent-soft:#e3f1f2;
   --high:#b42318; --high-soft:#fdecea; --low:#1d4ed8; --low-soft:#e8eefc;
   --ok:#1f7a4a; --ok-soft:#e5f4ec; --warn:#a15c07; --warn-soft:#fdf1df;
   --font-body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -34,16 +34,16 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#0f1219; --card:#161a25; --ink:#e3e7ee; --muted:#93a3b0; --line:#262d3b;
-    --accent:#5aa9ff; --accent-ink:#06182e; --accent-soft:#162a45;
+    --bg:#0f1719; --card:#162125; --ink:#e3ecee; --muted:#93a7ae; --line:#26363b;
+    --accent:#3fb6c1; --accent-ink:#06282c; --accent-soft:#16363a;
     --high:#ff8a7a; --high-soft:#3a1d1a; --low:#8fb0ff; --low-soft:#1b2540;
     --ok:#6fd39b; --ok-soft:#173226; --warn:#f0b35a; --warn-soft:#3a2a12;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0f1219; --card:#161a25; --ink:#e3e7ee; --muted:#93a3b0; --line:#262d3b;
-  --accent:#5aa9ff; --accent-ink:#06182e; --accent-soft:#162a45;
+  --bg:#0f1719; --card:#162125; --ink:#e3ecee; --muted:#93a7ae; --line:#26363b;
+  --accent:#3fb6c1; --accent-ink:#06282c; --accent-soft:#16363a;
   --high:#ff8a7a; --high-soft:#3a1d1a; --low:#8fb0ff; --low-soft:#1b2540;
   --ok:#6fd39b; --ok-soft:#173226; --warn:#f0b35a; --warn-soft:#3a2a12;
   color-scheme:dark;
@@ -134,7 +134,7 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent
 .seg button:last-child{border-right:0}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
 .banner{border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:14px;border:1px solid var(--line);background:var(--warn-soft);color:var(--warn)}
-.mback{position:fixed;inset:0;background:rgba(10,14,24,.45);display:grid;place-items:center;z-index:40;padding:16px}
+.mback{position:fixed;inset:0;background:rgba(10,20,24,.45);display:grid;place-items:center;z-index:40;padding:16px}
 .mbox{background:var(--card);border-radius:12px;padding:20px;max-width:380px;width:100%;border:1px solid var(--line)}
 .mbox p{margin:0 0 16px}
 .ptable input{padding:6px 8px;font-size:13.5px}
@@ -160,13 +160,13 @@ body.auth .side{display:none}
 body.auth main{padding:0}
 body.auth #banner{display:none}
 .auth-wrap{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
-.auth-brand{position:relative;overflow:hidden;color:#eaf1f8;padding:44px 52px;display:flex;flex-direction:column;justify-content:space-between;gap:32px;
-  background:radial-gradient(120% 90% at 0% 0%,#134e94 0%,#0b5ec4 38%,#082953 100%)}
+.auth-brand{position:relative;overflow:hidden;color:#eaf7f8;padding:44px 52px;display:flex;flex-direction:column;justify-content:space-between;gap:32px;
+  background:radial-gradient(120% 90% at 0% 0%,#138894 0%,#0b6e78 38%,#084b53 100%)}
 .auth-brand::before,.auth-brand::after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.12)}
 .auth-brand::before{width:520px;height:520px;right:-180px;bottom:-200px}
 .auth-brand::after{width:340px;height:340px;right:-90px;bottom:-110px;background:rgba(255,255,255,.04)}
 .auth-logo{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
-.auth-logo .mk{width:44px;height:44px;border-radius:12px;background:#fff;color:#0b5ec4;display:grid;place-items:center}
+.auth-logo .mk{width:44px;height:44px;border-radius:12px;background:#fff;color:#0b6e78;display:grid;place-items:center}
 .auth-logo .mk svg{width:24px;height:24px}
 .auth-logo b{font-size:18px;letter-spacing:-.01em;display:block;line-height:1.2}
 .auth-logo small{font-size:12.5px;opacity:.75}
@@ -200,7 +200,7 @@ body.auth #banner{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* ===== Professional theme (v6): dark sidebar, top bar, elevated cards ===== */
-:root{--side:#0a2240;--side2:#07182f;--side-ink:#d6e2f0;--side-muted:#8fa4be;--side-on:rgba(255,255,255,.12);--shadow:0 1px 2px rgba(16,26,48,.06),0 4px 14px rgba(16,26,48,.06);--radius:14px}
+:root{--side:#0a3a40;--side2:#072a2f;--side-ink:#d6eef0;--side-muted:#8fb9be;--side-on:rgba(255,255,255,.12);--shadow:0 1px 2px rgba(16,40,48,.06),0 4px 14px rgba(16,40,48,.06);--radius:14px}
 body{background:var(--bg);font-size:14.5px}
 .side{background:linear-gradient(180deg,var(--side) 0%,var(--side2) 100%);border-right:0;color:var(--side-ink);padding:20px 12px;gap:14px;width:240px}
 .app{grid-template-columns:240px 1fr}
@@ -215,7 +215,7 @@ nav a{color:var(--side-ink);font-weight:600;font-size:13.5px;padding:9px 12px;bo
 nav a svg{opacity:.85;width:17px;height:17px}
 nav a:hover{background:rgba(255,255,255,.07)}
 nav a.on{background:var(--side-on);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-nav a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#5f9bde}
+nav a.on::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:#5fd4de}
 nav a.on svg{opacity:1}
 .side .foot{color:var(--side-muted);border-top:1px solid rgba(255,255,255,.08);padding:14px 8px 0}
 .side .foot #whoami{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -249,9 +249,9 @@ h2{font-size:15px;font-weight:800}
 .kpi .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
 .kpi .ic svg{width:22px;height:22px}
 .kpi em{display:block;font-style:normal;font-size:12px;color:var(--muted);margin-top:2px}
-.c1{background:#e4eefb;color:#0b5ec4}.c2{background:#e8eefc;color:#1d4ed8}.c3{background:#e5f4ec;color:#1f7a4a}.c4{background:#fdf1df;color:#a15c07}.c5{background:#fdecea;color:#b42318}.c6{background:#f1e9fd;color:#6d28d9}
+.c1{background:#e3f1f2;color:#0b6e78}.c2{background:#e8eefc;color:#1d4ed8}.c3{background:#e5f4ec;color:#1f7a4a}.c4{background:#fdf1df;color:#a15c07}.c5{background:#fdecea;color:#b42318}.c6{background:#f1e9fd;color:#6d28d9}
 :root[data-theme="dark"] .c1,:root[data-theme="dark"] .c2,:root[data-theme="dark"] .c3,:root[data-theme="dark"] .c4,:root[data-theme="dark"] .c5,:root[data-theme="dark"] .c6{background:rgba(255,255,255,.07)}
-.btn{border-radius:9px;padding:9px 16px;box-shadow:0 1px 2px rgba(16,26,48,.12);transition:filter .15s,transform .05s}
+.btn{border-radius:9px;padding:9px 16px;box-shadow:0 1px 2px rgba(16,40,48,.12);transition:filter .15s,transform .05s}
 .btn:active{transform:translateY(1px)}
 .btn.ghost,.btn.danger{box-shadow:none}
 .btn.sm{padding:5px 11px;border-radius:8px}
@@ -265,13 +265,13 @@ td{padding:11px 12px}
 .banner{border-radius:12px}
 .quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
 .quick a{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);text-decoration:none;color:var(--ink);font-weight:700;font-size:14px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);transition:transform .15s,box-shadow .15s}
-.quick a:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(16,26,48,.1)}
+.quick a:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(16,40,48,.1)}
 .quick a .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex:none}
 .quick a .ic svg{width:19px;height:19px}
 .quick a small{display:block;font-weight:500;color:var(--muted);font-size:12px}
 .chart{display:flex;align-items:flex-end;gap:10px;height:180px;padding-top:10px}
 .chart .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end;min-width:0}
-.chart .bar i{display:block;width:100%;max-width:44px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#145db0,var(--accent));min-height:3px}
+.chart .bar i{display:block;width:100%;max-width:44px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#14a3b0,var(--accent));min-height:3px}
 .chart .bar.today i{background:linear-gradient(180deg,#f2a541,#d9820f)}
 .chart .bar b{font-family:var(--font-num);font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
 .chart .bar span{font-size:11.5px;color:var(--muted);font-weight:600}
@@ -304,10 +304,10 @@ body.auth #banner,body.auth #view{padding:0}
 .brand .mark img,.auth-logo .mk img{width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block}
 .brand .mark:has(img),.auth-logo .mk:has(img){padding:2px;background:#fff}
 .auth-logo .mk:has(img){width:54px;height:54px;border-radius:50%}
-.chart .bar i{background:linear-gradient(180deg,#145db0,var(--accent))}
+.chart .bar i{background:linear-gradient(180deg,#14a3b0,var(--accent))}
 /* popups */
 #toast{position:fixed;top:16px;right:16px;left:auto;bottom:auto;transform:none;display:flex;flex-direction:column;gap:10px;z-index:80;width:min(380px,calc(100vw - 32px));pointer-events:none}
-#toast .tst{pointer-events:auto;position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:13px 10px 15px 13px;box-shadow:0 12px 32px rgba(10,17,40,.16),0 2px 6px rgba(10,17,40,.06);overflow:hidden;animation:tin .38s cubic-bezier(.2,.9,.3,1.15) both;font-size:14px}
+#toast .tst{pointer-events:auto;position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:13px 10px 15px 13px;box-shadow:0 12px 32px rgba(10,30,40,.16),0 2px 6px rgba(10,30,40,.06);overflow:hidden;animation:tin .38s cubic-bezier(.2,.9,.3,1.15) both;font-size:14px}
 #toast .tst.out{animation:tout .26s ease forwards}
 .tic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none}
 .tic svg{width:19px;height:19px}
@@ -323,7 +323,7 @@ body.auth #banner,body.auth #view{padding:0}
 @keyframes tin{from{opacity:0;transform:translateX(40px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes tout{to{opacity:0;transform:translateX(40px) scale(.96)}}
 @keyframes tbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
-.mback{position:fixed;inset:0;background:rgba(8,12,26,.5);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:70;padding:16px;animation:fadein .18s ease both}
+.mback{position:fixed;inset:0;background:rgba(8,20,26,.5);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:70;padding:16px;animation:fadein .18s ease both}
 .mback.out{animation:fadeout .18s ease forwards}
 .mbox{background:var(--card);border-radius:18px;padding:22px;max-width:400px;width:100%;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.25);animation:popin .28s cubic-bezier(.2,.9,.3,1.2) both}
 .mbox p{margin:0 0 16px}
@@ -364,7 +364,7 @@ table.plans input{width:100%}
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="mark" id="admMark" style="color:#0a2240">A</div><div><b>Admin Console</b><small id="brandSub">PathoSathi</small></div></div>
+    <div class="brand"><div class="mark" id="admMark" style="color:#0a3a40">A</div><div><b>Admin Console</b><small id="brandSub">PathoSathi</small></div></div>
     <nav id="nav">
       <div class="navsec">Overview</div>
       <a href="#dashboard" data-r="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></a>
@@ -572,8 +572,8 @@ const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good mor
 
 /* ---------------- login ---------------- */
 function loginHtml() {
-  return `<div class="auth-wrap"><aside class="auth-brand" style="background:radial-gradient(120% 90% at 0% 0%,#134e94 0%,#0b5ec4 38%,#082953 100%)">
-      <div class="auth-logo"><div class="mk" style="color:#0b5ec4">${appLogo() ? `<img src="${appLogo()}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>`}</div><div><b>Admin Console</b><small>${esc(appName())}</small></div></div>
+  return `<div class="auth-wrap"><aside class="auth-brand" style="background:radial-gradient(120% 90% at 0% 0%,#138894 0%,#0b6e78 38%,#084b53 100%)">
+      <div class="auth-logo"><div class="mk" style="color:#0b6e78">${appLogo() ? `<img src="${appLogo()}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>`}</div><div><b>Admin Console</b><small>${esc(appName())}</small></div></div>
       <div class="auth-pitch"><h2>Manage your software business</h2><p>Make activation codes, see every lab that uses your software, renew or pause plans, and track your sales.</p></div>
       <div class="auth-foot"><span>Only for the software owner</span></div>
     </aside><section class="auth-side"><div class="auth-card">
@@ -818,7 +818,7 @@ views.control = {
           <label for="c_lt">Heading<input id="c_lt" value="${esc(A.loginTitle || "")}" placeholder="Patient reports, bills and records in one place"></label>
           <label for="c_ls">Text under the heading<textarea id="c_ls" rows="2" placeholder="Made for pathology and diagnostic labs...">${esc(A.loginSub || "")}</textarea></label></section>
         <section class="card form"><h2>Colour</h2>
-          <div class="actions"><input type="color" id="c_col" value="${esc(A.themeColor && A.themeColor.toLowerCase() !== "#0b6e78" ? A.themeColor : "#0b5ec4")}" style="width:60px;height:40px;padding:2px"><span class="small muted">Main colour of buttons and highlights on the lab website.</span><button class="btn ghost sm" id="c_colr" type="button">Reset to default</button></div></section>
+          <div class="actions"><input type="color" id="c_col" value="${esc(A.themeColor || "#0b6e78")}" style="width:60px;height:40px;padding:2px"><span class="small muted">Main colour of buttons and highlights on the lab website.</span><button class="btn ghost sm" id="c_colr" type="button">Reset to default</button></div></section>
         <section class="card form"><h2>Sections of the website</h2><p class="small muted" style="margin:-6px 0 4px">Switch off what you do not want any lab to use. For one lab only, use <b>Labs → Features</b>.</p>
           <div class="featgrid">${window.FEATURES.map(f => sw("f_" + f.k, F[f.k] !== false, f.label)).join("")}</div></section>
         <div><button class="btn" id="c_save" type="button">Save changes</button></div>
@@ -827,10 +827,10 @@ views.control = {
   bind() {
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     let reset = false;
-    $("#c_colr").onclick = () => { reset = true; $("#c_col").value = "#0b5ec4"; S.dirty = true; };
+    $("#c_colr").onclick = () => { reset = true; $("#c_col").value = "#0b6e78"; S.dirty = true; };
     $("#c_save").onclick = async () => {
       const features = {}; window.FEATURES.forEach(f => { features[f.k] = $("#f_" + f.k).checked; });
-      const d = { features, maintenance: { on: $("#c_mt").checked, msg: $("#c_mtm").value.trim() }, demoOn: $("#c_demo").checked, signupOn: $("#c_signup").checked, loginTitle: $("#c_lt").value.trim(), loginSub: $("#c_ls").value.trim(), themeColor: reset || $("#c_col").value === "#0b5ec4" ? "" : $("#c_col").value };
+      const d = { features, maintenance: { on: $("#c_mt").checked, msg: $("#c_mtm").value.trim() }, demoOn: $("#c_demo").checked, signupOn: $("#c_signup").checked, loginTitle: $("#c_lt").value.trim(), loginSub: $("#c_ls").value.trim(), themeColor: reset || $("#c_col").value === "#0b6e78" ? "" : $("#c_col").value };
       if (d.gaId && !/^G-[A-Z0-9]{6,}$/.test(d.gaId)) { toast("Analytics ID should look like G-XXXXXXXXXX", "err"); return; }
       try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; successPop({ title: "Website updated ✓", msg: "The changes are live for all labs now." + (d.maintenance.on ? "\n\nMaintenance mode is ON: labs cannot work until you switch it off." : ""), actions: [{ label: "OK", primary: true }] }); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
@@ -1039,7 +1039,7 @@ views.agents = {
 /* ---------------- printable invoice for a sale ---------------- */
 function openInvoice(s) {
   const A = S.app || {}, biz = A.bizName || appName(), no = "INV-" + new Date(s.at).toISOString().slice(0, 10).replace(/-/g, "") + "-" + String(s.id || "").slice(-5).toUpperCase();
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(no)}</title><style>body{font:14px Arial,sans-serif;margin:30px;color:#111;max-width:720px}h1{font-size:22px;margin:0}.r{text-align:right}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{padding:9px 10px;border-bottom:1px solid #ddd;text-align:left}th{background:#f1f3f5}.tot{font-size:16px;font-weight:bold}small{color:#666}@media print{body{margin:10mm}}</style></head><body>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(no)}</title><style>body{font:14px Arial,sans-serif;margin:30px;color:#111;max-width:720px}h1{font-size:22px;margin:0}.r{text-align:right}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{padding:9px 10px;border-bottom:1px solid #ddd;text-align:left}th{background:#f1f5f5}.tot{font-size:16px;font-weight:bold}small{color:#666}@media print{body{margin:10mm}}</style></head><body>
   <div style="display:flex;justify-content:space-between"><div><h1>${esc(biz)}</h1><small>${esc(A.bizAddress || "")}<br>${esc([A.supportPhone, A.supportEmail].filter(Boolean).join(" · "))}${A.gstin ? "<br>GSTIN: " + esc(A.gstin) : ""}</small></div><div class="r"><b>INVOICE</b><br>${esc(no)}<br><small>Date: ${esc(fmtD(s.at))}</small></div></div>
   <p style="margin-top:22px"><small>Billed to</small><br><b>${esc(s.lab || "-")}</b></p>
   <table><thead><tr><th>Description</th><th class="r">Amount</th></tr></thead><tbody><tr><td>${esc(appName())} software subscription (${esc(s.plan)})<br><small>${esc(s.via)}</small></td><td class="r">${inr(s.amt)}</td></tr><tr><td class="tot r">Total paid</td><td class="tot r">${inr(s.amt)}</td></tr></tbody></table>

@@ -72,8 +72,8 @@
     const X = i => pl + (W - pl - pr_) * (pts.length === 1 ? 0.5 : i / (pts.length - 1)), Y = v => pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn));
     const band = lo !== null && hi !== null ? `<rect x="${pl}" y="${Y(hi)}" width="${W - pl - pr_}" height="${Math.max(2, Y(lo) - Y(hi))}" fill="#16a34a" opacity=".12"/>` : "";
     const line = pts.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(p.v).toFixed(1)).join(" ");
-    const dots = pts.map((p, i) => { const out = (lo !== null && p.v < lo) || (hi !== null && p.v > hi); return `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4.5" fill="${out ? "#dc2626" : "#0b5ec4"}"/><text x="${X(i).toFixed(1)}" y="${(Y(p.v) - 9).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#16312f">${esc2(p.v)}</text><text x="${X(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#6b7f7d">${esc2(fmtDate(p.d))}</text>`; }).join("");
-    return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:640px" role="img" aria-label="Trend chart">${band}<line x1="${pl}" y1="${H - pb}" x2="${W - pr_}" y2="${H - pb}" stroke="#cfdad8"/><path d="${line}" fill="none" stroke="#0b5ec4" stroke-width="2.2"/>${dots}</svg>${lo !== null && hi !== null ? `<div class="small muted">Green band = normal range (${esc2(lo)} - ${esc2(hi)})</div>` : ""}`;
+    const dots = pts.map((p, i) => { const out = (lo !== null && p.v < lo) || (hi !== null && p.v > hi); return `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4.5" fill="${out ? "#dc2626" : "#0b6e78"}"/><text x="${X(i).toFixed(1)}" y="${(Y(p.v) - 9).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#16312f">${esc2(p.v)}</text><text x="${X(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10" fill="#6b7f7d">${esc2(fmtDate(p.d))}</text>`; }).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:640px" role="img" aria-label="Trend chart">${band}<line x1="${pl}" y1="${H - pb}" x2="${W - pr_}" y2="${H - pb}" stroke="#cfdad8"/><path d="${line}" fill="none" stroke="#0b6e78" stroke-width="2.2"/>${dots}</svg>${lo !== null && hi !== null ? `<div class="small muted">Green band = normal range (${esc2(lo)} - ${esc2(hi)})</div>` : ""}`;
   }
   function addMonths(n) { const d = new Date(); d.setMonth(d.getMonth() + n); return ymd(d); }
 
@@ -537,7 +537,7 @@
           const L = S.lab || {}, by = {};
           S.tests.forEach(t => { (by[t.category || "Other"] = by[t.category || "Other"] || []).push(t); });
           const pk = (S.packages || []), inr = n => "₹" + (+n || 0).toLocaleString("en-IN");
-          const acc = (S.app && /^#[0-9a-f]{6}$/i.test(S.app.themeColor || "") && S.app.themeColor.toLowerCase() !== "#0b6e78" ? S.app.themeColor : "#0b5ec4");
+          const acc = (S.app && /^#[0-9a-f]{6}$/i.test(S.app.themeColor || "") ? S.app.themeColor : "#0b6e78");
           const logo = (typeof labLogo === "function" ? labLogo(L) : "") || "";
           let n = 0;
           const sec = Object.keys(by).sort().map(c => `<section class="cat"><h2>${esc2(c)}<span>${by[c].length} tests</span></h2><table>${by[c].slice().sort((x, y) => String(x.name).localeCompare(String(y.name))).map(t => `<tr><td class="n">${++n}</td><td>${esc2(t.name)}${t.code ? ` <small>${esc2(t.code)}</small>` : ""}</td><td class="r">${inr(t.price)}</td></tr>`).join("")}</table></section>`).join("");
@@ -546,7 +546,7 @@
           const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc2(L.name || "Lab")} - Test rate list</title><style>
 @page{size:A4;margin:0}*{box-sizing:border-box}
 .wrap{padding:12mm 12mm 16mm;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-body{font:13px/1.45 "Segoe UI",Arial,sans-serif;margin:0;padding:0;color:#141c2a;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:13px/1.45 "Segoe UI",Arial,sans-serif;margin:0;padding:0;color:#14262a;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .hd{display:flex;align-items:center;gap:16px;padding-bottom:12px;border-bottom:3px solid ${acc}}
 .hd img{height:64px;width:64px;object-fit:contain}.hd h1{margin:0;font-size:25px;letter-spacing:.2px;color:${acc};text-transform:uppercase}
 .hd p{margin:3px 0 0;color:#4a5b60;font-size:12.5px}
@@ -555,11 +555,11 @@ body{font:13px/1.45 "Segoe UI",Arial,sans-serif;margin:0;padding:0;color:#141c2a
 .cols{column-count:2;column-gap:22px}.cat{margin:0 0 14px}.pk{break-inside:avoid;margin:0 0 14px}h2{break-after:avoid}tr{break-inside:avoid}
 h2{display:flex;justify-content:space-between;align-items:baseline;margin:0;padding:6px 10px;font-size:13px;color:${acc};background:${acc}18;border-left:4px solid ${acc};border-radius:3px}
 h2 span{font-size:11px;font-weight:500;color:#5a6b70}
-table{width:100%;border-collapse:collapse}td{padding:4px 8px;border-bottom:1px solid #e3e7ec;vertical-align:top}
+table{width:100%;border-collapse:collapse}td{padding:4px 8px;border-bottom:1px solid #e3ebec;vertical-align:top}
 td.n{width:26px;color:#8a999d;font-size:11px}td.r,.r{text-align:right;white-space:nowrap;font-weight:700}small{color:#7a8a8e;font-size:10.5px;font-weight:400}
-tr:nth-child(even) td{background:#f7f9fa}
-.pk{column-span:all;margin-bottom:16px}.pkr{display:flex;justify-content:space-between;gap:14px;padding:7px 10px;border-bottom:1px solid #e3e7ec}.pkr small{display:block;margin-top:2px}
-.note{margin-top:14px;font-size:11px;color:#6a7a7e;border-top:1px dashed #cdd3db;padding-top:8px}
+tr:nth-child(even) td{background:#f7fafa}
+.pk{column-span:all;margin-bottom:16px}.pkr{display:flex;justify-content:space-between;gap:14px;padding:7px 10px;border-bottom:1px solid #e3ebec}.pkr small{display:block;margin-top:2px}
+.note{margin-top:14px;font-size:11px;color:#6a7a7e;border-top:1px dashed #cdd9db;padding-top:8px}
 .ft{position:fixed;left:0;right:0;bottom:0;padding:8px 26px;font-size:11.5px;text-align:center;color:#fff;background:${acc}}
 .pr{position:fixed;top:12px;right:14px}.pr button{background:${acc};color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
 @media print{.pr{display:none}}
@@ -864,22 +864,22 @@ ${pkh}<div class="cols">${sec}</div>
 @media (max-width:900px){
   #pmBtn{display:inline-flex;align-items:center;gap:6px;flex:none;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-weight:700;font-size:14px;padding:9px 12px;cursor:pointer}
   body.auth #pmBtn,body.auth #pmFab{display:none}
-  #pmFab{display:flex;position:fixed;right:14px;bottom:16px;z-index:30;align-items:center;gap:6px;background:var(--accent,#0b5ec4);color:#fff;text-decoration:none;font-weight:700;padding:13px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+  #pmFab{display:flex;position:fixed;right:14px;bottom:16px;z-index:30;align-items:center;gap:6px;background:var(--accent,#0b6e78);color:#fff;text-decoration:none;font-weight:700;padding:13px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.28)}
   body.auth #pmFab,body.pm-open #pmFab,body.pm-hidefab #pmFab{display:none}
 }
 #pmOv{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:none}
 #pmOv.on{display:block}
-#pmPanel{position:absolute;inset:0 0 0 0;max-width:520px;margin:0 auto;background:var(--bg,#f1f3f6);color:var(--ink,#0f1c2e);overflow-y:auto;padding:14px 14px 40px;-webkit-overflow-scrolling:touch}
+#pmPanel{position:absolute;inset:0 0 0 0;max-width:520px;margin:0 auto;background:var(--bg,#f1f5f6);color:var(--ink,#0f2a2e);overflow-y:auto;padding:14px 14px 40px;-webkit-overflow-scrolling:touch}
 #pmPanel .pmtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
 #pmPanel .pmtop b{font-size:18px}
 #pmPanel .pmx{border:0;background:var(--card,#fff);border-radius:10px;font-size:20px;line-height:1;padding:8px 13px;cursor:pointer;color:inherit}
 #pmPanel .pmwho{font-size:13px;color:var(--muted,#5b7075);margin:0 0 12px;word-break:break-all}
 #pmPanel h4{margin:16px 2px 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted,#5b7075)}
 #pmPanel .pmgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#pmPanel .pmgrid a{display:flex;align-items:center;gap:10px;background:var(--card,#fff);border:1px solid var(--line,#dbe0e8);border-radius:12px;padding:13px 12px;color:inherit;text-decoration:none;font-weight:600;font-size:14.5px;min-height:52px}
-#pmPanel .pmgrid a.on{border-color:var(--accent,#0b5ec4);color:var(--accent,#0b5ec4)}
+#pmPanel .pmgrid a{display:flex;align-items:center;gap:10px;background:var(--card,#fff);border:1px solid var(--line,#dbe6e8);border-radius:12px;padding:13px 12px;color:inherit;text-decoration:none;font-weight:600;font-size:14.5px;min-height:52px}
+#pmPanel .pmgrid a.on{border-color:var(--accent,#0b6e78);color:var(--accent,#0b6e78)}
 #pmPanel .pmgrid svg{flex:none;width:22px;height:22px}
-#pmPanel .pmbox{background:var(--card,#fff);border:1px solid var(--line,#dbe0e8);border-radius:12px;padding:12px;margin-top:10px;font-size:13px}
+#pmPanel .pmbox{background:var(--card,#fff);border:1px solid var(--line,#dbe6e8);border-radius:12px;padding:12px;margin-top:10px;font-size:13px}
 #pmPanel .pmlegal{margin-top:14px;font-size:12.5px;text-align:center;color:var(--muted,#5b7075)}
 #pmPanel .pmlegal a{color:inherit;margin:0 4px}
 #pmPanel .pmout{width:100%;margin-top:14px;justify-content:center;padding:13px}`;

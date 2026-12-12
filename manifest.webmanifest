@@ -3,8 +3,8 @@
   "short_name": "PathoSathi",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f1f3f6",
-  "theme_color": "#0b5ec4",
+  "background_color": "#f1f5f6",
+  "theme_color": "#0b6e78",
   "icons": [
     {
       "src": "icon-192.png",

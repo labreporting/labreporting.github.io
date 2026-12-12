@@ -2,31 +2,31 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Account security - PathoSathi</title>
 <meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">
-<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png"><meta name="theme-color" content="#0b5ec4">
+<link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png"><meta name="theme-color" content="#0b6e78">
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#17203a;background:radial-gradient(120% 90% at 0% 0%,#134e94 0%,#0b5ec4 38%,#082953 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 14px}
+body{margin:0;min-height:100vh;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#17303a;background:radial-gradient(120% 90% at 0% 0%,#138894 0%,#0b6e78 38%,#084b53 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 14px}
 .brand{display:flex;align-items:center;gap:12px;color:#fff;margin-bottom:18px}
 .brand img{width:52px;height:52px;border-radius:50%;background:#fff;padding:3px}
 .brand b{font-size:20px;display:block;line-height:1.2}.brand span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
 .card{background:#fff;border-radius:18px;padding:30px 28px;width:100%;max-width:430px;box-shadow:0 20px 60px rgba(0,0,0,.28)}
-h1{margin:0 0 6px;font-size:24px}.sub{margin:0 0 20px;color:#525c6f;font-size:15px}
-label{display:block;font-size:13px;font-weight:600;color:#3b475d;margin:14px 0 6px}
+h1{margin:0 0 6px;font-size:24px}.sub{margin:0 0 20px;color:#52696f;font-size:15px}
+label{display:block;font-size:13px;font-weight:600;color:#3b565d;margin:14px 0 6px}
 .pw{position:relative}.pw input{padding-right:64px}
-input{width:100%;font:inherit;padding:13px 14px;border:1px solid #c5cbd7;border-radius:10px;background:#f1f3f6;outline:none}
-input:focus{border-color:#0b5ec4;background:#fff;box-shadow:0 0 0 3px rgba(11,61,120,.15)}
-.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:#0b5ec4;font-weight:700;cursor:pointer;padding:8px 10px;font-size:13px}
-.bar{height:6px;border-radius:99px;background:#e1e4eb;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#d64545;transition:.25s}
-.hint{font-size:13px;color:#525c6f;margin-top:6px}
-ul.rules{list-style:none;padding:0;margin:12px 0 0;font-size:13px;color:#525c6f}ul.rules li{padding-left:22px;position:relative;margin:3px 0}
+input{width:100%;font:inherit;padding:13px 14px;border:1px solid #c5d3d7;border-radius:10px;background:#f1f5f6;outline:none}
+input:focus{border-color:#0b6e78;background:#fff;box-shadow:0 0 0 3px rgba(11,110,120,.15)}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:#0b6e78;font-weight:700;cursor:pointer;padding:8px 10px;font-size:13px}
+.bar{height:6px;border-radius:99px;background:#e1e9eb;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#d64545;transition:.25s}
+.hint{font-size:13px;color:#52696f;margin-top:6px}
+ul.rules{list-style:none;padding:0;margin:12px 0 0;font-size:13px;color:#52696f}ul.rules li{padding-left:22px;position:relative;margin:3px 0}
 ul.rules li:before{content:"○";position:absolute;left:2px;color:#9bb0b5}ul.rules li.ok{color:#0a7a3d}ul.rules li.ok:before{content:"✓";color:#0a7a3d;font-weight:700}
-.btn{display:block;width:100%;margin-top:22px;border:0;border-radius:12px;background:#0b5ec4;color:#fff;font:inherit;font-weight:700;padding:14px;cursor:pointer;text-align:center;text-decoration:none}
-.btn:hover{background:#093264}.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn{display:block;width:100%;margin-top:22px;border:0;border-radius:12px;background:#0b6e78;color:#fff;font:inherit;font-weight:700;padding:14px;cursor:pointer;text-align:center;text-decoration:none}
+.btn:hover{background:#095b64}.btn:disabled{opacity:.55;cursor:not-allowed}
 .err{margin-top:14px;padding:10px 12px;border-radius:10px;background:#fde8e8;color:#8a1c1c;font-size:14px;display:none}
 .icon{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 14px;font-size:32px}
 .icon.ok{background:#dff5e7;color:#0a7a3d}.icon.bad{background:#fde8e8;color:#b91c1c}.center{text-align:center}
-.who{background:#eef1f5;border-radius:10px;padding:9px 12px;font-size:14px;color:#3b475d;word-break:break-all}
-.foot{margin-top:18px;color:#d3e0ee;font-size:13px;text-align:center}.foot a{color:#fff}
+.who{background:#eef4f5;border-radius:10px;padding:9px 12px;font-size:14px;color:#3b565d;word-break:break-all}
+.foot{margin-top:18px;color:#d3ecee;font-size:13px;text-align:center}.foot a{color:#fff}
 .sec{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:16px;font-size:12px;color:#6b8288}
 </style></head><body>
 <div class="brand"><img src="icon-192.png" alt=""><div><b>PathoSathi</b><span>Pathology lab software</span></div></div>
