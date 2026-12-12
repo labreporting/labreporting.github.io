@@ -491,7 +491,7 @@ const S = { db: null, user: null, status: "loading", codes: [], users: [], lic: 
   codeQ: { f: "all", q: "" }, labQ: { f: "all", q: "" } };
 const appName = () => S.app.appName || window.APP_NAME || "PathoSathi";
 const safeImg = u => /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(String(u || "")) ? u : "";
-const appLogo = () => safeImg(S.app.appLogo) || window.DEFAULT_LOGO || "";
+const appLogo = () => safeImg(S.app.appLogo) || window.APP_LOGO || "";
 
 function labsList() {
   const list = S.users.map(u => ({ ...u, lic: S.lic[u.id] || null }));
@@ -1180,7 +1180,7 @@ views.settings = {
     };
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     let logoDraft = S.app.appLogo || "";
-    const showLogo = () => { const u = safeImg(logoDraft) || window.DEFAULT_LOGO || ""; $("#a_logoBox").innerHTML = u ? `<img src="${u}" alt="Logo" style="width:100%;height:100%;object-fit:contain">` : "No logo"; };
+    const showLogo = () => { const u = safeImg(logoDraft) || window.APP_LOGO || ""; $("#a_logoBox").innerHTML = u ? `<img src="${u}" alt="Logo" style="width:100%;height:100%;object-fit:contain">` : "No logo"; };
     $("#a_logoPick").onclick = () => $("#a_logoFile").click();
     $("#a_logoDef").onclick = () => { logoDraft = ""; S.dirty = true; showLogo(); toast("Default logo selected. Press Save settings."); };
     $("#a_logoFile").onchange = e => {

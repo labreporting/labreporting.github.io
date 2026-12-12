@@ -1624,8 +1624,9 @@ const lhDesign = L => LH_DESIGNS[L.lhDesign] ? L.lhDesign : "ribbon";
 // Logo: the lab's own upload, else the default logo; none if switched off.
 // Only real embedded pictures are allowed as logo / signature (stops script tricks in report pages).
 const safeImg = u => /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(String(u || "")) ? u : "";
-const appLogo = () => safeImg((S.app || {}).appLogo) || window.DEFAULT_LOGO || "";   // set by the admin (Software settings)
-const labLogo = L => L.noLogo ? "" : (safeImg(L.logo) || appLogo());
+const appLogo = () => safeImg((S.app || {}).appLogo) || window.APP_LOGO || "";   // software logo (login page, tab icon); the admin can change it
+const reportLogo = () => safeImg((S.app || {}).appLogo) || window.DEFAULT_LOGO || "";   // default for lab reports: microscope
+const labLogo = L => L.noLogo ? "" : (safeImg(L.logo) || reportLogo());
 const DEFAULT_SERVICES = "Haematology | Biochemistry | Serology | Microbiology | Immunology | Hormones";
 const DEFAULT_TAGLINE = "Fully Computerised Pathology Laboratory";
 const labServices = L => String(L.services ?? DEFAULT_SERVICES).trim();
@@ -3104,7 +3105,7 @@ views.settings = {
     });
     $$("[data-sigclr]").forEach(b => b.onclick = () => { sigDraft[b.dataset.sigclr] = ""; dirty = true; showSig(b.dataset.sigclr); });
     $$("input[name=rs]").forEach(i => i.addEventListener("change", () => dirty = true));
-    const showLogo = () => { const u = $("#s_noLogo").checked ? "" : (logoDraft || appLogo()); $("#logoBox").innerHTML = u ? `<img src="${u}" alt="Logo">` : "No logo"; };
+    const showLogo = () => { const u = $("#s_noLogo").checked ? "" : (logoDraft || reportLogo()); $("#logoBox").innerHTML = u ? `<img src="${u}" alt="Logo">` : "No logo"; };
     $("#s_noLogo").addEventListener("change", showLogo);
     $("#s_logoDef").onclick = () => { logoDraft = ""; $("#s_noLogo").checked = false; dirty = true; showLogo(); toast("Default logo selected. Press Save settings."); };
     $("#s_logoFile").onchange = e => {
