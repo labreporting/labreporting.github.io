@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
+<script>if (window.top !== window.self) { try { window.top.location = window.self.location; } catch (e) { document.documentElement.style.display = "none"; } }</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Admin console">
@@ -602,9 +604,13 @@ function bindLogin() {
     catch (err) { toast(err.code === "auth/too-many-requests" ? "Too many tries. Wait a few minutes and try again." : "Could not send the reset email: " + (err.message || err.code), "err"); }
   };
   $("#loginForm").onsubmit = async e => {
-    e.preventDefault(); $("#lg_btn").disabled = true;
-    try { await S.auth.signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); }
-    catch (err) { $("#lg_btn").disabled = false; loginErr(err); }
+    e.preventDefault();
+    // Admin login: after 5 wrong tries wait 5 minutes (Firebase also limits tries on its side).
+    let L = { n: 0, until: 0 }; try { L = JSON.parse(localStorage.getItem("adm_lg") || "") || L; } catch (e2) {}
+    if (L.until > Date.now()) { toast("Too many wrong tries. Wait " + Math.ceil((L.until - Date.now()) / 60000) + " minute(s) and try again.", "err"); return; }
+    $("#lg_btn").disabled = true;
+    try { await S.auth.signInWithEmailAndPassword($("#lg_email").value.trim(), $("#lg_pass").value); try { localStorage.removeItem("adm_lg"); } catch (e2) {} }
+    catch (err) { $("#lg_btn").disabled = false; if (/invalid|wrong|not-found/.test(err.code || "")) { L.n = (L.n || 0) + 1; if (L.n >= 5) { L = { n: 0, until: Date.now() + 5 * 60000 }; } try { localStorage.setItem("adm_lg", JSON.stringify(L)); } catch (e2) {} } loginErr(err); }
   };
 }
 
@@ -1189,7 +1195,7 @@ views.settings = {
     $("#a_logoDef").onclick = () => { logoDraft = ""; S.dirty = true; showLogo(); toast("Default logo selected. Press Save settings."); };
     $("#a_logoFile").onchange = e => {
       const f = e.target.files[0]; if (!f) return;
-      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast("Choose a PNG or JPG image.", "err"); return; }
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { toast("Choose a PNG or JPG image.", "err"); return; } if (f.size > 8e6) { toast("This image is too big. Choose one under 8 MB.", "err"); return; }
       const rd = new FileReader();
       rd.onload = () => { const im = new Image(); im.onload = () => {
         const k = Math.min(1, 320 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));

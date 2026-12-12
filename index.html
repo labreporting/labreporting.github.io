@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
+<script>if (window.top !== window.self) { try { window.top.location = window.self.location; } catch (e) { document.documentElement.style.display = "none"; } }</script>
 <script>try{var _t=localStorage.getItem("theme");if(_t==="dark"||_t==="light")document.documentElement.setAttribute("data-theme",_t)}catch(e){}</script>
 <script>if (/[?&]oobCode=/.test(location.search) && /[?&]mode=/.test(location.search)) location.replace("auth-action.html" + location.search);</script>
 <script>if (location.protocol === "http:" && !/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname)) location.replace("https:" + location.href.substring(location.protocol.length));</script>
@@ -3110,7 +3112,7 @@ views.settings = {
     ["sigPath", "sigTech"].forEach(k => {
       $("#s_" + k).onchange = e => {
         const f = e.target.files[0]; if (!f) return;
-        if (!/^image\//.test(f.type)) { toast("Choose an image file (JPG or PNG).", "err"); return; }
+        if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) { toast("Choose an image file (JPG or PNG).", "err"); return; } if (f.size > 8e6) { toast("This image is too big. Choose one under 8 MB.", "err"); return; }
         const rd = new FileReader();
         rd.onload = () => { const im = new Image(); im.onload = () => {
           const k2 = Math.min(1, 480 / im.width, 180 / im.height), w = Math.max(1, Math.round(im.width * k2)), hh = Math.max(1, Math.round(im.height * k2));
@@ -3127,7 +3129,7 @@ views.settings = {
     $("#s_logoDef").onclick = () => { logoDraft = ""; $("#s_noLogo").checked = false; dirty = true; showLogo(); toast("Default logo selected. Press Save settings."); };
     $("#s_logoFile").onchange = e => {
       const f = e.target.files[0]; if (!f) return;
-      if (!/^image\//.test(f.type)) { toast("Choose an image file (JPG or PNG).", "err"); return; }
+      if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) { toast("Choose an image file (JPG or PNG).", "err"); return; } if (f.size > 8e6) { toast("This image is too big. Choose one under 8 MB.", "err"); return; }
       const rd = new FileReader();
       rd.onload = () => { const im = new Image(); im.onload = () => {
         const s = 320, k = Math.min(1, s / Math.max(im.width, im.height)), w = Math.round(im.width * k), hh = Math.round(im.height * k), sq = Math.max(w, hh);
@@ -3178,6 +3180,7 @@ views.settings = {
     };
     $("#bk_file") && ($("#bk_file").onchange = async ev => {
       const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+      if (f.size > 60e6) { toast("This file is too big to be a backup.", "err"); return; }
       let data; try { data = JSON.parse(await f.text()); } catch (e) { toast("This file is not a valid backup.", "err"); return; }
       if (!data || typeof data !== "object" || !BK_COLS.some(c => Array.isArray(data[c]))) { toast("This file is not a backup of this software.", "err"); return; }
       const counts = BK_COLS.filter(c => Array.isArray(data[c]) && data[c].length).map(c => data[c].length + " " + c).join(", ");
