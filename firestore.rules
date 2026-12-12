@@ -97,7 +97,10 @@ service cloud.firestore {
     // Login User ID -> email. Anyone can look up one ID (get); nobody can list them.
     match /usernames/{id} {
       allow get: if true;
+      // create only (never update), so one User ID can be made exactly once.
       allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && id.matches('^[a-z0-9._]{4,20}$')
+        && request.resource.data.keys().hasOnly(['uid','email'])
         && request.resource.data.email == request.auth.token.email.lower();
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }

@@ -3317,7 +3317,7 @@ function renderPlanBox() {
 }
 const DAY = 86400000;
 const cleanUid = v => String(v || "").trim().toLowerCase();
-const okUid = v => /^[a-z0-9._]{4,20}$/.test(v);
+const okUid = v => /^[a-z0-9._]{4,20}$/.test(v) && !/^(admin|administrator|pathosathi|pathosaathi|support|root|owner|system|help|test|demo)$/.test(v);
 // A lab can log in with a User ID instead of the email. The ID points to the email in usernames/{id}.
 async function emailForLogin(v) {
   v = String(v || "").trim(); if (v.includes("@")) return v;
@@ -3454,7 +3454,7 @@ const loginView = {
         }
         try {
           const cred = await firebase.auth().createUserWithEmailAndPassword(prof.email, $("#sg_pass").value);
-          if (wantUid) { try { await S.db.doc("usernames/" + wantUid).set({ uid: cred.user.uid, email: prof.email }); prof.loginId = wantUid; } catch (e) {} }
+          if (wantUid) { try { await S.db.doc("usernames/" + wantUid).set({ uid: cred.user.uid, email: prof.email }); prof.loginId = wantUid; } catch (e) { setTimeout(() => toast("This User ID was just taken by someone else. Your account is ready. Log in with your email and set a new User ID in Settings.", "err"), 1500); } }
           await S.db.doc("users/" + cred.user.uid).set({ ...prof, consent: { terms: true, privacy: true, dpa: true, version: "2026-12" }, consentAt: firebase.firestore.FieldValue.serverTimestamp(), createdAt: firebase.firestore.FieldValue.serverTimestamp() });
           try { cred.user.sendEmailVerification(); } catch (e) {}
           loginMode = "login";   // the 3-day demo starts automatically for a new account (see the plan listener)
@@ -3665,6 +3665,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     S.license = null; S.licState = "loading"; S.profile = {};
     S.isAdmin = !!(user && admins.includes(String(user.email || "").toLowerCase()));
     if (!user) { S.status = "login"; render(); return; }
+    if (S.isAdmin) { S.isAdmin = false; S.user = null; S.status = "login"; try { await auth.signOut(); } catch (e) {} toast("This is the owner account. Please log in on the admin panel (admin page). Lab owners use this website.", "err"); render(); return; }
     S.status = "loading"; render();
     // Staff members log in with their own account and work inside the lab owner's data.
     if (!S.isAdmin && user.email) {
