@@ -3659,9 +3659,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
   db.doc("app/settings").onSnapshot(s => { S.app = s.exists ? s.data() : {}; applyTheme(); applyBrand(); if (!dirty) render(); }, () => {});
   $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await secureLogout(); };
-  // Auto logout after 30 minutes without use (protects patient data on shared computers).
-  let idleT; const bump = () => { clearTimeout(idleT); if (S.user) idleT = setTimeout(async () => { if (S.user && !dirty) { toast("Logged out after 30 minutes of no use."); await secureLogout(); } else bump(); }, 30 * 60 * 1000); };
-  ["click", "keydown", "touchstart", "mousemove"].forEach(ev => window.addEventListener(ev, bump, { passive: true })); bump();
+  // No automatic logout: a lab stays logged in on its own computer until the owner presses Log out.
   let unsubs = [], timer = null;
   auth.onAuthStateChanged(async user => {
     unsubs.forEach(u => u()); unsubs = []; clearTimeout(timer);
