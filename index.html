@@ -1875,17 +1875,33 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const fmt = (lo, hi) => (num(lo) !== null && num(hi) !== null) ? lo + "-" + hi : (num(lo) !== null ? "> " + lo : "< " + hi);
     return "M: " + fmt(x.low, x.high) + "\nF: " + fmt(num(x.lowF) !== null ? x.lowF : x.low, num(x.highF) !== null ? x.highF : x.high);
   };
+  // Text size: as large and bold as possible, but a short report (e.g. one CBC) should still fit on one page.
+  let FS = 10.2, PAD = 1.4;
+  {
+    const total = fs => {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(fs); const lh = fs * 0.41; let tot = HDR, seen = null;
+      filled.forEach(({ t, rows }) => {
+        const cat = (t.category || "").toUpperCase(); if (cat && seen !== null && cat !== seen) tot += 7.5; seen = cat;
+        const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
+        const ln = (txt, w) => doc.splitTextToSize(String(txt || ""), w).length;
+        tot += (titled ? lh * 1.6 + 1 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? lh * 1.6 + 1 : Math.max(ln(x.name, 86), ln(refCell(x).replace(/\n/g, " \n "), 33), String(refCell(x)).split("\n").length) * lh + 2 * PAD + 0.2), 0) + 6;
+      });
+      if (c.remarks && c.remarks.trim()) tot += 8 + doc.splitTextToSize(c.remarks.trim(), W - 2 * M).length * 4.6;
+      return tot;
+    };
+    for (const f of [10.2, 9.8, 9.4, 9.0, 8.7]) { FS = f; PAD = f >= 9.8 ? 1.4 : f >= 9 ? 1.1 : 0.9; if (total(f) <= LIMIT - Y0 - 3) break; }
+  }
   filled.forEach(({ t, rows }) => {
     const cat = (t.category || "").toUpperCase();
     const flags = rows.map(x => flagOf(x, g, x.value));
     const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
     const body = [];
-    if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fontStyle: "bold", fontSize: 10, textColor: [0, 50, 45] } }]);
-    rows.forEach((x, i) => body.push(isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: 4, styles: { fontStyle: "bold", fontSize: 9.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", refCell(x)]));
+    if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fontStyle: "bold", fontSize: FS - 0.2, textColor: [0, 50, 45] } }]);
+    rows.forEach((x, i) => body.push(isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: 4, styles: { fontStyle: "bold", fontSize: FS - 0.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", refCell(x)]));
     // auto page arrangement: estimate the table height and keep a test on one page when it fits on a page
-    doc.setFont("helvetica", "bold"); doc.setFontSize(10.2);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(FS);
     const lines = (txt, w) => doc.splitTextToSize(String(txt || ""), w).length;
-    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, 86), lines(refCell(x).replace(/\n/g, " \n "), 33), String(refCell(x)).split("\n").length) * 4.2 + 3), 0) + 1;
+    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, 86), lines(refCell(x).replace(/\n/g, " \n "), 33), String(refCell(x)).split("\n").length) * (FS * 0.41) + 2 * PAD + 0.2), 0) + 1;
     const avail = LIMIT - Y0 - HDR - 2;
     if (cat && cat !== lastCat) {
       if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
@@ -1898,13 +1914,13 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.autoTable({
       startY: y, margin: { top: Y0 + (lastCat ? HDR : 7), left: M, right: M, bottom: H - LIMIT }, theme: "plain",
       body, tableLineWidth: 0.3, tableLineColor: [40, 40, 40],
-      styles: { font: "helvetica", fontStyle: "bold", fontSize: 10.2, textColor: 0, cellPadding: { top: 1.4, bottom: 1.4, left: 2.5, right: 2 }, valign: "middle" },
+      styles: { font: "helvetica", fontStyle: "bold", fontSize: FS, textColor: 0, cellPadding: { top: PAD, bottom: PAD, left: 2.5, right: 2 }, valign: "middle" },
       columnStyles: COLS,
       didParseCell: d => { const i = d.row.index - (titled ? 1 : 0); if (d.section === "body" && d.column.index === 1 && i >= 0 && flags[i]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[i] === "L" ? [29, 78, 216] : [220, 20, 20]; } },
       didDrawCell: d => {
         const i = d.row.index - (titled ? 1 : 0);
         if (d.section !== "body" || d.column.index !== 1 || i < 0 || !flags[i] || flags[i] === "A") return;
-        doc.setFont("helvetica", "bold"); doc.setFontSize(10.2);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(FS);
         const tw = doc.getTextWidth(String(rows[i].value)), cx = d.cell.x + d.cell.width / 2 - tw / 2 - 3.2, cy = d.cell.y + d.cell.height / 2;
         if (flags[i] === "L") { doc.setFillColor(29, 78, 216); doc.triangle(cx - 1.4, cy - 1.1, cx + 1.4, cy - 1.1, cx, cy + 1.2, "F"); }
         else { doc.setFillColor(220, 20, 20); doc.triangle(cx - 1.4, cy + 1.1, cx + 1.4, cy + 1.1, cx, cy - 1.2, "F"); }
