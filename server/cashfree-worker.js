@@ -89,7 +89,7 @@ async function handle(raw, env) {
   const curEnd = L.validUntil ? val(L.validUntil) : 0, base = curEnd > Date.now() ? curEnd : Date.now(), until = new Date(base + (+plan.days) * DAY);
   const writes = [
     { update: { ...payDoc, fields: fieldsOf({ ...common, uid, status: "approved", auto: true, approvedAt: now, validUntil: until }) }, currentDocument: { exists: false } },
-    { update: { name: fs.name("licenses/" + uid), fields: fieldsOf({ code: "PAY-" + orderId, days: +plan.days, email: common.email, validUntil: until, activatedAt: now, paid: true }) } }
+    { update: { name: fs.name("licenses/" + uid), fields: fieldsOf({ code: "PAY-" + orderId, days: +plan.days, email: common.email, validUntil: until, activatedAt: now, paid: true }) }, updateMask: { fieldPaths: ["code", "days", "email", "validUntil", "activatedAt", "paid", "trial"] } }   // mask: keeps the lab's feature switches and pause flag; "trial" is cleared
   ];
   // the lab may already have pressed "I have paid": close that pending record so it is not activated twice
   const pend = (await fs.query("payments", "uid", uid)).filter(d => val(d.fields.status) === "pending" && val(d.fields.provider) === "cashfree" && val(d.fields.days) === +plan.days && !val(d.fields.auto))

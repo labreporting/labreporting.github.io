@@ -910,7 +910,7 @@ views.payments = {
         const base = cur && !cur.suspended && tsMs(cur.validUntil) > now ? tsMs(cur.validUntil) : now;
         const until = base + (+p.days) * DAY;
         const batch = S.db.batch();
-        batch.set(S.db.doc("licenses/" + p.uid), { code: "PAY-" + p.paymentId, days: +p.days, email: p.email || (cur && cur.email) || "", validUntil: firebase.firestore.Timestamp.fromMillis(until), activatedAt: firebase.firestore.FieldValue.serverTimestamp(), paid: true });
+        batch.set(S.db.doc("licenses/" + p.uid), { code: "PAY-" + p.paymentId, days: +p.days, email: p.email || (cur && cur.email) || "", validUntil: firebase.firestore.Timestamp.fromMillis(until), activatedAt: firebase.firestore.FieldValue.serverTimestamp(), paid: true, suspended: false, trial: firebase.firestore.FieldValue.delete() }, { merge: true });   // merge: keeps the lab's feature switches
         batch.update(S.db.doc("payments/" + p.id), { status: "approved", approvedAt: firebase.firestore.FieldValue.serverTimestamp(), validUntil: firebase.firestore.Timestamp.fromMillis(until) });
         await batch.commit();
         successPop({ title: "Plan activated ✓", msg: `${p.labName || p.email} is active till ${fmtD(until)}.`, actions: [{ label: "OK", primary: true }] });
