@@ -884,13 +884,16 @@ views.report = {
 };
 
 /* ---------------- online payments ---------------- */
+// The same payment reference (UTR / order id) used by two different labs: only one of them can be the real payer.
+const refKeys = p => [p.ref, p.paymentId].map(x => String(x || "").trim().toLowerCase()).filter(x => x.length >= 6);
+const refClash = p => { const k = refKeys(p); return k.length ? (S.payments || []).filter(x => x.id !== p.id && (x.uid || "") !== (p.uid || "") && !["rejected", "reverted"].includes(x.status) && refKeys(x).some(y => k.includes(y))) : []; };
 views.payments = {
   html() {
     const P = S.payments || [], pend = P.filter(p => p.status === "pending");
     const sum = P.filter(p => p.status === "approved").reduce((a, p) => a + (+p.amount || 0), 0);
     const row = p => `<tr><td class="small">${esc(fmtD(tsMs(p.createdAt)))}</td><td><b>${esc(p.labName || "-")}</b><div class="small muted">${esc(p.email || "")}${p.mobile ? " · " + esc(p.mobile) : ""}</div></td>
       <td>${esc(planLabel(+p.days || 0))}</td><td class="num"><b>${inr(p.amount)}</b></td>
-      <td><span style="font-family:var(--font-num)">${esc(p.ref || p.paymentId || p.id)}</span><div class="small muted">${esc(p.paymentId || "")}</div></td>
+      <td><span style="font-family:var(--font-num)">${esc(p.ref || p.paymentId || p.id)}</span><div class="small muted">${esc(p.paymentId || "")}</div>${refClash(p).length && p.status === "pending" ? `<div class="small" style="color:#b91c1c;font-weight:700;margin-top:4px">⚠ Same reference is also used by ${esc(refClash(p).map(x => x.labName || x.email || "another lab").join(", "))}. Only one can be the real payer. Check Cashfree before activating.</div>` : ""}</td>
       <td>${p.status === "pending" && !p.uid ? `<div class="small" style="color:#b45309;max-width:210px">No lab found for ${esc(p.email || p.mobile || "this payment")}. Match it with the lab's own entry below, then reject this one.</div><div class="actions" style="gap:6px"><button class="btn ghost sm" data-no="${esc(p.id)}" type="button">Reject</button></div>` : p.status === "pending" ? `${p.note ? `<div class="small" style="color:#b45309;max-width:230px;margin-bottom:6px">${esc(p.note)}</div>` : ""}<div class="actions" style="gap:6px;flex-wrap:nowrap"><button class="btn sm" data-ok="${esc(p.id)}" type="button">Activate plan</button><button class="btn ghost sm" data-no="${esc(p.id)}" type="button">Reject</button></div>` : `<span class="pill ${p.status === "approved" ? "completed" : "due"}">${p.status === "approved" ? (p.auto || p.autoApproved ? "Auto-activated" : "Activated") : p.status === "reverted" ? "Undone" : "Rejected"}</span>${p.status === "approved" && p.uid ? ` <button class="btn ghost sm" data-undo="${esc(p.id)}" type="button">Undo</button>` : ""}`}</td></tr>`;
     return `<div class="top"><div><h1>Payments</h1><div class="sub">${pend.length} waiting · ${inr(sum)} received online</div></div><button class="btn ghost" id="pcsv" type="button">Download CSV</button></div>
       ${pend.length ? `<div class="banner" style="background:#fff7e6;color:#7a4300;border-color:#f6d39a">Check each payment in your <a href="https://merchant.cashfree.com/" target="_blank" rel="noopener">Cashfree dashboard</a> (Transactions). Match the lab\'s <b>reference / Order ID</b> and the amount. If it shows <b>Success</b>, press <b>Activate plan</b>.</div>` : ""}
@@ -901,6 +904,7 @@ views.payments = {
     $("#pcsv").onclick = () => downloadCSV("payments.csv", [["Date", "Lab", "Email", "Mobile", "Plan", "Amount", "Payment ID", "Status"], ...(S.payments || []).map(p => [fmtD(tsMs(p.createdAt)), p.labName || "", p.email || "", p.mobile || "", planLabel(+p.days || 0), p.amount || 0, p.paymentId || p.id, p.status])]);
     $$("[data-ok]").forEach(b => b.onclick = async () => {
       const p = S.payments.find(x => x.id === b.dataset.ok); if (!p) return;
+      { const cl = refClash(p); if (cl.length && !(await confirmBox(`The same payment reference (${p.ref || p.paymentId}) is also used by: ${cl.map(x => (x.labName || x.email || "another lab") + " (" + x.status + ")").join(", ")}.\n\nOnly one lab can be the real payer. Open Cashfree, see whose email the payment shows, and activate only that lab.`, "I checked, activate", { title: "Same reference used twice" }))) return; }
       const dup = (S.payments || []).find(x => x.id !== p.id && x.uid === p.uid && (x.auto || x.autoApproved) && x.status === "approved" && +x.days === +p.days && Math.abs(tsMs(x.createdAt) - tsMs(p.createdAt)) < 24 * 3600 * 1000);
       if (dup && !(await confirmBox(`This lab's ${planLabel(+p.days)} payment was already activated automatically (order ${dup.paymentId}). Activating again would give the days twice. Continue only if the lab really paid twice.`, "Activate again", { title: "Already activated" }))) return;
       if (!(await confirmBox(`Activate the ${planLabel(+p.days)} plan for ${p.labName || p.email}?\n\nFirst check that payment ${p.paymentId} for ${inr(p.amount)} shows "Success" in Cashfree (reference ${p.ref || "-"}).`, "Activate plan", { title: "Activate plan?" }))) return;

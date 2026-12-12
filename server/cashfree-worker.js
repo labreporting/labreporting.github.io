@@ -77,10 +77,11 @@ async function handle(raw, env) {
   const payDoc = { name: fs.name("payments/" + orderId) };
   const lic = uid ? await fs.get("licenses/" + uid) : null, L = lic ? lic.fields : {};
   const suspended = !!(L.suspended && L.suspended.booleanValue);
-  const safe = uid && by === "email" && !suspended && amount >= +plan.price;
+  const labMob = tail10(val(prof.mobile)), mobDiffers = by === "email" && phone.length === 10 && labMob.length === 10 && phone !== labMob;   // email matches but the mobile is another number: maybe someone typed a wrong email
+  const safe = uid && by === "email" && !mobDiffers && !suspended && amount >= +plan.price;
 
   if (!safe) {   // cannot activate safely: leave it for the admin
-    const why = !uid ? "Lab not found for this email/mobile" : by !== "email" ? "Matched by mobile number only. Check it is the right lab, then press Activate" : suspended ? "Lab account is paused" : "Amount is less than the plan price";
+    const why = !uid ? "Lab not found for this email/mobile" : by !== "email" ? "Matched by mobile number only. Check it is the right lab, then press Activate" : mobDiffers ? "Email matches this lab but the payer mobile is different. Check in Cashfree that the right lab paid, then press Activate" : suspended ? "Lab account is paused" : "Amount is less than the plan price";
     const r = await fs.commit([{ update: { ...payDoc, fields: fieldsOf({ ...common, uid, status: "pending", unmatched: !uid, matchedBy: by, note: why }) }, currentDocument: { exists: false } }]);
     return r.ok ? "saved pending: " + why : r.status === 409 ? "duplicate" : "commit failed " + r.status + " " + r.text;
   }
