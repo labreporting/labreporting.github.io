@@ -366,9 +366,9 @@ body.pub{background:var(--bg)}
 body.pub .pubhead{background:linear-gradient(135deg,#0a3a40,#0b6e78);color:#fff;border:0;padding:18px 20px}.pubhead .small{color:#cfe9ec}.pubhead h1{color:#fff}.pubhead img{width:64px;height:64px;padding:3px}
 .pubdept{background:var(--accent-soft);color:var(--accent);padding:7px 10px;border-radius:8px;text-align:left;font-size:12.5px}
 .ptab{width:100%}.ptab th{font-size:11px}.ptab td.r{text-align:right;white-space:nowrap}.ptab td.r b{font-family:var(--font-num);font-size:15px}.ptab td.r .u{color:var(--muted);font-size:12px}.ptab td.f{font-size:12.5px;color:var(--muted)}.ptab td.f i{display:none;font-style:normal}
-.ptab tr.A td,.ptab tr.L td{background:#fff8f7}.ptab tr.L td{background:#f5f8ff}
+.ptab tr.A td{background:var(--high-soft)}.ptab tr.L td{background:var(--low-soft)}.ptab tr.A td.n,.ptab tr.L td.n{color:var(--ink);font-weight:800}.ptab tr.phead td{color:var(--accent)}
 .pubsign{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pubsign b{display:block}.pubsign span{font-size:12px;color:var(--muted)}
-@media(max-width:640px){.ptab thead{display:none}.ptab,.ptab tbody{display:block}.ptab tr{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:9px 4px;border-bottom:1px solid var(--line)}.ptab tr.phead{display:block;padding:0}.ptab td{border:0!important;padding:0!important;background:none!important}.ptab td.n{font-weight:600}.ptab td.r{grid-column:2;grid-row:1}.ptab td.f{grid-column:1/-1;grid-row:2;margin-top:1px}.ptab td.f i{display:inline}.ptab tr.A,.ptab tr.L{border-radius:8px}.ptab tr.A{background:#fff4f2}.ptab tr.L{background:#f1f5ff}.ptab tr.phead td{padding:8px 4px 4px!important}}
+@media(max-width:640px){.ptab thead{display:none}.ptab,.ptab tbody{display:block}.ptab tr{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:9px 4px;border-bottom:1px solid var(--line)}.ptab tr.phead{display:block;padding:0}.ptab td{border:0!important;padding:0!important;background:none!important}.ptab td.n{font-weight:600}.ptab td.r{grid-column:2;grid-row:1}.ptab td.f{grid-column:1/-1;grid-row:2;margin-top:1px}.ptab td.f i{display:inline}.ptab tr.A,.ptab tr.L{border-radius:8px}.ptab tr.A{background:var(--high-soft)}.ptab tr.L{background:var(--low-soft)}.ptab td.n{font-weight:700;color:var(--ink)}.ptab td.r b.high{color:var(--high)}.ptab td.r b.low{color:var(--low)}.ptab tr.phead td{padding:8px 4px 4px!important}}
 .pubtest{margin-bottom:14px}
 .pubtname{font-weight:800;margin-bottom:6px}
 b.high{color:#d21414}b.low{color:#1d4ed8}
@@ -460,7 +460,7 @@ body.auth #banner,body.auth #view{padding:0}
 .plancard .pprice s{font-size:1rem;color:#94a3b8;font-weight:600}.plancard .poff{color:#15803d}.plancard .pnote{font-size:.78rem;color:#b45309;background:#fff7ed;border:1px dashed #fdba74;border-radius:8px;padding:5px 8px;margin:-4px 0 10px;font-weight:600}
 .plancard .pname{font-weight:700;color:#334}.plancard .pprice{font-size:1.9rem;font-weight:800;color:#0c4842;font-family:var(--font-num)}.plancard .pper{font-size:.8rem;color:var(--muted);margin-bottom:10px}
 .paynote{background:#e8f6ee;color:#15603a;border:1px solid #bfe3cc;border-radius:10px;padding:10px 12px;font-weight:600;font-size:.88rem;margin-bottom:12px}
-tr.phead td{background:#f1f7f6;color:#0c4842;font-weight:800;font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;padding-top:9px;padding-bottom:6px}
+tr.phead td{background:var(--accent-soft);color:var(--ink);font-weight:800;font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;padding-top:9px;padding-bottom:6px}
 /* fit every screen: grid children may shrink, wide tables scroll inside their own box, never the whole page */
 .grid-case>*,.grid-reg>*,.grid2>*,.grid3>*,.stack>*,.card,section,#view{min-width:0;max-width:100%}
 .tbl-wrap{max-width:100%;-webkit-overflow-scrolling:touch}
@@ -1842,11 +1842,11 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     if (!opt.pre) drawWatermark(doc, L);
     doc.setFillColor(...SOFT); doc.rect(M, TOP, W - 2 * M, BOXH, "F");
     doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, TOP, W - 2 * M, BOXH);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(9.2); doc.setTextColor(20);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9.8); doc.setTextColor(0);
     const left = [["Patient Name", pname(p)], ["Age & Sex", ageTxt], ["Address", p.address || "-"], ["Mobile No.", p.mobile || "-"], ["Referred By", (p.refDoctor || "Self").toUpperCase()]];
-    left.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.4; doc.text(r[0], M + 2.5, yy); doc.text(": " + String(r[1]).slice(0, 38), M + 30, yy); });
+    left.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.4; doc.text(r[0], M + 2.5, yy); doc.text(": " + String(r[1]).slice(0, 36), M + 30, yy); });
     const right = [["Sl. No.", c.regNo], ["Collection Date", dt(c.sampleAt || c.createdAt)], ["Reporting Date", dt(c.completedAt || new Date().toISOString())], ["Collection Centre", c.sampleColl || "-"]];
-    right.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.6; doc.setFont("helvetica", "normal"); doc.text(r[0], 109, yy); doc.setFont("helvetica", i === 0 ? "bold" : "normal"); doc.text(": " + String(r[1]), 139, yy); });
+    right.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.6; doc.setFont("helvetica", "bold"); doc.text(r[0], 109, yy); doc.text(": " + String(r[1]), 139, yy); });
     if (qr) { const sz = 22, x0 = W - M - sz - 2, y0 = TOP + 3.5, u = sz / qr.n; doc.setFillColor(0, 0, 0); for (let r = 0; r < qr.n; r++) for (let k = 0; k < qr.n; k++) if (qr.isDark(r, k)) doc.rect(x0 + k * u, y0 + r * u, u + 0.02, u + 0.02, "F"); }
   };
   pageTop();
@@ -1857,13 +1857,13 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     hdrPages.add(doc.internal.getCurrentPageInfo().pageNumber);
     if (cat) {
       doc.setFillColor(...tint(BASE, 0.9)); doc.rect(M + 40, y - 0.4, W - 2 * M - 80, 6, "F");
-      doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...HEADINK);
+      doc.setFont("helvetica", "bold"); doc.setFontSize(11.5); doc.setTextColor(...HEADINK);
       doc.text(cat + (contd ? "  (contd.)" : ""), W / 2, y + 3.8, { align: "center" });
       y += 7.5;
     }
     doc.setFillColor(...HEAD); doc.rect(M, y, W - 2 * M, 7, "F");
     doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, y, W - 2 * M, 7);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...HEADINK);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...HEADINK);
     doc.text("Test Name", M + 2.5, y + 4.8); doc.text("Results", M + 92 + 15, y + 4.8, { align: "center" }); doc.text("Units", M + 122 + 13, y + 4.8, { align: "center" }); doc.text("Reference Range", M + 150, y + 4.8);
     y += 7;
   };
@@ -1880,12 +1880,12 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const flags = rows.map(x => flagOf(x, g, x.value));
     const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
     const body = [];
-    if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fontStyle: "bold", fontSize: 9, textColor: [12, 72, 66] } }]);
-    rows.forEach((x, i) => body.push(isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: 4, styles: { fontStyle: "bold", fontSize: 8.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", refCell(x)]));
+    if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fontStyle: "bold", fontSize: 10, textColor: [0, 50, 45] } }]);
+    rows.forEach((x, i) => body.push(isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: 4, styles: { fontStyle: "bold", fontSize: 9.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", refCell(x)]));
     // auto page arrangement: estimate the table height and keep a test on one page when it fits on a page
-    doc.setFont("helvetica", "normal"); doc.setFontSize(9.2);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10.2);
     const lines = (txt, w) => doc.splitTextToSize(String(txt || ""), w).length;
-    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, 86), lines(refCell(x).replace(/\n/g, " \n "), 33), String(refCell(x)).split("\n").length) * 3.75 + 3), 0) + 1;
+    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, 86), lines(refCell(x).replace(/\n/g, " \n "), 33), String(refCell(x)).split("\n").length) * 4.2 + 3), 0) + 1;
     const avail = LIMIT - Y0 - HDR - 2;
     if (cat && cat !== lastCat) {
       if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
@@ -1898,13 +1898,13 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.autoTable({
       startY: y, margin: { top: Y0 + (lastCat ? HDR : 7), left: M, right: M, bottom: H - LIMIT }, theme: "plain",
       body, tableLineWidth: 0.3, tableLineColor: [40, 40, 40],
-      styles: { font: "helvetica", fontSize: 9.2, textColor: 20, cellPadding: { top: 1.4, bottom: 1.4, left: 2.5, right: 2 }, valign: "middle" },
+      styles: { font: "helvetica", fontStyle: "bold", fontSize: 10.2, textColor: 0, cellPadding: { top: 1.4, bottom: 1.4, left: 2.5, right: 2 }, valign: "middle" },
       columnStyles: COLS,
       didParseCell: d => { const i = d.row.index - (titled ? 1 : 0); if (d.section === "body" && d.column.index === 1 && i >= 0 && flags[i]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[i] === "L" ? [29, 78, 216] : [220, 20, 20]; } },
       didDrawCell: d => {
         const i = d.row.index - (titled ? 1 : 0);
         if (d.section !== "body" || d.column.index !== 1 || i < 0 || !flags[i] || flags[i] === "A") return;
-        doc.setFont("helvetica", "bold"); doc.setFontSize(9.2);
+        doc.setFont("helvetica", "bold"); doc.setFontSize(10.2);
         const tw = doc.getTextWidth(String(rows[i].value)), cx = d.cell.x + d.cell.width / 2 - tw / 2 - 3.2, cy = d.cell.y + d.cell.height / 2;
         if (flags[i] === "L") { doc.setFillColor(29, 78, 216); doc.triangle(cx - 1.4, cy - 1.1, cx + 1.4, cy - 1.1, cx, cy + 1.2, "F"); }
         else { doc.setFillColor(220, 20, 20); doc.triangle(cx - 1.4, cy + 1.1, cx + 1.4, cy + 1.1, cx, cy - 1.2, "F"); }
@@ -1920,10 +1920,10 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     y += 2;
   });
   if (c.remarks && c.remarks.trim()) {
-    doc.setFontSize(9); const lines = doc.splitTextToSize(c.remarks.trim(), W - 2 * M);
-    room(8 + lines.length * 4.2);
+    doc.setFontSize(10); const lines = doc.splitTextToSize(c.remarks.trim(), W - 2 * M);
+    room(8 + lines.length * 4.6);
     doc.setFont("helvetica", "bold"); doc.setTextColor(20); doc.text("Remarks:", M, y + 2);
-    doc.setFont("helvetica", "normal"); doc.text(lines, M, y + 6.5); y += 8 + lines.length * 4.2;
+    doc.setFont("helvetica", "bold"); doc.text(lines, M, y + 6.5); y += 8 + lines.length * 4.6;
   }
   { const o = { W, M, F: "helvetica", fs: 9, y: () => y, set: v => { y = v; }, room, limit: () => LIMIT }; drawSummaryPdf(doc, c, o); drawAdvicePdf(doc, c, o); drawReviewPdf(doc, L, o); }
   room(8);
@@ -1957,9 +1957,9 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const rt = [L.technicianQual, L.technician ? "(" + L.technician.toUpperCase() + ")" : "", "Lab Technician"].filter(Boolean);
     rt.forEach((s, k) => doc.text(s, W - M - 1, H - 30 + (k - rt.length + 3) * 4, { align: "right" }));
     doc.setDrawColor(...BASE); doc.setLineWidth(0.3); doc.line(M, H - 18.5, W - M, H - 18.5);
-    doc.setFont("helvetica", "bold"); doc.setFontSize(6.6); doc.setTextColor(30);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7.2); doc.setTextColor(0);
     doc.text(doc.splitTextToSize(note1, W - 2 * M - 30).slice(0, 2), M + 1, H - 15); if (note2) doc.text(note2, M + 1, H - 11.8);
-    doc.setFont("helvetica", "normal"); doc.text("Page " + i + " of " + pages, W - M - 1, H - 11.8, { align: "right" });
+    doc.setFont("helvetica", "bold"); doc.text("Page " + i + " of " + pages, W - M - 1, H - 11.8, { align: "right" });
     // coloured info strip at the bottom
     doc.setFillColor(...BASE); doc.rect(0, H - 8.5, W, 8.5, "F");
     doc.setFillColor(...tint(BASE, 0.55)); doc.rect(0, H - 9.4, W, 0.9, "F");
