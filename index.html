@@ -850,27 +850,39 @@ function render() {
 }
 /* ---------------- notifications bell ---------------- */
 const seenKey = () => "notifSeen_" + (S.user ? S.user.uid : "");
+const goneKey = () => "notifGone_" + (S.user ? S.user.uid : "");
 const bellSeen = () => { try { return +localStorage.getItem(seenKey()) || 0; } catch (e) { return 0; } };
+// A notification the lab owner has seen once is removed from that login's bell (on every device, kept in the lab's own user record).
+const bellGone = () => { let a = []; try { a = JSON.parse(localStorage.getItem(goneKey()) || "[]") || []; } catch (e) {} return new Set([...a, ...((S.profile && S.profile.notifGone) || [])]); };
+const bellList = () => { const g = bellGone(), fz = S.bellFrozen || []; return (S.notifs || []).filter(x => !g.has(x.id) || fz.includes(x.id)); };
+function bellMarkGone(ids) {
+  if (!ids.length || !S.user) return;
+  const g = [...bellGone(), ...ids]; try { localStorage.setItem(goneKey(), JSON.stringify([...new Set(g)].slice(-300))); } catch (e) {}
+  try { db.doc("users/" + S.user.uid).set({ notifGone: firebase.firestore.FieldValue.arrayUnion(...ids) }, { merge: true }).catch(() => {}); } catch (e) {}
+}
 function bellUpdate() {
   const b = $("#bellBtn"); if (!b) return;
   b.hidden = !S.user || S.isAdmin;
-  const seen = bellSeen(), n = (S.notifs || []).filter(x => tsMs(x.createdAt) > seen).length, c = $("#bellN");
+  const g = bellGone(), n = (S.notifs || []).filter(x => !g.has(x.id)).length, c = $("#bellN");
   c.hidden = !n; c.textContent = n > 9 ? "9+" : n;
   if (!$("#bellPanel").hidden) bellRender();
 }
-function bellRender(markSeen) {
-  const p = $("#bellPanel"), seen = bellSeen(), L = S.notifs || [];
-  p.innerHTML = `<div class="bh"><span>Notifications</span><button class="btn ghost sm" type="button" id="bellX" aria-label="Close">✕</button></div>` + (L.length ? L.map(x => `<div class="bi${tsMs(x.createdAt) > seen ? " new" : ""}">${x.title ? `<b>${esc(x.title)}</b>` : ""}<p>${esc(x.message || "")}</p><small>${esc(fmtDate(new Date(tsMs(x.createdAt) || Date.now()).toISOString()))}</small></div>`).join("") : `<div class="bi" style="color:var(--muted)">No notifications yet.</div>`);
-  $("#bellX").onclick = () => { p.hidden = true; };
+function bellRender() {
+  const p = $("#bellPanel"), g = bellGone(), L = bellList();
+  p.innerHTML = `<div class="bh"><span>Notifications</span><button class="btn ghost sm" type="button" id="bellX" aria-label="Close">✕</button></div>` + (L.length ? L.map(x => `<div class="bi${!g.has(x.id) ? " new" : ""}">${x.title ? `<b>${esc(x.title)}</b>` : ""}<p>${esc(x.message || "")}</p><small>${esc(fmtDate(new Date(tsMs(x.createdAt) || Date.now()).toISOString()))}</small></div>`).join("") : `<div class="bi" style="color:var(--muted)">No new notifications.</div>`);
+  $("#bellX").onclick = () => { p.hidden = true; S.bellFrozen = null; bellUpdate(); };
 }
 document.addEventListener("click", e => {
   const p = $("#bellPanel"); if (!p) return;
   if (e.target.closest && e.target.closest("#bellBtn")) {
-    if (p.hidden) { bellRender(); p.hidden = false; const mx = Math.max(0, ...(S.notifs || []).map(x => tsMs(x.createdAt))); setTimeout(() => { try { localStorage.setItem(seenKey(), String(Math.max(mx, Date.now() - 1))); } catch (x) {} bellUpdate(); }, 1500); }
-    else p.hidden = true;
+    if (p.hidden) {
+      S.bellFrozen = (S.notifs || []).filter(x => !bellGone().has(x.id)).map(x => x.id);   // keep showing these while the panel is open
+      bellRender(); p.hidden = false;
+      const ids = S.bellFrozen.slice(); setTimeout(() => { bellMarkGone(ids); bellUpdate(); }, 1500);
+    } else { p.hidden = true; S.bellFrozen = null; bellUpdate(); }
     return;
   }
-  if (!p.hidden && !(e.target.closest && e.target.closest("#bellPanel"))) p.hidden = true;
+  if (!p.hidden && !(e.target.closest && e.target.closest("#bellPanel"))) { p.hidden = true; S.bellFrozen = null; bellUpdate(); }
 });
 // When the lab changes its name, the old name must not stay anywhere in the database: the sign-up profile (admin list), staff links and the online copies of reports.
 async function syncLabName(name) {
