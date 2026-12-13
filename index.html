@@ -2486,6 +2486,20 @@ views.doctors = {
 const BK_ST = { booked: ["pending", "Booked"], collected: ["completed", "Sample collected"], cancelled: ["due", "Cancelled"] };
 let bkEdit = null, bkFilter = "upcoming";
 const waTo = (mobile, msg) => { const m = String(mobile || "").replace(/\D/g, "").slice(-10); return m.length === 10 ? "https://wa.me/91" + m + "?text=" + encodeURIComponent(msg) : ""; };
+// A clear, professional WhatsApp message for the software provider. Lab details are added so support can reply without asking again.
+function supportMsg(topic, extra) {
+  const app = S.app.appName || window.APP_NAME || "PathoSathi", end = licEnd();
+  const plan = S.isAdmin || !end ? "" : S.licState === "expired" ? "Expired on " + fmtDate(end) : isTrial() ? "Free demo till " + fmtDate(end) : "Active till " + fmtDate(end);
+  const lines = ["Namaste,", "I am contacting you from " + app + " (pathology lab software).", "", "*Subject:* " + topic, "",
+    "*Lab:* " + (S.profile.labName || S.lab.name || "-")];
+  if (S.profile.ownerName) lines.push("*Owner:* " + S.profile.ownerName);
+  if (S.profile.mobile) lines.push("*Mobile:* " + S.profile.mobile);
+  lines.push("*Login email:* " + (S.user ? S.user.email : "-"));
+  if (plan) lines.push("*Plan:* " + plan);
+  if (extra) lines.push("", extra);
+  lines.push("", "Please help me with this. Thank you.");
+  return lines.join("\n");
+}
 views.bookings = {
   html() {
     const today = ymd(new Date()), all = S.bookings.slice().sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
@@ -2608,7 +2622,7 @@ views.help = {
           <label for="h_sub">Subject<select id="h_sub">${["Question about the software", "Problem / error", "Plan, payment or activation", "New feature request", "Other"].map(x => `<option>${x}</option>`).join("")}</select></label>
           <input id="hp_help" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <label for="h_msg">Your message *<textarea id="h_msg" rows="5" maxlength="2900" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
-          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${S.app.supportEmail ? `<a class="btn ghost" href="mailto:${esc(S.app.supportEmail)}">Email us</a>` : ""}${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, "Namaste, mujhe " + (S.app.appName || "PathoSathi") + " me help chahiye. Lab: " + (S.lab.name || S.profile.labName || "")) || "#")}">WhatsApp us</a>` : ""}</div>
+          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${S.app.supportEmail ? `<a class="btn ghost" href="mailto:${esc(S.app.supportEmail)}">Email us</a>` : ""}${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, supportMsg("Help needed", "My query:\n(please type your problem here)")) || "#")}">WhatsApp us</a>` : ""}</div>
         </section>
         <section class="card form"><h2>Check my connection</h2>
           <p class="small muted" style="margin:-6px 0 0">If saving is slow, fails, or old data comes back after saving, press this. It tests your internet, plan and saving, and shows what is wrong.</p>
@@ -3613,7 +3627,7 @@ views.activate = {
       w.document.close();
     });
     $("#cp_apply") && ($("#cp_apply").onclick = () => { couponIn = $("#cp_in").value.trim().toUpperCase(); if (couponIn && !couponOf()) { toast("This coupon is not valid or has expired.", "err"); couponIn = ""; } else if (couponIn) toast("Coupon applied. Prices below are updated."); render(); });
-    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!payLinkOk(p.payLink)) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(`Namaste, mujhe ${S.app.appName || window.APP_NAME || "PathoSathi"} ka ${planLabel(+p.days)} plan (₹${planPrice(p)}${couponOf() ? ", coupon " + couponOf().code : ""}) chahiye. Lab: ${S.profile.labName || S.lab.name || ""}, Email: ${S.user.email}`), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
+    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!payLinkOk(p.payLink)) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(supportMsg("Plan purchase request", "*Plan wanted:* " + planLabel(+p.days) + " (Rs " + planPrice(p) + ")" + (couponOf() ? "\n*Coupon:* " + couponOf().code : "") + "\nPlease share the payment link or details.")), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
     $("#ac_trial") && ($("#ac_trial").onclick = async () => {
       $("#ac_trial").disabled = true;
       try { await startTrial(); }
