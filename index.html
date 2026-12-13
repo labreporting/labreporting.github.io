@@ -3070,6 +3070,14 @@ views.settings = {
         <div class="actions"><button class="btn" id="bk_json" type="button">Download full backup</button><button class="btn ghost" id="bk_csv" type="button">Download patients (Excel / CSV)</button>${S.isStaff ? "" : `<label class="btn ghost" for="bk_file" style="cursor:pointer">Restore from backup file</label><input id="bk_file" type="file" accept=".json,application/json" style="display:none">`}</div>
         <p class="small muted" style="margin:0">Restore adds the patients, tests, doctors and other records from a backup file. It never deletes what you already have.</p>
       </section>
+      ${S.isStaff ? "" : `<section class="card form" style="max-width:760px;margin-bottom:16px" id="acctCard">
+        <h2>👤 My account</h2>
+        <p class="small muted" style="margin:-6px 0 0">Your own contact details. Support and payment matching use these. They are not printed on reports (the phone on reports is set under Letterhead below).</p>
+        <div class="row"><label for="ac_owner">Owner name<input id="ac_owner" value="${esc(S.profile.ownerName || "")}" autocomplete="name"></label>
+          <label for="ac_mob">Mobile (10 digits)<input id="ac_mob" type="tel" inputmode="numeric" maxlength="10" value="${esc(S.profile.mobile || "")}"></label></div>
+        <p class="small muted" style="margin:0">Login email: <b>${esc(S.user ? S.user.email : "")}</b> (cannot be changed here. Contact support if it is wrong.)</p>
+        <div class="actions"><button class="btn" id="ac_save" type="button">Save my details</button></div>
+      </section>`}
       <section class="card form" style="max-width:760px">
         <h2>Letterhead</h2>
         ${f("name", "Lab name *", "e.g. Shree Diagnostic & Pathology Lab")}
@@ -3194,6 +3202,14 @@ views.settings = {
       } catch (e) { toast(errMsg(e), "err"); }
     };
     const BK_COLS = ["cases", "tests", "packages", "doctors", "expenses", "bookings", "items", "stockin", "stocklog"];
+    if ($("#ac_save")) $("#ac_save").onclick = async () => {
+      const owner = $("#ac_owner").value.trim().slice(0, 60), mob = $("#ac_mob").value.replace(/\D/g, "");
+      if (mob && mob.length !== 10) { toast("Enter a 10 digit mobile number.", "err"); $("#ac_mob").focus(); return; }
+      const b = $("#ac_save"); b.disabled = true;
+      try { await S.db.doc("users/" + S.user.uid).set({ ownerName: owner, mobile: mob }, { merge: true }); S.profile.ownerName = owner; S.profile.mobile = mob; toast("Your details are saved."); }
+      catch (e) { toast("Could not save. Check your internet and try again.", "err"); }
+      b.disabled = false;
+    };
     $("#bk_json").onclick = async () => {
       try {
         const out = { app: "LabReporting", version: 2, exportedAt: new Date().toISOString(), lab: S.lab };
