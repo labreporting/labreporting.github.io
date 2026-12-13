@@ -1450,7 +1450,7 @@ views.case = {
     bindCaseClicks();
     const showFlag = (ti, pi) => { const pr = cw.tests[ti].params[pi], f = flagOf(pr, g(), pr.value); $("#row_" + ti + "_" + pi).className = f; $("#f_" + ti + "_" + pi).textContent = f; };
     const dlcShow = ti => { const el = $("#dlc_" + ti); if (!el) return; const s = dlcTotal(cw.tests[ti].params); el.className = "dlcchk" + (s === null ? "" : s === 100 ? " ok" : " bad"); el.textContent = s === null ? "" : s === 100 ? "✓ DLC total = 100%" : "⚠ DLC total = " + s + "% (should be 100%)"; };
-    const recalc = ti => { applyFormulas(cw.tests[ti].params || [], cw.patient).forEach(pi => { const el = $("#v_" + ti + "_" + pi); if (el) el.value = cw.tests[ti].params[pi].value; showFlag(ti, pi); }); dlcShow(ti); };
+    const recalc = ti => { applyFormulas(cw.tests[ti].params || [], cw.patient).forEach(pi => { const el = $("#v_" + ti + "_" + pi); if (el) el.value = cw.tests[ti].params[pi].value; showFlag(ti, pi); if (el && /indirect/i.test(cw.tests[ti].params[pi].name) && num(cw.tests[ti].params[pi].value) < 0 && !cw.negWarn) { cw.negWarn = 1; toast("Direct bilirubin is more than Total. Please check the values.", "warn"); } if (el && num(cw.tests[ti].params[pi].value) >= 0) cw.negWarn = 0; }); dlcShow(ti); };
     (cw.tests || []).forEach((t, ti) => recalc(ti));
     $$("#resBox [data-ti]").forEach(inp => inp.oninput = () => {
       dirty = true;
