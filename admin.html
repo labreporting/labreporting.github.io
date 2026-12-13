@@ -406,6 +406,7 @@ const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad = n => String(n).padStart(2, "0");
 const DAY = 86400000;
+const PAY_WORKER = "https://pathosaathi-payment.timesramkola.workers.dev";   // the Cloudflare Worker (do not rename it)
 const tsMs = t => t ? (typeof t.toMillis === "function" ? t.toMillis() : +new Date(t)) : 0;
 const fmtD = ms => ms ? new Date(ms).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 const inr = n => "₹" + (Math.round(+n || 0)).toLocaleString("en-IN");
@@ -748,6 +749,7 @@ views.labs = {
             <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="30">+1M</button>
             <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="365">+1Y</button>
             <button class="btn ghost sm" data-adj="${esc(l.id)}">± Days</button>
+            <button class="btn ghost sm" data-fx="${esc(l.id)}">Fix login</button>
             <button class="btn ghost sm" data-set="${esc(l.id)}">Set date</button>
             <button class="btn ghost sm" data-nt="${esc(l.id)}">Notify</button>
             ${l.lic ? `<button class="btn ghost sm" data-ft="${esc(l.id)}">Features</button>` : ""}
@@ -777,6 +779,38 @@ views.labs = {
       $("#adjd").addEventListener("input", prevw); $("#adjd").focus();
       $("#adjNo").onclick = closeModal;
       $("#adjYes").onclick = async () => { const d = parseInt($("#adjd").value, 10); if (!Number.isFinite(d) || !d) { toast("Type the number of days, like 30 or -30.", "err"); return; } const nu = cur + d * DAY; closeModal(); if (nu < Date.now() && !(await confirmBox("This will end the plan today or earlier, so the lab stops working at once. Continue?", "Continue"))) return; setUntil(id, nu, "Plan now valid till"); };
+    });
+    // Fix login: change a lab's login email and/or set a temporary password (done by the Cloudflare Worker, only for the admin).
+    $$("[data-fx]").forEach(b => b.onclick = () => {
+      const id = b.dataset.fx, u = S.users.find(x => x.id === id) || {};
+      const gen = () => { const c = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint32Array(10); crypto.getRandomValues(a); return Array.from(a, v => c[v % c.length]).join(""); };
+      modal(`<h2>Fix login</h2><p class="small muted">${esc(u.labName || "This lab")}<br>Now: <b>${esc(u.email || "")}</b></p>
+        <label for="fx_em">New login email (leave empty to keep)<input id="fx_em" type="email" autocomplete="off" placeholder="correct@gmail.com"></label>
+        <label for="fx_pw" style="margin-top:8px">New temporary password (leave empty to keep)<input id="fx_pw" autocomplete="off" placeholder="at least 8 characters"></label>
+        <div class="actions" style="margin-top:6px"><button class="btn ghost sm" id="fx_gen" type="button">Make a password</button></div>
+        <p class="small muted" style="margin:6px 0 0">The lab will be logged out everywhere and must log in with the new details. Their data stays as it is. Ask them to change the password after login.</p>
+        <p class="small" id="fx_msg" style="margin:8px 0 0"></p>
+        <div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="fx_no" type="button">Cancel</button><button class="btn" id="fx_ok" type="button">Save</button></div>`);
+      $("#fx_gen").onclick = () => { $("#fx_pw").value = gen(); };
+      $("#fx_no").onclick = closeModal;
+      $("#fx_ok").onclick = async () => {
+        const em = $("#fx_em").value.trim().toLowerCase(), pw = $("#fx_pw").value;
+        if (!em && !pw) { toast("Type a new email or a new password.", "err"); return; }
+        if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { toast("The new email does not look right.", "err"); return; }
+        if (pw && pw.length < 8) { toast("Password must be at least 8 characters.", "err"); return; }
+        if (!(await confirmBox("Change the login of " + (u.labName || "this lab") + (em ? " to " + em : "") + (pw ? " and set a new password" : "") + "? The lab will be logged out everywhere.", "Change login", { title: "Change login?" }))) return;
+        const btn = $("#fx_ok"); btn.disabled = true; $("#fx_msg").textContent = "Please wait...";
+        try {
+          const tk = await S.auth.currentUser.getIdToken(true);
+          const r = await fetch(PAY_WORKER + "/admin/fix-login", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ uid: id, newEmail: em, newPassword: pw }) });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.ok) { btn.disabled = false; $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = j.error || "Could not change. Try again."; return; }
+          const txt = "PathoSathi login\nWebsite: https://pathosathi.in\nEmail: " + (j.email || u.email) + (pw ? "\nPassword: " + pw : "\nPassword: (same as before)");
+          modal(`<h2>Login changed ✔</h2><p class="small muted">Send this to the lab owner. Please do not share it with anyone else.</p><pre style="white-space:pre-wrap;background:var(--soft,#f1f5f6);padding:10px;border-radius:8px;user-select:all">${esc(txt)}</pre>${j.warning ? `<p class="small" style="color:#b45309">${esc(j.warning)}</p>` : ""}<div class="actions" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="fx_cp" type="button">Copy</button>${u.mobile ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink(u.mobile, txt))}">WhatsApp</a>` : ""}<button class="btn" id="fx_done" type="button">Done</button></div>`);
+          $("#fx_cp").onclick = async () => { try { await navigator.clipboard.writeText(txt); toast("Copied."); } catch (e) { toast("Select the text and copy it.", "warn"); } };
+          $("#fx_done").onclick = closeModal;
+        } catch (e) { btn.disabled = false; $("#fx_msg").textContent = "Could not reach the server. Check internet and try again."; }
+      };
     });
     $$("[data-set]").forEach(b => b.onclick = () => {
       const id = b.dataset.set, l = S.lic[id];

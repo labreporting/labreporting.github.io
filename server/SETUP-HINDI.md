@@ -41,3 +41,14 @@ Email se lab mile to plan turant chalu. Sirf mobile se mile to admin ko "Activat
 - Lab: form ke email se (nahi mila to mobile se) lab dhoondta hai.
 - Amount plan ki price se kam ho, lab pause ho, ya lab na mile -> auto-activate nahi hota, Payments mein **pending** dikhta hai. Admin dekh kar activate kare.
 - Ek order do baar activate nahi hota.
+
+---
+
+## Admin "Fix login" (galat email ya bhule hue password ke liye)
+
+Admin panel me Labs table me har lab ke saamne **Fix login** button hai. Isse aap us lab ka login email badal sakte ho aur naya temporary password set kar sakte ho. Lab ka data waisa hi rehta hai.
+
+- Ye kaam isi Worker (`/admin/fix-login`) se hota hai. Worker aapke admin login ka token khud check karta hai, to sirf aap hi chala sakte ho.
+- Naya Worker code paste karke **Deploy** karna padega (Worker ka naam mat badalna).
+- Agar button dabane par "Firebase refused ... PERMISSION" jaisa error aaye, to Google Cloud Console → IAM me Worker wale service account ko role **Firebase Authentication Admin** de do. (Default `firebase-adminsdk` account me ye pehle se hota hai.)
+- Lab ka naya email apne aap in jagah bhi badal jata hai: profile, plan, aur User ID wala record.

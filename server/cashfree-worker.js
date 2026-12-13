@@ -14,10 +14,10 @@ async function hmacB64(secret, data) {
 }
 const safeEq = (a, b) => { a = String(a || ""); b = String(b || ""); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 
-async function accessToken(sa) {
+async function accessToken(sa, scope) {
   const now = Math.floor(Date.now() / 1000);
   const head = b64u(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
-  const body = b64u(enc.encode(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/datastore", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3300 })));
+  const body = b64u(enc.encode(JSON.stringify({ iss: sa.client_email, scope: scope || "https://www.googleapis.com/auth/datastore", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3300 })));
   const der = Uint8Array.from(atob(sa.private_key.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "")), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
   const sig = b64u(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(head + "." + body)));
@@ -100,9 +100,73 @@ async function handle(raw, env) {
   return r.ok ? "activated " + uid + " until " + until.toISOString() : r.status === 409 ? "duplicate" : "commit failed " + r.status + " " + r.text;
 }
 
+
+// ---------------- Admin: fix a lab's login (change email and/or set a new password) ----------------
+// Called from the admin panel with the admin's own Firebase login token. The Worker checks that token itself,
+// so nobody else can use this. It needs the same SA_JSON secret (the service account must be allowed to manage Firebase Authentication).
+const ADMIN_EMAIL = "nikhilchaudhari807@gmail.com";
+const ORIGINS = ["https://pathosathi.in", "https://www.pathosathi.in", "https://labreporting.github.io"];
+const cors = req => { const o = req.headers.get("origin") || ""; return { "access-control-allow-origin": ORIGINS.includes(o) ? o : ORIGINS[0], "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "POST, OPTIONS", "vary": "origin" }; };
+const reply = (req, obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: Object.assign({ "content-type": "application/json" }, cors(req)) });
+const fromB64u = t => Uint8Array.from(atob(String(t).replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(String(t).length / 4) * 4, "=")), c => c.charCodeAt(0));
+async function adminEmailFromToken(idToken, projectId) {
+  const parts = String(idToken || "").split("."); if (parts.length !== 3) throw new Error("Bad token");
+  const head = JSON.parse(new TextDecoder().decode(fromB64u(parts[0]))), pay = JSON.parse(new TextDecoder().decode(fromB64u(parts[1])));
+  if (head.alg !== "RS256" || !head.kid) throw new Error("Bad token");
+  const jwks = (await (await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")).json()).keys || [];
+  const jwk = jwks.find(k => k.kid === head.kid); if (!jwk) throw new Error("Bad token");
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  if (!(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, fromB64u(parts[2]), enc.encode(parts[0] + "." + parts[1])))) throw new Error("Bad token");
+  const now = Math.floor(Date.now() / 1000);
+  if (pay.aud !== projectId || pay.iss !== "https://securetoken.google.com/" + projectId || !pay.sub || pay.exp < now || pay.iat > now + 300) throw new Error("Bad token");
+  return String(pay.email || "").toLowerCase();
+}
+async function fixLogin(req, env) {
+  if (!env.SA_JSON) return reply(req, { ok: false, error: "Worker secret SA_JSON is not set" }, 500);
+  const sa = JSON.parse(env.SA_JSON);
+  const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  let who; try { who = await adminEmailFromToken(auth, sa.project_id); } catch (e) { return reply(req, { ok: false, error: "Please log in again to the admin panel." }, 401); }
+  if (who !== ADMIN_EMAIL) return reply(req, { ok: false, error: "Not allowed." }, 403);
+  let b; try { b = await req.json(); } catch (e) { return reply(req, { ok: false, error: "Bad request" }, 400); }
+  const uid = String(b.uid || ""), newEmail = String(b.newEmail || "").trim().toLowerCase(), newPass = String(b.newPassword || "");
+  if (!/^[A-Za-z0-9]{10,40}$/.test(uid)) return reply(req, { ok: false, error: "Bad lab id" }, 400);
+  if (!newEmail && !newPass) return reply(req, { ok: false, error: "Nothing to change" }, 400);
+  if (newEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(newEmail)) return reply(req, { ok: false, error: "The new email does not look right." }, 400);
+  if (newPass && (newPass.length < 8 || newPass.length > 60)) return reply(req, { ok: false, error: "Password must be 8 to 60 characters." }, 400);
+  const token = await accessToken(sa, "https://www.googleapis.com/auth/cloud-platform");
+  const idt = "https://identitytoolkit.googleapis.com/v1/projects/" + sa.project_id, H = { authorization: "Bearer " + token, "content-type": "application/json" };
+  const call = async (path, body) => { const r = await fetch(idt + path, { method: "POST", headers: H, body: JSON.stringify(body) }); let j = {}; try { j = await r.json(); } catch (e) {} return { ok: r.ok, j }; };
+  const cur = await call("/accounts:lookup", { localId: [uid] });
+  const me = cur.ok && cur.j.users && cur.j.users[0]; if (!me) return reply(req, { ok: false, error: "This lab has no login account." }, 404);
+  if (newEmail && newEmail !== String(me.email || "").toLowerCase()) {
+    const other = await call("/accounts:lookup", { email: [newEmail] });
+    if (other.ok && other.j.users && other.j.users[0] && other.j.users[0].localId !== uid) return reply(req, { ok: false, error: "This email is already used by another lab." }, 409);
+  }
+  const upd = { localId: uid, validSince: String(Math.floor(Date.now() / 1000)) };   // validSince signs the lab out of every old session
+  if (newEmail) upd.email = newEmail;
+  if (newPass) upd.password = newPass;
+  const u = await call("/accounts:update", upd);
+  if (!u.ok) { const m = String((u.j.error && u.j.error.message) || ""); return reply(req, { ok: false, error: /EMAIL_EXISTS/.test(m) ? "This email is already used by another lab." : /WEAK_PASSWORD/.test(m) ? "Password is too weak." : "Firebase refused: " + (m || "error") + (/PERMISSION|403/i.test(m) ? ". Give the service account the role Firebase Authentication Admin." : "") }, 502); }
+  let synced = [];
+  if (newEmail) {   // keep the lab's own records in step with the new login email
+    const fs = fsClient(sa, await accessToken(sa)), writes = [];
+    const setEmail = d => writes.push({ update: { name: d, fields: fieldsOf({ email: newEmail }) }, updateMask: { fieldPaths: ["email"] }, currentDocument: { exists: true } });
+    if (await fs.get("users/" + uid)) { setEmail(fs.name("users/" + uid)); synced.push("profile"); }
+    if (await fs.get("licenses/" + uid)) { setEmail(fs.name("licenses/" + uid)); synced.push("plan"); }
+    for (const d of await fs.query("usernames", "uid", uid)) { setEmail(d.name); synced.push("User ID"); }
+    if (writes.length) { const c = await fs.commit(writes); if (!c.ok) return reply(req, { ok: true, email: newEmail, passwordSet: !!newPass, synced: [], warning: "Login changed, but the lab records could not be updated. Try again." }); }
+  }
+  return reply(req, { ok: true, email: newEmail || me.email, passwordSet: !!newPass, synced });
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname === "/admin/fix-login") {
+      if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
+      if (req.method !== "POST") return reply(req, { ok: false, error: "POST only" }, 405);
+      try { return await fixLogin(req, env); } catch (e) { console.log("fixLogin error", e && e.message); return reply(req, { ok: false, error: "Server error. Try again." }, 500); }
+    }
     if (req.method === "GET") return new Response("PathoSathi payment webhook is running.", { status: 200 });
     if (req.method !== "POST" || u.pathname !== "/cashfree") return new Response("Not found", { status: 404 });
     const raw = await req.text(), ts = req.headers.get("x-webhook-timestamp") || "", sig = req.headers.get("x-webhook-signature") || "";
