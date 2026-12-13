@@ -888,7 +888,7 @@ const bellList = () => { const g = bellGone(); return (S.notifs || []).filter(x 
 function bellMarkGone(ids) {
   if (!ids.length || !S.user) return;
   const g = [...bellGone(), ...ids]; try { localStorage.setItem(goneKey(), JSON.stringify([...new Set(g)].slice(-300))); } catch (e) {}
-  try { db.doc("users/" + S.user.uid).set({ notifGone: firebase.firestore.FieldValue.arrayUnion(...ids) }, { merge: true }).catch(() => {}); } catch (e) {}
+  try { S.db.doc("users/" + S.user.uid).set({ notifGone: firebase.firestore.FieldValue.arrayUnion(...ids) }, { merge: true }).catch(e => console.warn("notifGone", e)); } catch (e) { console.warn("notifGone", e); }
 }
 function bellUpdate() {
   const b = $("#bellBtn"); if (!b) return;
