@@ -854,7 +854,7 @@ const goneKey = () => "notifGone_" + (S.user ? S.user.uid : "");
 const bellSeen = () => { try { return +localStorage.getItem(seenKey()) || 0; } catch (e) { return 0; } };
 // A notification the lab owner has seen once is removed from that login's bell (on every device, kept in the lab's own user record).
 const bellGone = () => { let a = []; try { a = JSON.parse(localStorage.getItem(goneKey()) || "[]") || []; } catch (e) {} return new Set([...a, ...((S.profile && S.profile.notifGone) || [])]); };
-const bellList = () => { const g = bellGone(), fz = S.bellFrozen || []; return (S.notifs || []).filter(x => !g.has(x.id) || fz.includes(x.id)); };
+const bellList = () => { const g = bellGone(); return (S.notifs || []).filter(x => !g.has(x.id)); };
 function bellMarkGone(ids) {
   if (!ids.length || !S.user) return;
   const g = [...bellGone(), ...ids]; try { localStorage.setItem(goneKey(), JSON.stringify([...new Set(g)].slice(-300))); } catch (e) {}
@@ -863,26 +863,25 @@ function bellMarkGone(ids) {
 function bellUpdate() {
   const b = $("#bellBtn"); if (!b) return;
   b.hidden = !S.user || S.isAdmin;
-  const g = bellGone(), n = (S.notifs || []).filter(x => !g.has(x.id)).length, c = $("#bellN");
+  const n = bellList().length, c = $("#bellN");
   c.hidden = !n; c.textContent = n > 9 ? "9+" : n;
   if (!$("#bellPanel").hidden) bellRender();
 }
+// Each notification stays until the lab owner presses "Mark read" (it is then removed from that login on every device).
 function bellRender() {
-  const p = $("#bellPanel"), g = bellGone(), L = bellList();
-  p.innerHTML = `<div class="bh"><span>Notifications</span><button class="btn ghost sm" type="button" id="bellX" aria-label="Close">✕</button></div>` + (L.length ? L.map(x => `<div class="bi${!g.has(x.id) ? " new" : ""}">${x.title ? `<b>${esc(x.title)}</b>` : ""}<p>${esc(x.message || "")}</p><small>${esc(fmtDate(new Date(tsMs(x.createdAt) || Date.now()).toISOString()))}</small></div>`).join("") : `<div class="bi" style="color:var(--muted)">No new notifications.</div>`);
-  $("#bellX").onclick = () => { p.hidden = true; S.bellFrozen = null; bellUpdate(); };
+  const p = $("#bellPanel"), L = bellList();
+  p.innerHTML = `<div class="bh"><span>Notifications</span>${L.length > 1 ? `<button class="btn ghost sm" type="button" id="bellAll">Mark all read</button>` : ""}<button class="btn ghost sm" type="button" id="bellX" aria-label="Close">✕</button></div>` + (L.length ? L.map(x => `<div class="bi new">${x.title ? `<b>${esc(x.title)}</b>` : ""}<p>${esc(x.message || "")}</p><small>${esc(fmtDate(new Date(tsMs(x.createdAt) || Date.now()).toISOString()))}</small><div style="margin-top:6px"><button class="btn sm" type="button" data-nr="${esc(x.id)}">Mark read</button></div></div>`).join("") : `<div class="bi" style="color:var(--muted)">No new notifications.</div>`);
+  $("#bellX").onclick = () => { p.hidden = true; };
+  p.querySelectorAll("[data-nr]").forEach(b => { b.onclick = e => { e.stopPropagation(); bellMarkGone([b.dataset.nr]); bellUpdate(); }; });
+  if ($("#bellAll")) $("#bellAll").onclick = e => { e.stopPropagation(); bellMarkGone(bellList().map(x => x.id)); bellUpdate(); };
 }
 document.addEventListener("click", e => {
   const p = $("#bellPanel"); if (!p) return;
   if (e.target.closest && e.target.closest("#bellBtn")) {
-    if (p.hidden) {
-      S.bellFrozen = (S.notifs || []).filter(x => !bellGone().has(x.id)).map(x => x.id);   // keep showing these while the panel is open
-      bellRender(); p.hidden = false;
-      const ids = S.bellFrozen.slice(); setTimeout(() => { bellMarkGone(ids); bellUpdate(); }, 1500);
-    } else { p.hidden = true; S.bellFrozen = null; bellUpdate(); }
+    if (p.hidden) { bellRender(); p.hidden = false; } else p.hidden = true;
     return;
   }
-  if (!p.hidden && !(e.target.closest && e.target.closest("#bellPanel"))) { p.hidden = true; S.bellFrozen = null; bellUpdate(); }
+  if (!p.hidden && !(e.target.closest && e.target.closest("#bellPanel"))) p.hidden = true;
 });
 // When the lab changes its name, the old name must not stay anywhere in the database: the sign-up profile (admin list), staff links and the online copies of reports.
 async function syncLabName(name) {
