@@ -793,23 +793,31 @@ views.labs = {
         <div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="fx_no" type="button">Cancel</button><button class="btn" id="fx_ok" type="button">Save</button></div>`);
       $("#fx_gen").onclick = () => { $("#fx_pw").value = gen(); };
       $("#fx_no").onclick = closeModal;
-      $("#fx_ok").onclick = async () => {
+      const ok = $("#fx_ok");
+      const disarm = () => { delete ok.dataset.armed; ok.textContent = "Save"; $("#fx_msg").textContent = ""; };
+      $("#fx_em").addEventListener("input", disarm); $("#fx_pw").addEventListener("input", disarm);
+      $("#fx_gen").addEventListener("click", disarm);
+      ok.onclick = async () => {
         const em = $("#fx_em").value.trim().toLowerCase(), pw = $("#fx_pw").value;
         if (!em && !pw) { toast("Type a new email or a new password.", "err"); return; }
         if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { toast("The new email does not look right.", "err"); return; }
         if (pw && pw.length < 8) { toast("Password must be at least 8 characters.", "err"); return; }
-        if (!(await confirmBox("Change the login of " + (u.labName || "this lab") + (em ? " to " + em : "") + (pw ? " and set a new password" : "") + "? The lab will be logged out everywhere.", "Change login", { title: "Change login?" }))) return;
-        const btn = $("#fx_ok"); btn.disabled = true; $("#fx_msg").textContent = "Please wait...";
+        if (!ok.dataset.armed) {   // first press only asks "sure?" inside this same box (a separate popup would replace this form)
+          ok.dataset.armed = "1"; ok.textContent = "Yes, change it";
+          $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = "Change the login of " + (u.labName || "this lab") + (em ? " to " + em : "") + (pw ? " and set a new password" : "") + "? The lab will be logged out everywhere. Press the button again to confirm.";
+          return;
+        }
+        const btn = ok; btn.disabled = true; $("#fx_msg").style.color = ""; $("#fx_msg").textContent = "Please wait...";
         try {
           const tk = await S.auth.currentUser.getIdToken(true);
           const r = await fetch(PAY_WORKER + "/admin/fix-login", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ uid: id, newEmail: em, newPassword: pw }) });
           const j = await r.json().catch(() => ({}));
-          if (!r.ok || !j.ok) { btn.disabled = false; $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = j.error || "Could not change. Try again."; return; }
+          if (!r.ok || !j.ok) { btn.disabled = false; $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = j.error || (r.status === 404 ? "The Worker is still the old version. Paste the new Worker code in Cloudflare and Deploy." : "Could not change. Try again."); return; }
           const txt = "PathoSathi login\nWebsite: https://pathosathi.in\nEmail: " + (j.email || u.email) + (pw ? "\nPassword: " + pw : "\nPassword: (same as before)");
           modal(`<h2>Login changed ✔</h2><p class="small muted">Send this to the lab owner. Please do not share it with anyone else.</p><pre style="white-space:pre-wrap;background:var(--soft,#f1f5f6);padding:10px;border-radius:8px;user-select:all">${esc(txt)}</pre>${j.warning ? `<p class="small" style="color:#b45309">${esc(j.warning)}</p>` : ""}<div class="actions" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="fx_cp" type="button">Copy</button>${u.mobile ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink(u.mobile, txt))}">WhatsApp</a>` : ""}<button class="btn" id="fx_done" type="button">Done</button></div>`);
           $("#fx_cp").onclick = async () => { try { await navigator.clipboard.writeText(txt); toast("Copied."); } catch (e) { toast("Select the text and copy it.", "warn"); } };
           $("#fx_done").onclick = closeModal;
-        } catch (e) { btn.disabled = false; $("#fx_msg").textContent = "Could not reach the server. Check internet and try again."; }
+        } catch (e) { btn.disabled = false; $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = "Could not reach the Worker. Check the internet, and make sure the new Worker code is deployed in Cloudflare."; }
       };
     });
     $$("[data-set]").forEach(b => b.onclick = () => {
