@@ -2649,9 +2649,11 @@ views.help = {
     return `<div class="top"><div><h1>Help &amp; Support</h1><div class="sub">Send your question to the software team. We reply here.${S.app.supportHours ? ` <b>Support hours: ${esc(S.app.supportHours)}.</b>` : ""}</div></div></div>
       <div class="grid2">
         <section class="card form"><h2>Send a message</h2>
-          <label for="h_sub">Subject<select id="h_sub">${["Question about the software", "Problem / error", "Plan, payment or activation", "New feature request", "Other"].map(x => `<option>${x}</option>`).join("")}</select></label>
+          <label for="h_sub">Subject<select id="h_sub">${["Question about the software", "Problem / error", "Plan, payment or activation", "Change login email", "Change password", "New feature request", "Other"].map(x => `<option>${x}</option>`).join("")}</select></label>
+          <div id="h_em_box" hidden><label for="h_newem">New email *<input id="h_newem" type="email" autocomplete="off" placeholder="the correct email you want to log in with"></label><p class="small muted" style="margin:4px 0 0">Your login email now: <b>${esc(S.user ? S.user.email : "")}</b>. We will change it and send you the new login details on WhatsApp.</p></div>
+          <p id="h_pw_note" class="small muted" hidden style="margin:0">We will set a temporary password and send it to your registered mobile on WhatsApp. Please do <b>not</b> type your password here. You can also use "Forgot password" on the login page if you can receive email.</p>
           <input id="hp_help" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
-          <label for="h_msg">Your message *<textarea id="h_msg" rows="5" maxlength="2900" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
+          <label for="h_msg"><span id="h_msg_l">Your message *</span><textarea id="h_msg" rows="5" maxlength="2900" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
           <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${S.app.supportEmail ? `<a class="btn ghost" href="mailto:${esc(S.app.supportEmail)}">Email us</a>` : ""}${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, supportMsg("Help needed", "My query:\n(please type your problem here)")) || "#")}">WhatsApp us</a>` : ""}</div>
         </section>
         <section class="card form"><h2>Check my connection</h2>
@@ -2676,16 +2678,29 @@ views.help = {
       await step("Read it back", async () => { const s = await S.db.doc("labs/" + base + "/diag/ping").get({ source: "server" }); return s.exists ? "found" : "missing"; });
       lines.push("If any line shows ❌, send this screen to the software team."); show(); $("#h_diag").disabled = false;
     });
+    const subKind = () => $("#h_sub").value === "Change login email" ? "email" : $("#h_sub").value === "Change password" ? "password" : "";
+    const subUi = () => { const k = subKind(); $("#h_em_box").hidden = k !== "email"; $("#h_pw_note").hidden = k !== "password"; $("#h_msg_l").textContent = k ? "Anything else we should know (optional)" : "Your message *"; };
+    $("#h_sub").onchange = subUi; subUi();
     $("#h_send").onclick = async () => {
-      const msg = $("#h_msg").value.trim(); if (!msg) { toast("Write your message first.", "err"); return; }
-      if (msg.length < 5) { toast("Please write a little more so we can help.", "err"); return; }
+      const kind = subKind(); let msg = $("#h_msg").value.trim(), newEmail = "";
+      if (kind === "email") {
+        newEmail = $("#h_newem").value.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(newEmail)) { toast("Type the new email correctly.", "err"); $("#h_newem").focus(); return; }
+        if (S.user && newEmail === String(S.user.email || "").toLowerCase()) { toast("This is already your login email.", "err"); return; }
+        msg = "Please change my login email.\nNow: " + (S.user ? S.user.email : "") + "\nNew: " + newEmail + (msg ? "\n\n" + msg : "");
+      } else if (kind === "password") {
+        msg = "Please set a new temporary password for my login and send it to my registered mobile." + (msg ? "\n\n" + msg : "");
+      } else {
+        if (!msg) { toast("Write your message first.", "err"); return; }
+        if (msg.length < 5) { toast("Please write a little more so we can help.", "err"); return; }
+      }
       if ($("#hp_help") && $("#hp_help").value) return;
       { const last = +localStorage.getItem("lastSupport") || 0; if (Date.now() - last < 60000) { toast("Please wait a minute before sending another message.", "warn"); return; } localStorage.setItem("lastSupport", String(Date.now())); }
       const b = $("#h_send"); b.disabled = true;
       try {
         const id = newId();
-        await S.db.doc("support/" + id).set({ uid: S.user.uid, email: S.user.email || "", labName: S.lab.name || S.profile.labName || "", mobile: S.profile.mobile || "", subject: $("#h_sub").value, message: msg, status: "open", createdAt: new Date().toISOString() });
-        dirty = false; successPop({ title: "Message sent ✓", msg: "We will reply here soon. You can see the reply on this page.", actions: [{ label: "OK", primary: true }] }); $("#h_msg").value = "";
+        await S.db.doc("support/" + id).set({ uid: S.user.uid, email: S.user.email || "", labName: S.lab.name || S.profile.labName || "", mobile: S.profile.mobile || "", subject: $("#h_sub").value, message: msg, status: "open", createdAt: new Date().toISOString(), ...(kind ? { kind, newEmail } : {}) });
+        dirty = false; successPop({ title: "Message sent ✓", msg: "We will reply here soon. You can see the reply on this page.", actions: [{ label: "OK", primary: true }] }); $("#h_msg").value = ""; if ($("#h_newem")) $("#h_newem").value = "";
       } catch (e) { toast(errMsg(e), "err"); }
       b.disabled = false;
     };

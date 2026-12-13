@@ -780,46 +780,7 @@ views.labs = {
       $("#adjNo").onclick = closeModal;
       $("#adjYes").onclick = async () => { const d = parseInt($("#adjd").value, 10); if (!Number.isFinite(d) || !d) { toast("Type the number of days, like 30 or -30.", "err"); return; } const nu = cur + d * DAY; closeModal(); if (nu < Date.now() && !(await confirmBox("This will end the plan today or earlier, so the lab stops working at once. Continue?", "Continue"))) return; setUntil(id, nu, "Plan now valid till"); };
     });
-    // Fix login: change a lab's login email and/or set a temporary password (done by the Cloudflare Worker, only for the admin).
-    $$("[data-fx]").forEach(b => b.onclick = () => {
-      const id = b.dataset.fx, u = S.users.find(x => x.id === id) || {};
-      const gen = () => { const c = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint32Array(10); crypto.getRandomValues(a); return Array.from(a, v => c[v % c.length]).join(""); };
-      modal(`<h2>Fix login</h2><p class="small muted">${esc(u.labName || "This lab")}<br>Now: <b>${esc(u.email || "")}</b></p>
-        <label for="fx_em">New login email (leave empty to keep)<input id="fx_em" type="email" autocomplete="off" placeholder="correct@gmail.com"></label>
-        <label for="fx_pw" style="margin-top:8px">New temporary password (leave empty to keep)<input id="fx_pw" autocomplete="off" placeholder="at least 8 characters"></label>
-        <div class="actions" style="margin-top:6px"><button class="btn ghost sm" id="fx_gen" type="button">Make a password</button></div>
-        <p class="small muted" style="margin:6px 0 0">The lab will be logged out everywhere and must log in with the new details. Their data stays as it is. Ask them to change the password after login.</p>
-        <p class="small" id="fx_msg" style="margin:8px 0 0"></p>
-        <div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="fx_no" type="button">Cancel</button><button class="btn" id="fx_ok" type="button">Save</button></div>`);
-      $("#fx_gen").onclick = () => { $("#fx_pw").value = gen(); };
-      $("#fx_no").onclick = closeModal;
-      const ok = $("#fx_ok");
-      const disarm = () => { delete ok.dataset.armed; ok.textContent = "Save"; $("#fx_msg").textContent = ""; };
-      $("#fx_em").addEventListener("input", disarm); $("#fx_pw").addEventListener("input", disarm);
-      $("#fx_gen").addEventListener("click", disarm);
-      ok.onclick = async () => {
-        const em = $("#fx_em").value.trim().toLowerCase(), pw = $("#fx_pw").value;
-        if (!em && !pw) { toast("Type a new email or a new password.", "err"); return; }
-        if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { toast("The new email does not look right.", "err"); return; }
-        if (pw && pw.length < 8) { toast("Password must be at least 8 characters.", "err"); return; }
-        if (!ok.dataset.armed) {   // first press only asks "sure?" inside this same box (a separate popup would replace this form)
-          ok.dataset.armed = "1"; ok.textContent = "Yes, change it";
-          $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = "Change the login of " + (u.labName || "this lab") + (em ? " to " + em : "") + (pw ? " and set a new password" : "") + "? The lab will be logged out everywhere. Press the button again to confirm.";
-          return;
-        }
-        const btn = ok; btn.disabled = true; $("#fx_msg").style.color = ""; $("#fx_msg").textContent = "Please wait...";
-        try {
-          const tk = await S.auth.currentUser.getIdToken(true);
-          const r = await fetch(PAY_WORKER + "/admin/fix-login", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ uid: id, newEmail: em, newPassword: pw }) });
-          const j = await r.json().catch(() => ({}));
-          if (!r.ok || !j.ok) { btn.disabled = false; $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = j.error || (r.status === 404 ? "The Worker is still the old version. Paste the new Worker code in Cloudflare and Deploy." : "Could not change. Try again."); return; }
-          const txt = "PathoSathi login\nWebsite: https://pathosathi.in\nEmail: " + (j.email || u.email) + (pw ? "\nPassword: " + pw : "\nPassword: (same as before)");
-          modal(`<h2>Login changed ✔</h2><p class="small muted">Send this to the lab owner. Please do not share it with anyone else.</p><pre style="white-space:pre-wrap;background:var(--soft,#f1f5f6);padding:10px;border-radius:8px;user-select:all">${esc(txt)}</pre>${j.warning ? `<p class="small" style="color:#b45309">${esc(j.warning)}</p>` : ""}<div class="actions" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="fx_cp" type="button">Copy</button>${u.mobile ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink(u.mobile, txt))}">WhatsApp</a>` : ""}<button class="btn" id="fx_done" type="button">Done</button></div>`);
-          $("#fx_cp").onclick = async () => { try { await navigator.clipboard.writeText(txt); toast("Copied."); } catch (e) { toast("Select the text and copy it.", "warn"); } };
-          $("#fx_done").onclick = closeModal;
-        } catch (e) { btn.disabled = false; $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = "Could not reach the Worker. Check the internet, and make sure the new Worker code is deployed in Cloudflare."; }
-      };
-    });
+    $$("[data-fx]").forEach(b => b.onclick = () => openFixLogin(b.dataset.fx));
     $$("[data-set]").forEach(b => b.onclick = () => {
       const id = b.dataset.set, l = S.lic[id];
       modal(`<h2>Set plan end date</h2><label for="sd">Plan valid till<input id="sd" type="date" value="${ymdIn(l ? tsMs(l.validUntil) : Date.now() + 365 * DAY)}"></label><div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="sdNo">Cancel</button><button class="btn" id="sdYes">Save</button></div>`);
@@ -887,6 +848,46 @@ views.control = {
 
 /* ---------------- support inbox ---------------- */
 S.supQ = S.supQ || { f: "open" };
+// Fix login: change a lab's login email and/or set a temporary password (done by the Cloudflare Worker, only for the admin).
+function openFixLogin(id, preEmail) {
+  const u = S.users.find(x => x.id === id) || {};
+    const gen = () => { const c = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", a = new Uint32Array(10); crypto.getRandomValues(a); return Array.from(a, v => c[v % c.length]).join(""); };
+    modal(`<h2>Fix login</h2><p class="small muted">${esc(u.labName || "This lab")}<br>Now: <b>${esc(u.email || "")}</b></p>
+      <label for="fx_em">New login email (leave empty to keep)<input id="fx_em" type="email" autocomplete="off" placeholder="correct@gmail.com" value="${esc(preEmail || "")}"></label>
+      <label for="fx_pw" style="margin-top:8px">New temporary password (leave empty to keep)<input id="fx_pw" autocomplete="off" placeholder="at least 8 characters"></label>
+      <div class="actions" style="margin-top:6px"><button class="btn ghost sm" id="fx_gen" type="button">Make a password</button></div>
+      <p class="small muted" style="margin:6px 0 0">The lab will be logged out everywhere and must log in with the new details. Their data stays as it is. Ask them to change the password after login.</p>
+      <p class="small" id="fx_msg" style="margin:8px 0 0"></p>
+      <div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="fx_no" type="button">Cancel</button><button class="btn" id="fx_ok" type="button">Save</button></div>`);
+    $("#fx_gen").onclick = () => { $("#fx_pw").value = gen(); };
+    $("#fx_no").onclick = closeModal;
+    const ok = $("#fx_ok");
+    const disarm = () => { delete ok.dataset.armed; ok.textContent = "Save"; $("#fx_msg").textContent = ""; };
+    $("#fx_em").addEventListener("input", disarm); $("#fx_pw").addEventListener("input", disarm);
+    $("#fx_gen").addEventListener("click", disarm);
+    ok.onclick = async () => {
+      const em = $("#fx_em").value.trim().toLowerCase(), pw = $("#fx_pw").value;
+      if (!em && !pw) { toast("Type a new email or a new password.", "err"); return; }
+      if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { toast("The new email does not look right.", "err"); return; }
+      if (pw && pw.length < 8) { toast("Password must be at least 8 characters.", "err"); return; }
+      if (!ok.dataset.armed) {   // first press only asks "sure?" inside this same box (a separate popup would replace this form)
+        ok.dataset.armed = "1"; ok.textContent = "Yes, change it";
+        $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = "Change the login of " + (u.labName || "this lab") + (em ? " to " + em : "") + (pw ? " and set a new password" : "") + "? The lab will be logged out everywhere. Press the button again to confirm.";
+        return;
+      }
+      const btn = ok; btn.disabled = true; $("#fx_msg").style.color = ""; $("#fx_msg").textContent = "Please wait...";
+      try {
+        const tk = await S.auth.currentUser.getIdToken(true);
+        const r = await fetch(PAY_WORKER + "/admin/fix-login", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ uid: id, newEmail: em, newPassword: pw }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) { btn.disabled = false; $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = j.error || (r.status === 404 ? "The Worker is still the old version. Paste the new Worker code in Cloudflare and Deploy." : "Could not change. Try again."); return; }
+        const txt = "PathoSathi login\nWebsite: https://pathosathi.in\nEmail: " + (j.email || u.email) + (pw ? "\nPassword: " + pw : "\nPassword: (same as before)");
+        modal(`<h2>Login changed ✔</h2><p class="small muted">Send this to the lab owner. Please do not share it with anyone else.</p><pre style="white-space:pre-wrap;background:var(--soft,#f1f5f6);padding:10px;border-radius:8px;user-select:all">${esc(txt)}</pre>${j.warning ? `<p class="small" style="color:#b45309">${esc(j.warning)}</p>` : ""}<div class="actions" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="fx_cp" type="button">Copy</button>${u.mobile ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink(u.mobile, txt))}">WhatsApp</a>` : ""}<button class="btn" id="fx_done" type="button">Done</button></div>`);
+        $("#fx_cp").onclick = async () => { try { await navigator.clipboard.writeText(txt); toast("Copied."); } catch (e) { toast("Select the text and copy it.", "warn"); } };
+        $("#fx_done").onclick = closeModal;
+      } catch (e) { btn.disabled = false; $("#fx_msg").style.color = "var(--bad,#b91c1c)"; $("#fx_msg").textContent = "Could not reach the Worker. Check the internet, and make sure the new Worker code is deployed in Cloudflare."; }
+    };
+}
 views.support = {
   html() {
     const T = S.tickets || [], f = S.supQ.f;
@@ -897,6 +898,7 @@ views.support = {
       ${list.length ? list.map(t => `<section class="card" style="margin-bottom:12px"><div class="actions" style="justify-content:space-between"><div><b>${esc(t.labName || t.email)}</b> <span class="small muted">${esc(t.email || "")}${t.mobile ? " · " + esc(t.mobile) : ""}</span></div><span class="pill ${t.status === "resolved" ? "completed" : "pending"}">${t.status === "resolved" ? "Resolved" : t.reply ? "Replied" : "Open"}</span></div>
         <div class="small muted" style="margin:2px 0 6px">${esc(t.subject || "")} · ${esc(new Date(t.createdAt).toLocaleString("en-IN"))}</div>
         <p style="white-space:pre-line;margin:0 0 10px">${esc(t.message)}</p>
+        ${t.kind ? `<div class="banner" style="margin-bottom:10px">${t.kind === "email" ? "Wants to change login email to <b>" + esc(t.newEmail || "") + "</b>" : "Wants a new temporary password"}. <button class="btn sm" data-fxt="${esc(t.uid)}" data-fxe="${esc(t.newEmail || "")}" type="button">Fix login</button></div>` : ""}
         ${t.reply ? `<div class="banner" style="background:var(--accent-soft);color:var(--ink);margin-bottom:10px"><b>Your reply:</b> ${esc(t.reply)}</div>` : ""}
         <label>Reply<textarea data-rt="${esc(t.id)}" rows="2" placeholder="Write a reply. The lab sees it on their Help &amp; Support page.">${esc(t.reply || "")}</textarea></label>
         <div class="actions" style="margin-top:8px"><button class="btn sm" data-send="${esc(t.id)}" type="button">Send reply</button>
@@ -904,6 +906,7 @@ views.support = {
           ${t.mobile ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(waLink(t.mobile, "Namaste, aapke " + appName() + " support message ke baare me: "))}">WhatsApp</a>` : ""}</div></section>`).join("") : `<section class="card"><div class="empty">${f === "open" ? "No open messages. 🎉" : "Nothing here."}</div></section>`}`;
   },
   bind() {
+    $$("[data-fxt]").forEach(b => b.onclick = () => openFixLogin(b.dataset.fxt, b.dataset.fxe));
     $$("#sf button").forEach(b => b.onclick = () => { S.supQ.f = b.dataset.k; render(); });
     $$("#view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     const upd = async (id, d, msg) => { try { await S.db.doc("support/" + id).update(d); S.dirty = false; toast(msg); } catch (e) { toast(errMsg(e), "err"); } };
