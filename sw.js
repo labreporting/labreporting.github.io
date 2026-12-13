@@ -1,5 +1,5 @@
 // Offline-capable service worker: the website opens and works without internet.
-const V = "lab-v90";
+const V = "lab-v91";
 const CORE = ["./", "404.html", "index.html", "default-tests.js", "legacy-defaults.js", "features.js", "extras.js", "modal-guard.js", "advice.js", "logo.js", "codes.js", "firebase-config.js", "manifest.webmanifest", "dpa.html", "favicon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 const LIBS = [
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
@@ -35,8 +35,8 @@ self.addEventListener("fetch", e => {
   if (!same && !HOSTS.includes(u.hostname)) return;          // Firestore / Auth calls are handled by Firebase itself
   e.respondWith((async () => {
     const c = await caches.open(V);
-    // The admin console always tries the network first, so it is never an old copy.
-    if (same && /\/admin\.(html|webmanifest)$/.test(u.pathname)) {
+    // The admin console, the app manifests and the app icons always try the network first, so they are never an old copy.
+    if (same && /\/(admin\.(html|webmanifest)|manifest\.webmanifest|icon-(192|512)\.png)$/.test(u.pathname)) {
       try { const res = await timed(r, 8000, { cache: "no-cache" }); if (res && res.ok) c.put(r, res.clone()).catch(() => {}); return res; }
       catch (err) { const h = await c.match(r, { ignoreSearch: true }); return h || new Response("Offline", { status: 503 }); }
     }
