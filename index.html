@@ -561,6 +561,12 @@ function toast(msg, kind, title) {
 }
 // confirmBox(message, okLabel?, {title}?) -> Promise<boolean>
 // "My account" popup (the round letter button at the top right): the lab owner can correct their own name and mobile. Saving replaces the old values.
+// The round button at the top right shows the first letter of the owner name (or the lab name, or the email).
+function setAvatar() {
+  const el = $("#tbAv"); if (!el) return;
+  const src = (S.profile && S.profile.ownerName) || (S.lab && S.lab.name) || (S.profile && S.profile.labName) || (S.user && S.user.email) || "L";
+  const ch = Array.from(String(src).trim())[0] || "L"; el.textContent = ch.toUpperCase();
+}
 function openAccountBox() {
   if (!S.user || S.isStaff || S.isAdmin) return;
   const m = $("#modal");
@@ -580,7 +586,7 @@ function openAccountBox() {
     const owner = $("#ac_owner").value.trim().slice(0, 60), mob = $("#ac_mob").value.replace(/\D/g, "");
     if (mob.length !== 10) { toast("Mobile number must be exactly 10 digits.", "err"); $("#ac_mob").focus(); return; }
     const b = $("#ac_save"); b.disabled = true;
-    try { await S.db.doc("users/" + S.user.uid).set({ ownerName: owner, mobile: mob }, { merge: true }); S.profile.ownerName = owner; S.profile.mobile = mob; close(); toast("Your details are saved."); }
+    try { await S.db.doc("users/" + S.user.uid).set({ ownerName: owner, mobile: mob }, { merge: true }); S.profile.ownerName = owner; S.profile.mobile = mob; setAvatar(); close(); toast("Your details are saved."); }
     catch (e) { b.disabled = false; toast("Could not save. Check your internet and try again.", "err"); }
   };
 }
@@ -857,7 +863,7 @@ function render() {
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
   $("#tbDate").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
-  $("#tbAv").textContent = (S.user && S.user.email || "L").charAt(0).toUpperCase(); $("#tbAv").title = S.user ? S.user.email + (S.isStaff ? "" : " (click to edit your name and mobile)") : ""; $("#tbAv").style.cursor = S.isStaff ? "" : "pointer"; $("#tbAv").onclick = openAccountBox;
+  setAvatar(); $("#tbAv").title = S.user ? S.user.email + (S.isStaff ? "" : " (click to edit your name and mobile)") : ""; $("#tbAv").style.cursor = S.isStaff ? "" : "pointer"; $("#tbAv").onclick = openAccountBox;
   renderPlanBox();
   try { bellUpdate(); } catch (e) {}
   $("#logoutBtn").style.display = S.user ? "" : "none";
