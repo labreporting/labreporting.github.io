@@ -567,7 +567,7 @@ function openAccountBox() {
   m.innerHTML = `<div class="mback"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="acT" style="max-width:420px;text-align:left"><h3 id="acT" style="margin:0 0 4px">👤 My account</h3>
     <p class="small muted" style="margin:0 0 12px">Your own contact details. Support and payment matching use these. They are not printed on reports.</p>
     <div class="form" style="display:grid;gap:10px"><label for="ac_owner">Owner name<input id="ac_owner" maxlength="60" autocomplete="name"></label>
-    <label for="ac_mob">Mobile (10 digits)<input id="ac_mob" type="tel" inputmode="numeric" maxlength="10"></label></div>
+    <label for="ac_mob">Mobile (10 digits)<input id="ac_mob" type="tel" inputmode="numeric" pattern="[0-9]{10}" required></label></div>
     <p class="small muted" style="margin:10px 0 0">Login email: <b id="ac_em"></b><br>It cannot be changed here. Contact support if it is wrong.</p>
     <div class="pact" style="margin-top:14px"><button class="btn ghost" id="ac_x" type="button">Cancel</button><button class="btn" id="ac_save" type="button">Save</button></div></div></div>`;
   $("#ac_owner").value = S.profile.ownerName || ""; $("#ac_mob").value = S.profile.mobile || ""; $("#ac_em").textContent = S.user.email || "";
@@ -578,7 +578,7 @@ function openAccountBox() {
   $("#ac_x").onclick = close; $("#ac_owner").focus();
   $("#ac_save").onclick = async () => {
     const owner = $("#ac_owner").value.trim().slice(0, 60), mob = $("#ac_mob").value.replace(/\D/g, "");
-    if (mob && mob.length !== 10) { toast("Enter a 10 digit mobile number.", "err"); $("#ac_mob").focus(); return; }
+    if (mob.length !== 10) { toast("Mobile number must be exactly 10 digits.", "err"); $("#ac_mob").focus(); return; }
     const b = $("#ac_save"); b.disabled = true;
     try { await S.db.doc("users/" + S.user.uid).set({ ownerName: owner, mobile: mob }, { merge: true }); S.profile.ownerName = owner; S.profile.mobile = mob; close(); toast("Your details are saved."); }
     catch (e) { b.disabled = false; toast("Could not save. Check your internet and try again.", "err"); }
@@ -931,7 +931,7 @@ window.addEventListener("appinstalled", () => { deferredInstall = null; toast("A
 // Amount / quantity boxes never keep a negative number (the browser's min= is not enforced when a button is clicked).
 document.addEventListener("change", e => { const t = e.target; if (t && t.tagName === "INPUT" && t.type === "number" && t.min !== "" && +t.min >= 0 && t.value !== "" && +t.value < +t.min) { t.value = t.min; toast("This value cannot be below " + t.min + ".", "err"); } });
 // Mobile fields accept only digits, at most 10.
-document.addEventListener("input", e => { const t = e.target; if (t && t.id && /^(r_mobile|e_mobile|sg_mobile|dc_mobile|bk_mobile)$/.test(t.id)) { const v = t.value.replace(/\D/g, "").replace(/^(\+?91|0)(?=\d{10})/, "").slice(0, 10); if (v !== t.value) t.value = v; } });
+document.addEventListener("input", e => { const t = e.target; if (t && t.id && /^(r_mobile|e_mobile|sg_mobile|dc_mobile|bk_mobile|ac_mob)$/.test(t.id)) { const v = t.value.replace(/\D/g, "").replace(/^(\+?91|0)(?=\d{10})/, "").slice(0, 10); if (v !== t.value) t.value = v; } });
 const badMobile = (v, need) => { const m = String(v || "").replace(/\D/g, ""); return (need || m) && m.length !== 10; };
 window.addEventListener("beforeunload", e => { if (typeof dirty !== "undefined" && dirty) { e.preventDefault(); e.returnValue = ""; } });
 /* ---- log out and remove this lab's data from the device (unless offline work is still waiting to upload) ---- */
@@ -1139,7 +1139,7 @@ views.register = {
             <label for="r_gender">Gender *<select id="r_gender"><option>Male</option><option>Female</option><option>Other</option></select></label>
           </div>
           <div class="row">
-            <label for="r_mobile">Mobile<input id="r_mobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit number"></label>
+            <label for="r_mobile">Mobile<input id="r_mobile" type="tel" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit number"></label>
             <label for="r_doc">Referred by<input id="r_doc" list="docList" placeholder="Dr. name or Self"></label>
           </div>
           <datalist id="docList">${doctors.map(d => `<option value="${esc(d)}">`).join("")}</datalist>
@@ -1436,7 +1436,7 @@ views.case = {
                   <label for="e_gender">Gender<select id="e_gender">${["Male","Female","Other"].map(x => `<option ${p.gender===x?"selected":""}>${x}</option>`).join("")}</select></label>
                 </div>
                 <div class="row">
-                  <label for="e_mobile">Mobile<input id="e_mobile" inputmode="numeric" maxlength="10" value="${esc(p.mobile)}"></label>
+                  <label for="e_mobile">Mobile<input id="e_mobile" inputmode="numeric" value="${esc(p.mobile)}"></label>
                   <label for="e_doc">Referred by<input id="e_doc" value="${esc(p.refDoctor)}"></label>
                 </div>
                 <div><button class="btn ghost sm" type="button" id="e_save">Save patient details</button></div>
@@ -2477,7 +2477,7 @@ views.doctors = {
         <h2>${docEdit ? "Edit doctor" : "Add doctor"}</h2>
         <div class="row">
           <label for="dc_name">Doctor / hospital name *<input id="dc_name" value="${esc(d.name || "")}" placeholder="e.g. Dr. R.K. Singh"></label>
-          <label for="dc_mobile">Mobile<input id="dc_mobile" value="${esc(d.mobile || "")}" inputmode="numeric" maxlength="10"></label>
+          <label for="dc_mobile">Mobile<input id="dc_mobile" value="${esc(d.mobile || "")}" inputmode="numeric"></label>
           <label for="dc_pct">Commission %<input id="dc_pct" type="number" min="0" max="100" step="any" value="${esc(d.commission ?? "")}" placeholder="e.g. 20"></label>
         </div>
         <div class="actions"><button class="btn" id="dc_save" type="button">${docEdit ? "Save changes" : "Add doctor"}</button>${docEdit ? `<button class="btn ghost" id="dc_cancel" type="button">Cancel</button>` : ""}</div>
@@ -2533,7 +2533,7 @@ views.bookings = {
     return `<div class="top"><div><h1>Home Collection</h1><div class="sub">Book sample pick-ups from patients' homes and keep track of them</div></div></div>
       <div class="kpis"><div class="kpi ik">${ic("clock", "c4")}<div><span>Today</span><b>${todayN}</b><em>pick-ups to do</em></div></div><div class="kpi ik">${ic("lab", "c2")}<div><span>Upcoming</span><b>${upN}</b><em>booked</em></div></div></div>
       <section class="card form" style="margin-bottom:16px"><h2>${bkEdit ? "Edit booking" : "New booking"}</h2>
-        <div class="row"><label for="bk_name">Patient name *<input id="bk_name" value="${esc(d.name || "")}"></label><label for="bk_mobile">Mobile *<input id="bk_mobile" inputmode="numeric" maxlength="10" inputmode="numeric" maxlength="15" value="${esc(d.mobile || "")}"></label></div>
+        <div class="row"><label for="bk_name">Patient name *<input id="bk_name" value="${esc(d.name || "")}"></label><label for="bk_mobile">Mobile *<input id="bk_mobile" inputmode="numeric" inputmode="numeric" maxlength="15" value="${esc(d.mobile || "")}"></label></div>
         <label for="bk_addr">Home address *<input id="bk_addr" value="${esc(d.address || "")}" placeholder="House, street, landmark"></label>
         <div class="row"><label for="bk_date">Date *<input id="bk_date" type="date" value="${esc(d.date || today)}"></label><label for="bk_time">Time<input id="bk_time" type="time" value="${esc(d.time || "")}"></label><label for="bk_by">Collected by<input id="bk_by" value="${esc(d.by || "")}" placeholder="Phlebotomist name"></label></div>
         <label for="bk_tests">Tests / notes<input id="bk_tests" value="${esc(d.tests || "")}" placeholder="e.g. CBC, Sugar fasting (8 hrs fasting)"></label>
@@ -3445,7 +3445,7 @@ const loginView = {
         <form class="form" id="signForm">
           <label for="sg_lab">Lab name<input id="sg_lab" required placeholder="e.g. Lakshmi Pathology Centre"></label>
           <div class="row">
-            <label for="sg_mobile">Mobile<input id="sg_mobile" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="10 digit mobile number" required placeholder="10 digit number"></label>
+            <label for="sg_mobile">Mobile<input id="sg_mobile" type="tel" inputmode="numeric" pattern="[0-9]{10}" title="10 digit mobile number" required placeholder="10 digit number"></label>
             <label for="sg_email">Email<input id="sg_email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
           </div>
           <label for="sg_pass">Password (8+ characters, letters and numbers)${pw("sg_pass", "new-password")}</label>
