@@ -560,6 +560,30 @@ function toast(msg, kind, title) {
   box.appendChild(el);
 }
 // confirmBox(message, okLabel?, {title}?) -> Promise<boolean>
+// "My account" popup (the round letter button at the top right): the lab owner can correct their own name and mobile. Saving replaces the old values.
+function openAccountBox() {
+  if (!S.user || S.isStaff || S.isAdmin) return;
+  const m = $("#modal");
+  m.innerHTML = `<div class="mback"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="acT" style="max-width:420px;text-align:left"><h3 id="acT" style="margin:0 0 4px">👤 My account</h3>
+    <p class="small muted" style="margin:0 0 12px">Your own contact details. Support and payment matching use these. They are not printed on reports.</p>
+    <div class="form" style="display:grid;gap:10px"><label for="ac_owner">Owner name<input id="ac_owner" maxlength="60" autocomplete="name"></label>
+    <label for="ac_mob">Mobile (10 digits)<input id="ac_mob" type="tel" inputmode="numeric" maxlength="10"></label></div>
+    <p class="small muted" style="margin:10px 0 0">Login email: <b id="ac_em"></b><br>It cannot be changed here. Contact support if it is wrong.</p>
+    <div class="pact" style="margin-top:14px"><button class="btn ghost" id="ac_x" type="button">Cancel</button><button class="btn" id="ac_save" type="button">Save</button></div></div></div>`;
+  $("#ac_owner").value = S.profile.ownerName || ""; $("#ac_mob").value = S.profile.mobile || ""; $("#ac_em").textContent = S.user.email || "";
+  const close = () => { document.removeEventListener("keydown", key, true); m.innerHTML = ""; };
+  const key = e => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+  document.addEventListener("keydown", key, true);
+  m.onclick = e => { if (e.target.classList.contains("mback")) close(); };
+  $("#ac_x").onclick = close; $("#ac_owner").focus();
+  $("#ac_save").onclick = async () => {
+    const owner = $("#ac_owner").value.trim().slice(0, 60), mob = $("#ac_mob").value.replace(/\D/g, "");
+    if (mob && mob.length !== 10) { toast("Enter a 10 digit mobile number.", "err"); $("#ac_mob").focus(); return; }
+    const b = $("#ac_save"); b.disabled = true;
+    try { await S.db.doc("users/" + S.user.uid).set({ ownerName: owner, mobile: mob }, { merge: true }); S.profile.ownerName = owner; S.profile.mobile = mob; close(); toast("Your details are saved."); }
+    catch (e) { b.disabled = false; toast("Could not save. Check your internet and try again.", "err"); }
+  };
+}
 function confirmBox(msg, ok = "Delete", opt = {}) {
   return new Promise(res => {
     const m = $("#modal"), danger = /delete|remove|log ?out|pause|discard/i.test(ok);
@@ -833,7 +857,7 @@ function render() {
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
   $("#tbDate").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
-  $("#tbAv").textContent = (S.user && S.user.email || "L").charAt(0).toUpperCase(); $("#tbAv").title = S.user ? S.user.email : "";
+  $("#tbAv").textContent = (S.user && S.user.email || "L").charAt(0).toUpperCase(); $("#tbAv").title = S.user ? S.user.email + (S.isStaff ? "" : " (click to edit your name and mobile)") : ""; $("#tbAv").style.cursor = S.isStaff ? "" : "pointer"; $("#tbAv").onclick = openAccountBox;
   renderPlanBox();
   try { bellUpdate(); } catch (e) {}
   $("#logoutBtn").style.display = S.user ? "" : "none";
@@ -3070,14 +3094,6 @@ views.settings = {
         <div class="actions"><button class="btn" id="bk_json" type="button">Download full backup</button><button class="btn ghost" id="bk_csv" type="button">Download patients (Excel / CSV)</button>${S.isStaff ? "" : `<label class="btn ghost" for="bk_file" style="cursor:pointer">Restore from backup file</label><input id="bk_file" type="file" accept=".json,application/json" style="display:none">`}</div>
         <p class="small muted" style="margin:0">Restore adds the patients, tests, doctors and other records from a backup file. It never deletes what you already have.</p>
       </section>
-      ${S.isStaff ? "" : `<section class="card form" style="max-width:760px;margin-bottom:16px" id="acctCard">
-        <h2>👤 My account</h2>
-        <p class="small muted" style="margin:-6px 0 0">Your own contact details. Support and payment matching use these. They are not printed on reports (the phone on reports is set under Letterhead below).</p>
-        <div class="row"><label for="ac_owner">Owner name<input id="ac_owner" value="${esc(S.profile.ownerName || "")}" autocomplete="name"></label>
-          <label for="ac_mob">Mobile (10 digits)<input id="ac_mob" type="tel" inputmode="numeric" maxlength="10" value="${esc(S.profile.mobile || "")}"></label></div>
-        <p class="small muted" style="margin:0">Login email: <b>${esc(S.user ? S.user.email : "")}</b> (cannot be changed here. Contact support if it is wrong.)</p>
-        <div class="actions"><button class="btn" id="ac_save" type="button">Save my details</button></div>
-      </section>`}
       <section class="card form" style="max-width:760px">
         <h2>Letterhead</h2>
         ${f("name", "Lab name *", "e.g. Shree Diagnostic & Pathology Lab")}
@@ -3202,14 +3218,6 @@ views.settings = {
       } catch (e) { toast(errMsg(e), "err"); }
     };
     const BK_COLS = ["cases", "tests", "packages", "doctors", "expenses", "bookings", "items", "stockin", "stocklog"];
-    if ($("#ac_save")) $("#ac_save").onclick = async () => {
-      const owner = $("#ac_owner").value.trim().slice(0, 60), mob = $("#ac_mob").value.replace(/\D/g, "");
-      if (mob && mob.length !== 10) { toast("Enter a 10 digit mobile number.", "err"); $("#ac_mob").focus(); return; }
-      const b = $("#ac_save"); b.disabled = true;
-      try { await S.db.doc("users/" + S.user.uid).set({ ownerName: owner, mobile: mob }, { merge: true }); S.profile.ownerName = owner; S.profile.mobile = mob; toast("Your details are saved."); }
-      catch (e) { toast("Could not save. Check your internet and try again.", "err"); }
-      b.disabled = false;
-    };
     $("#bk_json").onclick = async () => {
       try {
         const out = { app: "LabReporting", version: 2, exportedAt: new Date().toISOString(), lab: S.lab };
