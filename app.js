@@ -876,18 +876,18 @@ views.case = {
     (cw.tests || []).forEach(t => { const ps = t.params || []; if (ps.some(x => /^<\s*1\s*:\s*\d+/.test(String(x.ref || "").trim())) && !ps.some(x => /^interpretation$/i.test(x.name))) ps.push({ name: "Interpretation", unit: "", low: "", high: "", lowF: "", highF: "", ref: "Negative", options: "Negative, Positive", value: "" }); });
     const p = cw.patient || {}, m = money(cw);
     const g = p.gender;
-    const prevCases = patientHistory(cw);
-    const prevVal = (t, pr) => { for (const pc of prevCases) { const pt = (pc.tests || []).find(x => x.testId === t.testId || x.name === t.name); const pp = pt && (pt.params || []).find(x => x.name === pr.name); if (pp && String(pp.value ?? "").trim() !== "") return pp.value + " · " + fmtDate(pc.createdAt).replace(/ \d{4}$/, ""); } return ""; };
+    const prevCases = patientHistory(cw), pvCol = featOn("prevres") ? prevCases : [];
+    const prevVal = (t, pr) => { for (const pc of pvCol) { const pt = (pc.tests || []).find(x => x.testId === t.testId || x.name === t.name); const pp = pt && (pt.params || []).find(x => x.name === pr.name); if (pp && String(pp.value ?? "").trim() !== "") return pp.value + " · " + fmtDate(pc.createdAt).replace(/ \d{4}$/, ""); } return ""; };
     const testsHtml = (cw.tests || []).map((t, ti) => `
       <div class="testhead"><div><h3>${esc(t.name)}</h3><span class="cat">${esc(t.category)}${t.method ? " · " + esc(t.method) : ""}${t.pkg ? " · in package" : ""}</span></div>
         <button type="button" class="btn danger sm" data-rm="${ti}" aria-label="Remove ${esc(t.name)}">Remove</button></div>
-      ${(t.params || []).length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Investigation</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th>${prevCases.length ? "<th>Previous</th>" : ""}</tr></thead><tbody>
-        ${t.params.map((pr, pi) => { if (isHead(pr)) return `<tr class="phead"><td colspan="${prevCases.length ? 6 : 5}">${esc(pr.name)}</td></tr>`; const f = flagOf(pr, g, pr.value); return `<tr class="${f}" id="row_${ti}_${pi}">
+      ${(t.params || []).length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Investigation</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th>${pvCol.length ? "<th>Previous</th>" : ""}</tr></thead><tbody>
+        ${t.params.map((pr, pi) => { if (isHead(pr)) return `<tr class="phead"><td colspan="${pvCol.length ? 6 : 5}">${esc(pr.name)}</td></tr>`; const f = flagOf(pr, g, pr.value); return `<tr class="${f}" id="row_${ti}_${pi}">
           <td>${esc(pr.name)}</td>
           <td class="val">${kitSelect(pr, ti, pi) || `<input id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" value="${esc(pr.value)}" aria-label="${esc(pr.name)} result"${isLocked(pr) ? ` class="calc" readonly placeholder="auto" title="${pr.calc ? "Calculated from creatinine, age and sex" : "Calculated: " + esc(pr.formula)}"` : pr.soft ? ` class="soft" placeholder="auto" title="Calculated automatically. Type the machine value to replace it."` : ""}${optsOf(pr) ? ` list="dl_${ti}_${pi}"` : ""}>${optsOf(pr) ? `<datalist id="dl_${ti}_${pi}">${String(optsOf(pr)).split(",").map(o => o.trim()).filter(Boolean).map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}`}</td>
           <td class="flag" id="f_${ti}_${pi}">${f}</td>
           <td class="small muted">${esc(pr.unit)}</td>
-          <td class="small">${esc(refText(pr, g))}</td>${prevCases.length ? `<td class="prev">${esc(prevVal(t, pr))}</td>` : ""}</tr>`; }).join("")}
+          <td class="small">${esc(refText(pr, g))}</td>${pvCol.length ? `<td class="prev">${esc(prevVal(t, pr))}</td>` : ""}</tr>`; }).join("")}
       </tbody></table></div>${dlcTotal(t.params) !== null || (t.params || []).some(x => String(x.name).trim().toLowerCase() === "neutrophils") ? `<div class="dlcchk" id="dlc_${ti}"></div>` : ""}` : `<p class="small muted">This test has no parameters. Add them under Tests &amp; Rates.</p>`}`).join("");
     const avail = S.tests.filter(t => !(cw.tests || []).some(x => x.testId === t.id));
     return `
@@ -1092,6 +1092,13 @@ function patientHistory(c) {
   return S.cases.filter(x => x.id !== c.id && (x.createdAt || "") < (c.createdAt || "") && (mob.length >= 10 ? String(x.patient?.mobile || "").replace(/\D/g, "") === mob && String(x.patient?.name || "").trim().toLowerCase() === nm : false))
     .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
 }
+// Same patient's earlier result for one parameter (same mobile + name). Used for the "Previous" column when the admin has switched "prevres" on.
+function prevPick(hist, t, x) {
+  for (const pc of hist) { const pt = (pc.tests || []).find(y => y.testId === t.testId || y.name === t.name); const pp = pt && (pt.params || []).find(y => y.name === x.name && !y.head); if (pp && String(pp.value ?? "").trim() !== "") return { v: String(pp.value).trim(), at: pc.createdAt || pc.date || "" }; }
+  return null;
+}
+const prevShort = at => { const d = new Date(at); return isNaN(d) ? "" : d.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]; };
+function prevCell(hist, t, x) { const r = prevPick(hist, t, x); return r ? r.v + (r.at ? " (" + prevShort(r.at) + ")" : "") : "-"; }
 function stripId(o) { const c = clone(o); delete c.id; return c; }
 
 /* ---------------- PDF: report ---------------- */
@@ -1374,7 +1381,11 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
   const LIMIT = H - BOT - FOOT;
   const BOXH = 30, Y0 = TOP + BOXH + 5, HDR = 15;
   const BASE = opt.band || [90, 90, 90], SOFT = tint(BASE, 0.94), HEAD = tint(BASE, 0.82), HEADINK = BASE.map(v => Math.round(v * 0.7));
-  const COLS = { 0: { cellWidth: 92 }, 1: { cellWidth: 30, halign: "center" }, 2: { cellWidth: 26, halign: "center" }, 3: { cellWidth: W - 2 * M - 148 } };
+  const hist = featOn("prevres") ? patientHistory(c) : [];
+  const usePrev = hist.length > 0 && filled.some(({ t, rows }) => rows.some(x => !isHead(x) && prevPick(hist, t, x)));
+  const NC = usePrev ? 5 : 4, NW = usePrev ? 66 : 86, RW = usePrev ? 30 : 33;
+  const COLS = usePrev ? { 0: { cellWidth: 72 }, 1: { cellWidth: 28, halign: "center" }, 2: { cellWidth: 22, halign: "center" }, 3: { cellWidth: 30, halign: "center" }, 4: { cellWidth: W - 2 * M - 152 } }
+    : { 0: { cellWidth: 92 }, 1: { cellWidth: 30, halign: "center" }, 2: { cellWidth: 26, halign: "center" }, 3: { cellWidth: W - 2 * M - 148 } };
   const ageTxt = (p.age ? p.age + " " + ({ Years: "Yrs", Y: "Yrs", Months: "Mths", M: "Mths", Days: "Days", D: "Days" }[p.ageUnit] || p.ageUnit || "Yrs") : "-") + (p.gender ? " | " + p.gender : "");
   let qr = null;
   try { if (window.makeQR) qr = window.makeQR(opt.url ? opt.url : [L.name || "Lab Report", "Reg No: " + c.regNo, "Patient: " + pname(p), "Age/Sex: " + ageTxt, "Date: " + dt(c.sampleAt || c.createdAt), "Tests: " + filled.map(x => x.t.code || x.t.name).join(", ")].join("\n")); } catch (e) { qr = null; }
@@ -1407,7 +1418,9 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFillColor(...HEAD); doc.rect(M, y, W - 2 * M, 7, "F");
     doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, y, W - 2 * M, 7);
     doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...HEADINK);
-    doc.text("Test Name", M + 2.5, y + 4.8); doc.text("Results", M + 92 + 15, y + 4.8, { align: "center" }); doc.text("Units", M + 122 + 13, y + 4.8, { align: "center" }); doc.text("Reference Range", M + 150, y + 4.8);
+    doc.text("Test Name", M + 2.5, y + 4.8);
+    if (usePrev) { doc.text("Results", M + 72 + 14, y + 4.8, { align: "center" }); doc.text("Units", M + 100 + 11, y + 4.8, { align: "center" }); doc.text("Previous", M + 122 + 15, y + 4.8, { align: "center" }); doc.text("Reference Range", M + 154, y + 4.8); }
+    else { doc.text("Results", M + 92 + 15, y + 4.8, { align: "center" }); doc.text("Units", M + 122 + 13, y + 4.8, { align: "center" }); doc.text("Reference Range", M + 150, y + 4.8); }
     y += 7;
   };
   const room = (need, head) => { if (y + need > LIMIT) { doc.addPage(); pageTop(); y = Y0; if (head) deptHead(lastCat, true); } };
@@ -1427,7 +1440,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
         const cat = (t.category || "").toUpperCase(); if (cat && seen !== null && cat !== seen) tot += 7.5; seen = cat;
         const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
         const ln = (txt, w) => doc.splitTextToSize(String(txt || ""), w).length;
-        tot += (titled ? lh * 1.6 + 1 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? lh * 1.6 + 1 : Math.max(ln(x.name, 86), ln(refCell(x).replace(/\n/g, " \n "), 33), String(refCell(x)).split("\n").length) * lh + 2 * PAD + 0.2), 0) + 6;
+        tot += (titled ? lh * 1.6 + 1 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? lh * 1.6 + 1 : Math.max(ln(x.name, NW), ln(refCell(x).replace(/\n/g, " \n "), RW), String(refCell(x)).split("\n").length) * lh + 2 * PAD + 0.2), 0) + 6;
       });
       if (c.remarks && c.remarks.trim()) tot += 8 + doc.splitTextToSize(c.remarks.trim(), W - 2 * M).length * 4.6;
       return tot;
@@ -1439,12 +1452,12 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const flags = rows.map(x => flagOf(x, g, x.value));
     const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
     const body = [];
-    if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: 4, styles: { fontStyle: "bold", fontSize: FS - 0.2, textColor: [0, 50, 45] } }]);
-    rows.forEach((x, i) => body.push(isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: 4, styles: { fontStyle: "bold", fontSize: FS - 0.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", refCell(x)]));
+    if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.2, textColor: [0, 50, 45] } }]);
+    rows.forEach((x, i) => body.push(isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", ...(usePrev ? [prevCell(hist, t, x)] : []), refCell(x)]));
     // auto page arrangement: estimate the table height and keep a test on one page when it fits on a page
     doc.setFont("helvetica", "bold"); doc.setFontSize(FS);
     const lines = (txt, w) => doc.splitTextToSize(String(txt || ""), w).length;
-    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, 86), lines(refCell(x).replace(/\n/g, " \n "), 33), String(refCell(x)).split("\n").length) * (FS * 0.41) + 2 * PAD + 0.2), 0) + 1;
+    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, NW), lines(refCell(x).replace(/\n/g, " \n "), RW), String(refCell(x)).split("\n").length) * (FS * 0.41) + 2 * PAD + 0.2), 0) + 1;
     const avail = LIMIT - Y0 - HDR - 2;
     if (cat && cat !== lastCat) {
       if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
@@ -1459,7 +1472,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
       body, tableLineWidth: 0.3, tableLineColor: [40, 40, 40],
       styles: { font: "helvetica", fontStyle: "bold", fontSize: FS, textColor: 0, cellPadding: { top: PAD, bottom: PAD, left: 2.5, right: 2 }, valign: "middle" },
       columnStyles: COLS,
-      didParseCell: d => { const i = d.row.index - (titled ? 1 : 0); if (d.section === "body" && d.column.index === 1 && i >= 0 && flags[i]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[i] === "L" ? [29, 78, 216] : [220, 20, 20]; } },
+      didParseCell: d => { const i = d.row.index - (titled ? 1 : 0); if (usePrev && d.section === "body" && d.column.index === 3 && i >= 0 && d.cell.colSpan === 1) { d.cell.styles.fontStyle = "normal"; d.cell.styles.textColor = [95, 95, 95]; d.cell.styles.fontSize = Math.max(7.5, FS - 1.8); } if (d.section === "body" && d.column.index === 1 && i >= 0 && flags[i]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[i] === "L" ? [29, 78, 216] : [220, 20, 20]; } },
       didDrawCell: d => {
         const i = d.row.index - (titled ? 1 : 0);
         if (d.section !== "body" || d.column.index !== 1 || i < 0 || !flags[i] || flags[i] === "A") return;
@@ -1535,6 +1548,8 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
   const cut = (s, n) => { s = String(s || "-"); return s.length > n ? s.slice(0, n - 1) + "." : s; };
   const filled = byDept((c.tests || []).map(t => ({ t, rows: pickRows(t.params) })).filter(x => x.rows.length), x => x.t.category);
   if (!filled.length) { toast("Enter at least one result before downloading the report.", "err"); return; }
+  const histC = featOn("prevres") ? patientHistory(c) : [];
+  const usePrevC = histC.length > 0 && filled.some(({ t, rows }) => rows.some(x => !isHead(x) && prevPick(histC, t, x)));
   const invest = filled.map(x => x.t.code || x.t.name.replace(/\s*\(.*?\)\s*/g, " ").trim()).join(", ") + " test";
   const BOXH = 27, Y0 = TOP + BOXH + 6;
   const drawn = new Set();
@@ -1554,7 +1569,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
     const cat = (t.category || "").toUpperCase();
     doc.setFont(F, "normal"); doc.setFontSize(10.5);
     const cRef = x => { if (x.ref && String(x.ref).trim()) return String(x.ref); return (num(x.lowF) !== null || num(x.highF) !== null) ? "a\nb" : refText(x, "Male"); };
-    const estC = 8 + rows.reduce((sum, x) => sum + (isHead(x) ? 7 : Math.max(doc.splitTextToSize(String(x.name), 64).length, doc.splitTextToSize(cRef(x), 44).length, cRef(x).split("\n").length) * 4.3 + 3.8), 0);
+    const estC = 8 + rows.reduce((sum, x) => sum + (isHead(x) ? 7 : Math.max(doc.splitTextToSize(String(x.name), usePrevC ? 60 : 64).length, doc.splitTextToSize(cRef(x), usePrevC ? 36 : 44).length, cRef(x).split("\n").length) * 4.3 + 3.8), 0);
     const availC = H - BOT - Y0 - 14;
     if (cat && cat !== lastCat) {
       if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
@@ -1577,12 +1592,12 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
     };
     doc.autoTable({
       startY: y, margin: { top: Y0, left: M, right: M, bottom: BOT }, theme: "plain", showHead: "everyPage",
-      head: [["Test", ": Result", "Units", "Ref.Ranges"]],
-      body: rows.map((x, i) => isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: 4, styles: { fontStyle: "bolditalic", fontSize: 10, cellPadding: { top: 2.6, bottom: 1, left: 2, right: 2 } } }] : [x.name, ": " + String(x.value) + (flags[i] ? " " + flags[i] : ""), x.unit || "", refCell(x)]),
+      head: [usePrevC ? ["Test", ": Result", "Units", "Previous", "Ref.Ranges"] : ["Test", ": Result", "Units", "Ref.Ranges"]],
+      body: rows.map((x, i) => isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: usePrevC ? 5 : 4, styles: { fontStyle: "bolditalic", fontSize: 10, cellPadding: { top: 2.6, bottom: 1, left: 2, right: 2 } } }] : [x.name, ": " + String(x.value) + (flags[i] ? " " + flags[i] : ""), x.unit || "", ...(usePrevC ? [prevCell(histC, t, x)] : []), refCell(x)]),
       styles: { font: F, fontSize: 10.5, textColor: 20, cellPadding: { top: 1.9, bottom: 1.9, left: 2, right: 2 }, valign: "top" },
       headStyles: { font: F, fontStyle: "normal", fontSize: 10.5, lineWidth: { top: 0.3, bottom: 0.3 }, lineColor: 60 },
-      columnStyles: { 0: { cellWidth: 68, fontStyle: "bold" }, 1: { cellWidth: 32 }, 2: { cellWidth: 30 } },
-      didParseCell: d => { if (d.section === "body" && d.column.index === 1 && flags[d.row.index]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[d.row.index] === "L" ? [29, 78, 216] : [180, 35, 24]; } },
+      columnStyles: usePrevC ? { 0: { cellWidth: 64, fontStyle: "bold" }, 1: { cellWidth: 24 }, 2: { cellWidth: 24 }, 3: { cellWidth: 28 } } : { 0: { cellWidth: 68, fontStyle: "bold" }, 1: { cellWidth: 32 }, 2: { cellWidth: 30 } },
+      didParseCell: d => { if (usePrevC && d.section === "body" && d.column.index === 3 && d.cell.colSpan === 1) { d.cell.styles.fontStyle = "normal"; d.cell.styles.textColor = [95, 95, 95]; d.cell.styles.fontSize = 9; } if (d.section === "body" && d.column.index === 1 && flags[d.row.index]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[d.row.index] === "L" ? [29, 78, 216] : [180, 35, 24]; } },
       willDrawPage: () => pageTop(), didDrawPage: () => pageTop()
     });
     y = doc.lastAutoTable.finalY + 6;

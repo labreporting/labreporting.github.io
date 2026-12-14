@@ -15,6 +15,7 @@ window.FEATURES = [
   { k: "wa", label: "WhatsApp button" },
   { k: "export", label: "Excel / CSV export" },
   { k: "history", label: "Patient history & result trend" },
+  { k: "prevres", label: "Previous result column (report and result entry)" },
   { k: "followup", label: "Follow-up reminders" },
   { k: "commission", label: "Doctor commission statement" },
   { k: "bulk", label: "Send reports in bulk" },
