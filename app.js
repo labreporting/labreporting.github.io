@@ -268,7 +268,7 @@ function pickRows(params) {
   (params || []).forEach(x => { if (isHead(x)) { h = x; return; } if (String(x.value ?? "").trim() === "") return; if (h) { out.push(h); h = null; } out.push(x); });
   return out;
 }
-const caseTest = (t, price, pkg) => ({ testId: t.id, name: t.name, code: t.code || "", category: t.category || "", price, method: t.method || "", note: t.note || "", ...(pkg ? { pkg } : {}),
+const caseTest = (t, price, pkg) => ({ testId: t.id, name: t.name, code: t.code || "", category: t.category || "", price, method: t.method || "", note: t.note || "", ...(pkg ? { pkg } : {}), ...(t.outLab ? { outLab: t.outLab, outCost: Math.max(0, +t.outCost || 0) } : {}),
   params: (t.params || []).map(p => ({ ...p, value: "" })) });
 let regId = null; // one registration form = one report, even if Save is pressed again
 function nextRegNo() {
@@ -335,7 +335,7 @@ function render() {
   { const M = S.app.maintenance; if (M && M.on && S.user && !S.isAdmin && S.status !== "login") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto;max-width:480px;text-align:center"><h1>🛠 Under maintenance</h1><p class="muted" style="white-space:pre-line">${esc(M.msg || "We are making the software better. Please try again in a little while.")}</p><div class="actions" style="justify-content:center"><button class="btn ghost" id="mt_re" type="button">Check again</button></div></div>`; $("#mt_re").onclick = () => location.reload(); renderBanner(); return; } }
   (window.FEATURES || []).filter(f => f.route).forEach(f => { const a = document.querySelector(`#nav [data-r="${f.k}"]`); if (a) a.style.display = featOn(f.k) ? "" : "none"; });
   if (S.user && (window.FEATURES || []).some(f => f.route && f.k === r.name && !featOn(f.k)) && !S.isAdmin) { location.hash = "dashboard"; return; }
-  if (S.isStaff && ["activate", "settings", "staff", "summary", "expenses", "closing"].includes(r.name)) { location.hash = "dashboard"; return; }
+  if (S.isStaff && ["activate", "settings", "staff", "summary", "expenses", "closing", "outsource"].includes(r.name)) { location.hash = "dashboard"; return; }
   const fn = views[r.name] || views.dashboard;
   const navKey = { case: "cases", view: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
@@ -901,6 +901,7 @@ views.case = {
           <span style="display:none"><button id="c_pdf2" type="button"></button><button id="c_wa" type="button"></button><button id="c_sms" type="button"></button><button id="c_link" type="button"></button></span>
         </div>
       </div>
+      ${(() => { const ot = (cw.tests || []).filter(t => t.outLab); if (!ot.length || !(featOn("outsource") || S.isAdmin)) return ""; return `<div class="banner" style="background:var(--accent-soft);color:var(--accent);display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap"><span>🔬 <b>Outsourced:</b> ${ot.map(t => `${esc(t.name)} → ${esc(t.outLab)} <span class="small">(${esc((OUT_ST[((cw.out || {})[outKey(t.testId)] || {}).s || "todo"] || OUT_ST.todo)[1])})</span>`).join(", ")}</span><a class="btn ghost sm" href="#outsource">Open Outsource</a></div>`; })()}
       <div class="grid-reg grid-case">
         <div class="stack">
           <section class="card">
@@ -1746,7 +1747,7 @@ views.tests = {
     S.tests.forEach(t => {
       const cat = t.category || "Other";
       if (cat !== last) { if (last !== null) html += "</tbody>"; html += `<tbody><tr><th colspan="4" style="background:var(--bg)">${esc(cat)}</th></tr>`; last = cat; }
-      html += `<tr class="click" data-tid="${esc(t.id)}" tabindex="0"><td><b>${esc(t.name)}</b>${t.code ? ` <span class="small muted">${esc(t.code)}</span>` : ""}</td><td class="small muted">${(t.params || []).filter(x => !x.head).length} parameters</td><td class="small muted">${esc(t.sample || "")}</td><td class="num">${inr(t.price)}</td></tr>`;
+      html += `<tr class="click" data-tid="${esc(t.id)}" tabindex="0"><td><b>${esc(t.name)}</b>${t.code ? ` <span class="small muted">${esc(t.code)}</span>` : ""}${t.outLab ? ` <span class="pill pending" title="Done by another lab">Outsource: ${esc(t.outLab)}</span>` : ""}</td><td class="small muted">${(t.params || []).filter(x => !x.head).length} parameters</td><td class="small muted">${esc(t.sample || "")}</td><td class="num">${inr(t.price)}</td></tr>`;
     });
     const tName = id => (S.tests.find(t => t.id === id) || {}).code || (S.tests.find(t => t.id === id) || {}).name || "";
     const pk = S.packages.map(k => { const full = (k.testIds || []).reduce((a, id) => a + (+(S.tests.find(t => t.id === id) || {}).price || 0), 0);
@@ -1894,6 +1895,12 @@ views.test = {
           <label for="t_sample">Sample type<input id="t_sample" value="${esc(tw.sample)}" placeholder="e.g. EDTA Blood"></label>
           <label for="t_method">Method (printed)<input id="t_method" value="${esc(tw.method)}" placeholder="optional"></label>
         </div>
+        ${featOn("outsource") || S.isAdmin ? `<div class="row" style="align-items:flex-end">
+          <label for="t_outLab">Outsourced to (another lab) - optional<input id="t_outLab" value="${esc(tw.outLab || "")}" placeholder="Leave empty if you do this test yourself" list="outLabList"></label>
+          <label for="t_outCost">Cost we pay that lab (₹)<input id="t_outCost" type="number" min="0" step="any" value="${esc(tw.outCost ?? "")}" placeholder="e.g. 250"></label>
+          <datalist id="outLabList">${[...new Set(S.tests.map(x => x.outLab).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join("")}</datalist>
+        </div>
+        <p class="small muted" style="margin:-8px 0 0">If you fill the lab name, this test is tracked in <b>Outsource</b> (sent, report received, payment to that lab). Only new patients are tracked, old patients are not changed.</p>` : ""}
         <h2 style="margin-top:8px">Parameters &amp; normal ranges</h2>
         <p class="small muted" style="margin:-8px 0 0">Fill Low/High for numbers. Use the Female columns only if women have a different range. For text results (e.g. Negative, Nil) leave Low/High empty and write the reference text.<br>
           <b>Dropdown options</b>: choices shown while typing the result, separated by commas (e.g. <span class="num">Nil, Trace, +, ++</span>). <b>Formula</b>: the value is calculated from other parameters, written in curly brackets (e.g. <span class="num">{Total Protein} - {Albumin}</span>).</p>
@@ -1943,7 +1950,7 @@ views.test = {
     $$("section input, section textarea").forEach(i => { if (!i.dataset.k) i.addEventListener("input", () => dirty = true); });
     const isNew0 = id === "new";
     $("#t_save").onclick = async () => {
-      const t = { name: $("#t_name").value.trim(), category: $("#t_cat").value.trim(), price: +$("#t_price").value || 0, code: $("#t_code").value.trim(), sample: $("#t_sample").value.trim(), method: $("#t_method").value.trim(), note: $("#t_note").value.trim(),
+      const t = { name: $("#t_name").value.trim(), category: $("#t_cat").value.trim(), price: +$("#t_price").value || 0, code: $("#t_code").value.trim(), sample: $("#t_sample").value.trim(), method: $("#t_method").value.trim(), note: $("#t_note").value.trim(), ...($("#t_outLab") ? { outLab: $("#t_outLab").value.trim(), outCost: Math.max(0, +$("#t_outCost").value || 0) } : (tw.outLab ? { outLab: tw.outLab, outCost: tw.outCost || 0 } : {})),
         params: tw.params.filter(p => String(p.name).trim()).map(p => p.head ? { name: p.name.trim(), head: true } : ({ ...(p.soft ? { soft: true } : {}), ...(p.calc ? { calc: p.calc } : {}), name: p.name.trim(), unit: (p.unit || "").trim(), low: String(p.low ?? "").trim(), high: String(p.high ?? "").trim(), lowF: String(p.lowF ?? "").trim(), highF: String(p.highF ?? "").trim(), ref: (p.ref || "").trim(), options: (p.options || "").trim(), formula: (p.formula || "").trim() })) };
       if (!t.name) { toast("Enter a test name.", "err"); return; }
       const bad = t.params.find(p => !p.head && ["low","high","lowF","highF"].some(k => p[k] !== "" && num(p[k]) === null));
@@ -1956,7 +1963,7 @@ views.test = {
     $("#t_std") && ($("#t_std").onclick = async () => {
       const d = (window.DEFAULT_TESTS || []).find(x => x.id === tw.id), cur = S.tests.find(x => x.id === tw.id); if (!d || !cur) return;
       if (!(await confirmBox(`This test will get the latest standard parameters, units and normal ranges. Your changes in this test will be replaced.\n\nYour rate (₹${cur.price || 0}) and code stay the same.`, "Update this test", { title: "Update this test to standard?" }))) return;
-      const { id, ...rest } = d; const nt = clean({ ...rest, price: cur.price ?? rest.price, code: cur.code || rest.code, std: window.STD_TESTS_VER || 0 });
+      const { id, ...rest } = d; const nt = clean({ ...rest, price: cur.price ?? rest.price, code: cur.code || rest.code, std: window.STD_TESTS_VER || 0, ...(cur.outLab ? { outLab: cur.outLab, outCost: cur.outCost || 0 } : {}) });
       try { await waitSave(S.db.doc(lp("tests/" + tw.id)).set(nt)); dirty = false; toast("Test updated to the standard version"); location.hash = "tests"; } catch (e) { toast(errMsg(e), "err"); }
     });
     $("#t_del") && ($("#t_del").onclick = async () => {
@@ -2206,7 +2213,7 @@ views.help = {
 };
 
 /* ---------------- expenses ---------------- */
-const EXP_CATS = ["Reagents / kits", "Salary", "Rent", "Electricity", "Doctor commission paid", "Machine maintenance", "Consumables", "Other"];
+const EXP_CATS = ["Reagents / kits", "Salary", "Rent", "Electricity", "Doctor commission paid", "Machine maintenance", "Consumables", "Outsource lab", "Other"];
 views.expenses = {
   html() {
     const ms = ymd(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
@@ -2241,6 +2248,103 @@ views.expenses = {
     $$("[data-xd]").forEach(b => b.onclick = async () => { if (!(await confirmBox("Delete this expense?"))) return; if (await del("expenses/" + b.dataset.xd)) toast("Expense deleted"); });
   }
 };
+
+/* ---------------- outsource tests ----------------
+   A test can be marked "done by another lab" (tests/{id}: outLab, outCost). A new patient's test keeps a copy (cases/{id}.tests[]: outLab, outCost).
+   Progress is kept in cases/{id}.out.{testKey} = { s: "sent"|"got", sAt, cost, paid, paidAt, exp }  (updated field by field, results are never touched).
+   Paying a lab adds one expense (category "Outsource lab"), so profit in Summary is correct. Undo removes that expense again. */
+const outKey = id => String(id || "x").replace(/[^A-Za-z0-9_-]/g, "_");
+const OUT_ST = { todo: ["pending", "To send"], sent: ["pending", "Sent to lab"], got: ["completed", "Report received"] };
+let outF = { st: "open", lab: "", q: "" };
+function outItems() {
+  const rows = [];
+  S.cases.forEach(c => (c.tests || []).forEach(t => {
+    if (!t.outLab) return;
+    const k = outKey(t.testId), o = (c.out || {})[k] || {};
+    rows.push({ c, t, k, o, st: OUT_ST[o.s] ? o.s : "todo", cost: Math.max(0, +(o.cost ?? t.outCost) || 0), paid: !!o.paid, lab: String(t.outLab).trim() });
+  }));
+  return rows.sort((a, b) => String(b.c.date || "").localeCompare(String(a.c.date || "")) || String(b.c.createdAt || "").localeCompare(String(a.c.createdAt || "")));
+}
+const outBlocked = () => { if (S.isStaff && S.staffRole === "viewer") { toast("You have view-only access. Ask the lab owner to change your role.", "warn"); return true; } if (!S.db) { toast("Database is not connected, so nothing can be saved.", "err"); return true; } return false; };
+async function outSet(c, k, patch) {
+  if (outBlocked()) return false;
+  const u = {}; Object.entries(patch).forEach(([f, v]) => { u[`out.${k}.${f}`] = v; });
+  try { await waitSave(S.db.doc(lp("cases/" + c.id)).update(u)); return true; } catch (e) { toast(errMsg(e), "err"); return false; }
+}
+async function outPay(rows, pay) {
+  if (outBlocked()) return false;
+  const FV = firebase.firestore.FieldValue; let n = 0;
+  try {
+    for (let i = 0; i < rows.length; i += 100) {
+      const b = S.db.batch(); let any = false;
+      rows.slice(i, i + 100).forEach(r => {
+        const cr = S.db.doc(lp("cases/" + r.c.id));
+        if (pay) {
+          if (r.paid) return; const u = { [`out.${r.k}.paid`]: true, [`out.${r.k}.paidAt`]: today() };
+          if (r.cost > 0) { const eid = newId(); b.set(S.db.doc(lp("expenses/" + eid)), clean({ date: today(), amount: r2(r.cost), category: "Outsource lab", note: `${r.t.name} - ${r.lab} (Reg ${r.c.regNo})`, createdAt: new Date().toISOString() })); u[`out.${r.k}.exp`] = eid; }
+          b.update(cr, u); any = true; n++;
+        } else {
+          if (!r.paid) return; if (r.o.exp) b.delete(S.db.doc(lp("expenses/" + r.o.exp)));
+          b.update(cr, { [`out.${r.k}.paid`]: false, [`out.${r.k}.exp`]: FV.delete(), [`out.${r.k}.paidAt`]: FV.delete() }); any = true; n++;
+        }
+      });
+      if (any) await waitSave(b.commit());
+    }
+    return n;
+  } catch (e) { toast(errMsg(e), "err"); return false; }
+}
+views.outsource = {
+  html() {
+    const labs = [...new Set(outItems().map(r => r.lab))].sort();
+    return `<div class="top"><div><h1>Outsource tests</h1><div class="sub">Tests that another lab does for you: what to send, what is back, and what you owe that lab.</div></div><button class="btn ghost" id="ou_csv" type="button">Download CSV</button></div>
+      <div id="ouSum"></div>
+      <section class="card">
+        <div class="row" style="align-items:flex-end;margin-bottom:10px">
+          <label for="ou_st">Show<select id="ou_st">${[["open", "Not received yet"], ["todo", "To send"], ["sent", "Sent, waiting for report"], ["got", "Report received"], ["unpaid", "Not paid to the lab"], ["all", "All"]].map(([v, l]) => `<option value="${v}"${outF.st === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+          <label for="ou_lab">Lab<select id="ou_lab"><option value="">All labs</option>${labs.map(l => `<option value="${esc(l)}"${outF.lab === l ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+          <label for="ou_q">Search<input id="ou_q" type="search" value="${esc(outF.q)}" placeholder="Patient, Reg No or test" autocomplete="off"></label>
+        </div>
+        <div id="ouBody"></div>
+      </section>`;
+  },
+  bind() {
+    const filt = () => outItems().filter(r => (!outF.lab || r.lab === outF.lab) && (outF.st === "all" || (outF.st === "open" ? r.st !== "got" : outF.st === "unpaid" ? !r.paid : r.st === outF.st)) &&
+      (!outF.q || (pname(r.c.patient) + " " + r.c.regNo + " " + r.t.name + " " + r.lab).toLowerCase().includes(outF.q.toLowerCase())));
+    const paint = () => {
+      const all = outItems(), rows = filt();
+      const unpaid = all.filter(r => !r.paid), owe = unpaid.reduce((a, r) => a + r.cost, 0);
+      const byLab = {}; all.forEach(r => { const l = byLab[r.lab] = byLab[r.lab] || { n: 0, wait: 0, owe: 0, rows: [] }; l.n++; if (r.st !== "got") l.wait++; if (!r.paid) { l.owe += r.cost; l.rows.push(r); } });
+      $("#ouSum").innerHTML = all.length ? `<div class="kpis">
+        ${kpiI("flask", "c6", "To send", all.filter(r => r.st === "todo").length, "samples not sent yet")}
+        ${kpiI("clock", "c3", "Waiting for report", all.filter(r => r.st === "sent").length, "sent to lab")}
+        ${kpiI("alert", "c5", "You owe labs", inr(owe), unpaid.length + " test" + (unpaid.length === 1 ? "" : "s") + " not paid")}</div>
+        <section class="card" style="margin-bottom:16px"><h2>Labs</h2><div class="tbl-wrap"><table><thead><tr><th>Lab</th><th class="num">Tests</th><th class="num">Waiting</th><th class="num">You owe</th><th></th></tr></thead><tbody>
+        ${Object.entries(byLab).sort().map(([l, v]) => `<tr><td><b>${esc(l)}</b></td><td class="num">${v.n}</td><td class="num">${v.wait}</td><td class="num">${inr(v.owe)}</td><td>${v.rows.length ? `<button class="btn ghost sm" data-payall="${esc(l)}" type="button">Pay all (${v.rows.length})</button>` : `<span class="small muted">All paid</span>`}</td></tr>`).join("")}</tbody></table></div></section>` : "";
+      $("#ouBody").innerHTML = rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Patient</th><th>Test</th><th>Lab</th><th class="num">Cost (₹)</th><th>Status</th><th>Payment</th></tr></thead><tbody>
+        ${rows.map((r, i) => `<tr><td class="small">${esc(fmtDate(r.c.date))}</td>
+          <td><a href="#case-${esc(r.c.id)}"><b>${esc(pname(r.c.patient))}</b></a><div class="small muted num">${esc(r.c.regNo)}</div></td>
+          <td>${esc(r.t.name)}</td><td>${esc(r.lab)}</td>
+          <td class="num">${r.paid ? inr(r.cost) : `<input type="number" min="0" step="any" value="${esc(r.cost)}" data-cost="${i}" style="width:84px" aria-label="Cost">`}</td>
+          <td><span class="pill ${OUT_ST[r.st][0]}">${OUT_ST[r.st][1]}</span><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+            ${r.st === "todo" ? `<button class="btn ghost sm" data-set="sent" data-i="${i}" type="button">Mark sent</button>` : ""}
+            ${r.st === "sent" ? `<button class="btn sm" data-set="got" data-i="${i}" type="button">Report received</button><button class="btn ghost sm" data-set="todo" data-i="${i}" type="button">Undo</button>` : ""}
+            ${r.st === "got" ? `<a class="btn ghost sm" href="#case-${esc(r.c.id)}">Enter result</a><button class="btn ghost sm" data-set="sent" data-i="${i}" type="button">Undo</button>` : ""}</div></td>
+          <td>${r.paid ? `<span class="pill completed">Paid</span> <button class="btn ghost sm" data-unpay="${i}" type="button">Undo</button>` : `<button class="btn ghost sm" data-pay="${i}" type="button">Mark paid</button>`}</td></tr>`).join("")}</tbody></table></div>`
+        : `<div class="empty">${all.length ? "Nothing in this list." : "No outsourced tests yet. Open <a href=\"#tests\">Tests &amp; Rates</a>, click a test and fill <b>Outsourced to</b> and the cost. Every new patient with that test will appear here."}</div>`;
+      $$("#ouBody [data-set]").forEach(b => b.onclick = async () => { const r = rows[+b.dataset.i], st = b.dataset.set; b.disabled = true; if (await outSet(r.c, r.k, st === "todo" ? { s: FieldDelete(), sAt: FieldDelete() } : { s: st, sAt: today() })) toast(st === "sent" ? "Marked as sent" : st === "got" ? "Report received. Enter the result in the patient's report." : "Status changed"); else b.disabled = false; });
+      $$("#ouBody [data-cost]").forEach(inp => inp.onchange = async () => { const r = rows[+inp.dataset.cost]; const v = Math.max(0, r2(+inp.value || 0)); if (await outSet(r.c, r.k, { cost: v })) toast("Cost saved"); });
+      $$("#ouBody [data-pay]").forEach(b => b.onclick = async () => { const r = rows[+b.dataset.pay]; b.disabled = true; const n = await outPay([r], true); if (n === false) b.disabled = false; else toast(r.cost > 0 ? `Paid ${inr(r.cost)} to ${r.lab}. Added to Expenses.` : "Marked as paid"); });
+      $$("#ouBody [data-unpay]").forEach(b => b.onclick = async () => { const r = rows[+b.dataset.unpay]; if (!(await confirmBox(`Undo this payment? The expense of ${inr(r.cost)} will be removed.`))) return; const n = await outPay([r], false); if (n !== false) toast("Payment undone"); });
+      $$("#ouSum [data-payall]").forEach(b => b.onclick = async () => { const l = b.dataset.payall, list = outItems().filter(r => r.lab === l && !r.paid), tot = list.reduce((a, r) => a + r.cost, 0); if (!list.length) return; if (!(await confirmBox(`Mark ${list.length} test${list.length === 1 ? "" : "s"} as paid to ${l}?\n\nTotal ${inr(tot)} will be added to Expenses (Outsource lab).`, "Pay all", { title: "Pay " + l + "?" }))) return; b.disabled = true; const n = await outPay(list, true); if (n === false) b.disabled = false; else toast(`${n} paid. ${inr(tot)} added to Expenses.`); });
+    };
+    $("#ou_st").onchange = e => { outF.st = e.target.value; paint(); };
+    $("#ou_lab").onchange = e => { outF.lab = e.target.value; paint(); };
+    $("#ou_q").oninput = e => { outF.q = e.target.value; paint(); };
+    $("#ou_csv").onclick = () => { const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"'; const rows = filt(); saveFile("Outsource_" + ymd(new Date()) + ".csv", "﻿" + [["Date", "Reg No", "Patient", "Test", "Lab", "Cost", "Status", "Paid"], ...rows.map(r => [r.c.date, r.c.regNo, pname(r.c.patient), r.t.name, r.lab, r.cost, OUT_ST[r.st][1], r.paid ? "Yes" : "No"])].map(r => r.map(q).join(",")).join("\n")); };
+    paint();
+  }
+};
+const FieldDelete = () => firebase.firestore.FieldValue.delete();
 
 /* ---------------- stock / kits ----------------
    items/{id}:    { name, testsPerKit, perTest, testIds[], minKits, addedTests, usedTests }
