@@ -888,7 +888,21 @@ const bellList = () => { const g = bellGone(); return (S.notifs || []).filter(x 
 function bellMarkGone(ids) {
   if (!ids.length || !S.user) return;
   const g = [...bellGone(), ...ids]; try { localStorage.setItem(goneKey(), JSON.stringify([...new Set(g)].slice(-300))); } catch (e) {}
-  try { S.db.doc("users/" + S.user.uid).set({ notifGone: firebase.firestore.FieldValue.arrayUnion(...ids) }, { merge: true }).catch(e => console.warn("notifGone", e)); } catch (e) { console.warn("notifGone", e); }
+  bellSyncGone(ids);
+}
+// Save the "read" list in the lab's own user record (so it survives logout / login / another device). Retried until it is saved; a failure is shown, never silent.
+function bellSyncGone(ids) {
+  if (!ids || !ids.length || !S.user || !S.db) return Promise.resolve();
+  const ref = S.db.doc("users/" + S.user.uid), u = firebase.firestore.FieldValue.arrayUnion(...ids);
+  return ref.set({ notifGone: u }, { merge: true }).catch(e => { console.warn("notifGone", e); try { toast("Could not save 'read' to the server: " + ((e && (e.code || e.message)) || "error")); } catch (x) {} });
+}
+// If some read notifications exist only on this device, push them to the server record once the profile is loaded.
+function bellHeal() {
+  try {
+    if (!S.user || S.isAdmin || !S.profile || S.profile.__none) return;
+    const have = new Set(S.profile.notifGone || []); let loc = []; try { loc = JSON.parse(localStorage.getItem(goneKey()) || "[]") || []; } catch (e) {}
+    const miss = loc.filter(x => !have.has(x)); if (miss.length && !S._healing) { S._healing = true; bellSyncGone(miss).finally(() => { S._healing = false; }); }
+  } catch (e) {}
 }
 function bellUpdate() {
   const b = $("#bellBtn"); if (!b) return;
@@ -3800,7 +3814,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     // (so reports, the online report and its "Call lab" button are never blank).
     let labRaw = {};
     const mergeLab = () => { const L = { ...labRaw }, p = S.profile || {}; if (!L.name) { const cb = !(S.got && S.got.lab) ? cachedBrand() : ""; if (cb) L.name = cb; else if (p.labName) L.name = p.labName; } else { try { localStorage.setItem(brandKey, S.user.uid + "|" + L.name); } catch (e) {} } if (!L.phone && p.mobile) L.phone = p.mobile; if (!L.email && p.email) L.email = p.email; S.lab = L; };
-    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); }, () => {}));
+    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); bellHeal(); }, () => {}));
     unsubs.push(db.collection(lp("cases")).orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
     unsubs.push(db.collection(lp("tests")).onSnapshot(s => {
       S.tests = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.category || "zz").localeCompare(b.category || "zz") || (a.name || "").localeCompare(b.name || ""));
