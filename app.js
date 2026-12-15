@@ -2465,7 +2465,7 @@ ${nameSvg}<path d="M190 ${ul}H652" stroke="${GOLD}" stroke-width="1.3"/>
 <polygon points="${pts.join(" ")}" fill="${GOLD}" stroke="#8f6f26" stroke-width="1.5"/><circle cx="421" cy="470" r="34" fill="${NAVY}" stroke="#fdfaf2" stroke-width="2"/><circle cx="421" cy="470" r="29" fill="none" stroke="${GOLD}" stroke-width="1"/>${logo(421, 470, 1.05, GOLD, GOLD, NAVY)}
 ${c.sig ? `<image href="${esc(c.sig)}" x="110" y="438" width="170" height="58" preserveAspectRatio="xMidYMax meet"/>` : ""}
 <path d="M110 498H280" stroke="#6b7685" stroke-width="1"/>
-<g transform="translate(240 462) rotate(-14)" opacity="0.82" fill="none" stroke="#1d3f8f">
+<g transform="translate(195 464) rotate(-14)" opacity="0.82" fill="none" stroke="#1d3f8f">
 <circle r="40" stroke-width="2.4"/><circle r="36.5" stroke-width="0.8"/><circle r="22" stroke-width="1.2"/>
 <defs><path id="stp" d="M-29.5 0A29.5 29.5 0 1 1 29.5 0A29.5 29.5 0 1 1 -29.5 0"/></defs>
 <text font-family="Arial,sans-serif" font-size="7.6" font-weight="bold" letter-spacing="1.6" fill="#1d3f8f" stroke="none"><textPath href="#stp" startOffset="0">PATHOSATHI ★ LAB SOFTWARE ★ </textPath></text>
