@@ -2465,6 +2465,13 @@ ${nameSvg}<path d="M190 ${ul}H652" stroke="${GOLD}" stroke-width="1.3"/>
 <polygon points="${pts.join(" ")}" fill="${GOLD}" stroke="#8f6f26" stroke-width="1.5"/><circle cx="421" cy="470" r="34" fill="${NAVY}" stroke="#fdfaf2" stroke-width="2"/><circle cx="421" cy="470" r="29" fill="none" stroke="${GOLD}" stroke-width="1"/>${logo(421, 470, 1.05, GOLD, GOLD, NAVY)}
 ${c.sig ? `<image href="${esc(c.sig)}" x="110" y="438" width="170" height="58" preserveAspectRatio="xMidYMax meet"/>` : ""}
 <path d="M110 498H280" stroke="#6b7685" stroke-width="1"/>
+<g transform="translate(240 462) rotate(-14)" opacity="0.82" fill="none" stroke="#1d3f8f">
+<circle r="40" stroke-width="2.4"/><circle r="36.5" stroke-width="0.8"/><circle r="22" stroke-width="1.2"/>
+<defs><path id="stp" d="M-29.5 0A29.5 29.5 0 1 1 29.5 0A29.5 29.5 0 1 1 -29.5 0"/></defs>
+<text font-family="Arial,sans-serif" font-size="7.6" font-weight="bold" letter-spacing="1.6" fill="#1d3f8f" stroke="none"><textPath href="#stp" startOffset="0">PATHOSATHI ★ LAB SOFTWARE ★ </textPath></text>
+<g transform="translate(0 -1) scale(0.55)"><path d="${shield}" fill="none" stroke-width="2.6"/><path d="M-7 1 L-2 7 L8 -6" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text y="17" text-anchor="middle" font-family="Arial,sans-serif" font-size="5.6" font-weight="bold" letter-spacing="1" fill="#1d3f8f" stroke="none">VERIFIED</text>
+</g>
 ${T(195, 513, 11.5, NAVY, "Authorised signatory", 'font-weight="bold"')}${c.signer ? T(195, 527, 11, "#4a5568", c.signer) : ""}${T(195, c.signer ? 541 : 527, 10.5, "#6b7685", "PathoSathi")}
 <path d="M600 498H730" stroke="#6b7685" stroke-width="1"/>
 ${T(665, 489, 14, NAVY, c.no, 'font-weight="bold"')}${T(665, 513, 11.5, "#4a5568", "Certificate no.")}${T(665, 527, 10.5, "#6b7685", "Issued " + c.date)}
