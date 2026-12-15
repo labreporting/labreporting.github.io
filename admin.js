@@ -495,10 +495,16 @@ function openDeleteLab(id) {
   ok.onclick = async () => {
     ok.disabled = true; $("#dl_no").disabled = true; $("#dl_t").disabled = true; $("#dl_msg").style.color = ""; $("#dl_msg").textContent = "Deleting... please wait, do not close this page.";
     try {
-      const tk = await S.auth.currentUser.getIdToken(true);
-      const r = await fetch(PAY_WORKER + "/admin/delete-lab", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ uid: id }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok || !j.ok) { $("#dl_no").disabled = false; ok.disabled = false; $("#dl_t").disabled = false; $("#dl_msg").style.color = "var(--bad,#b91c1c)"; $("#dl_msg").textContent = j.error || (r.status === 404 ? "The Worker is still the old version. Paste the new Worker code in Cloudflare and press Deploy, then try again." : "Could not delete. Try again."); return; }
+      let j = {}, r, total = 0;
+      for (let step = 1; step <= 80; step++) {   // the Worker does a part each time and says done:false until finished
+        const tk = await S.auth.currentUser.getIdToken(true);
+        r = await fetch(PAY_WORKER + "/admin/delete-lab", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ uid: id }) });
+        j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) break;
+        total += j.removed || 0; if (j.done) break;
+        $("#dl_msg").textContent = "Deleting... " + total + " records removed so far. Please wait, do not close this page.";
+      }
+      if (!r.ok || !j.ok || !j.done) { $("#dl_no").disabled = false; ok.disabled = false; $("#dl_t").disabled = false; $("#dl_msg").style.color = "var(--bad,#b91c1c)"; $("#dl_msg").textContent = j.error || (r.status === 404 ? "The Worker is still the old version. Paste the new Worker code in Cloudflare and press Deploy, then try again." : "Could not finish. Press Delete lab again to continue."); return; }
       S.users = S.users.filter(x => x.id !== id); delete S.lic[id];
       closeModal(); toast("Lab deleted for ever"); if (location.hash === "#labs" || location.hash === "#dashboard") render();
     } catch (e) { $("#dl_no").disabled = false; ok.disabled = false; $("#dl_t").disabled = false; $("#dl_msg").style.color = "var(--bad,#b91c1c)"; $("#dl_msg").textContent = "Could not reach the Worker. Check the internet, and make sure the new Worker code is deployed in Cloudflare."; }
