@@ -172,7 +172,7 @@ async function deleteLab(req, env) {
   let b; try { b = await req.json(); } catch (e) { return reply(req, { ok: false, error: "Bad request" }, 400); }
   const uid = String(b.uid || "");
   if (!/^[A-Za-z0-9]{10,40}$/.test(uid)) return reply(req, { ok: false, error: "Bad lab id" }, 400);
-  let used = 3; const LIMIT = 42, left = () => used < LIMIT;   // 1 key fetch + 1 token + lookup below, then the budget
+  let used = 3; const LIMIT = 30, left = () => used < LIMIT;   // 1 key fetch + 1 token + lookup below, then the budget
   const tok = await accessToken(sa, "https://www.googleapis.com/auth/cloud-platform");
   const H = { authorization: "Bearer " + tok, "content-type": "application/json" };
   const F = (url, o) => { used++; return fetch(url, o); };
@@ -230,7 +230,7 @@ export default {
     if (u.pathname === "/admin/delete-lab") {
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
       if (req.method !== "POST") return reply(req, { ok: false, error: "POST only" }, 405);
-      try { return await deleteLab(req, env); } catch (e) { console.log("deleteLab error", e && e.message); return reply(req, { ok: false, error: "Server error while deleting (" + String(e && e.message).slice(0, 60) + "). Press Delete again to finish." }, 500); }
+      try { return await deleteLab(req, env); } catch (e) { console.log("deleteLab error", e && e.message); return reply(req, { ok: false, error: "Server error [v2] while deleting (" + String(e && e.message).slice(0, 60) + "). Press Delete again to finish." }, 500); }
     }
     if (u.pathname === "/admin/fix-login") {
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
