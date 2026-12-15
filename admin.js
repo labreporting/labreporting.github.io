@@ -110,6 +110,7 @@ function stateOf(l) {
 }
 const ST = { trial: ["pending", "Free demo"], trialEnded: ["due", "Demo ended"], active: ["completed", "Active"], expiring: ["pending", "Expiring soon"], expired: ["due", "Expired"], paused: ["due", "Paused"], none: ["pending", "Not activated"] };
 const pill = st => `<span class="pill ${ST[st][0]}">${ST[st][1]}</span>`;
+const demoDue = l => { const st = stateOf(l); return st === "trialEnded" || (st === "trial" && tsMs(l.lic.validUntil) - Date.now() <= 2 * DAY); };
 const daysLeft = l => l.lic ? Math.ceil((tsMs(l.lic.validUntil) - Date.now()) / DAY) : null;
 function codeMessage(c) {
   return `Namaste! Aapka ${appName()} activation code: ${c.id} (${planLabel(c.days)})\n\n1. Website kholiye: ${labUrl()}\n2. "Create an account" se apni lab ka account banaiye\n3. "Plan & Activation" mein yeh code daaliye`;
@@ -117,6 +118,11 @@ function codeMessage(c) {
 function remindMessage(l) {
   const end = l.lic ? fmtD(tsMs(l.lic.validUntil)) : "";
   const sup = S.app.supportPhone ? ` Sampark: ${S.app.supportPhone}` : "";
+  const st0 = stateOf(l), dl0 = daysLeft(l);
+  if (st0 === "trial" || st0 === "trialEnded") {
+    const when = st0 === "trialEnded" ? "khatam ho gaya hai" : new Date(tsMs(l.lic.validUntil)).toDateString() === new Date().toDateString() ? "aaj khatam ho raha hai" : "kal khatam ho jayega";
+    return `Namaste ${l.ownerName || ""}, ${l.labName || "aapki lab"} ka ${appName()} free demo ${when}. Software ko bina ruke chalate rehne ke liye kripya apna plan le lijiye: ${labUrl()} (login karke "Plan & Activation" kholiye). Aapka sara data surakshit hai.${sup}`;
+  }
   return stateOf(l) === "none"
     ? `Namaste ${l.ownerName || ""}, aapne ${appName()} par ${l.labName || "apni lab"} ka account banaya hai. Software chalu karne ke liye activation code lijiye.${sup}`
     : `Namaste ${l.ownerName || ""}, ${l.labName || "aapki lab"} ka ${appName()} plan ${end} ko ${stateOf(l) === "expired" ? "khatam ho gaya hai" : "khatam ho raha hai"}. Renew karne ke liye naya activation code lijiye.${sup}`;
@@ -223,7 +229,7 @@ views.dashboard = {
     const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
     const SL = salesList(); const revTotal = SL.reduce((a, s) => a + s.amt, 0);
     const revMonth = SL.filter(s => s.at >= monthStart).reduce((a, s) => a + s.amt, 0);
-    const expiring = L.filter(l => ["expiring", "expired"].includes(stateOf(l))).sort((a, b) => tsMs(a.lic.validUntil) - tsMs(b.lic.validUntil)).slice(0, 8);
+    const expiring = L.filter(l => ["expiring", "expired"].includes(stateOf(l)) || demoDue(l)).sort((a, b) => tsMs(a.lic.validUntil) - tsMs(b.lic.validUntil)).slice(0, 8);
     const recentLabs = L.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).slice(0, 6);
     const recentAct = used.slice().sort((a, b) => tsMs(b.usedAt) - tsMs(a.usedAt)).slice(0, 6);
     const months = []; for (let i = 5; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const a = d.getTime(), b = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime(); const l = SL.filter(s => s.at >= a && s.at < b); months.push({ lab: d.toLocaleDateString("en-IN", { month: "short" }), amt: l.reduce((x, s) => x + s.amt, 0), n: l.length, cur: i === 0 }); }
@@ -331,6 +337,8 @@ views.labs = {
     const all = labsList().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
     const list = all.filter(l => { const st = stateOf(l); return (Q.f === "all" || (Q.f === "active" ? ["active", "expiring"].includes(st) : st === Q.f)) && (!q || [l.labName, l.ownerName, l.mobile, l.email].join(" ").toLowerCase().includes(q)); });
     return `<div class="top"><div><h1>Labs / Customers</h1><div class="sub">${all.length} labs have signed up</div></div><button class="btn ghost" id="csv" type="button">Download CSV</button></div>
+      ${(() => { const due = all.filter(demoDue).sort((a, b) => tsMs(a.lic.validUntil) - tsMs(b.lic.validUntil)); if (!due.length) return ""; return `<section class="card" style="margin-bottom:16px;border-left:4px solid var(--warn,#d97706)"><h2 style="margin:0 0 4px">Free demo ending or ended (${due.length})</h2><p class="small muted" style="margin:0 0 10px">One tap opens WhatsApp with the message ready. Just press Send there.</p>
+        <div class="tbl-wrap"><table><tbody>${due.map(l => `<tr><td><b>${esc(l.labName || l.email || "—")}</b><div class="small muted">${esc(l.ownerName || "")} ${l.mobile ? "· " + esc(l.mobile) : ""}</div></td><td>${pill(stateOf(l))}<div class="small muted">${stateOf(l) === "trial" ? "ends " : "ended "}${esc(fmtD(tsMs(l.lic.validUntil)))}</div></td><td style="text-align:right">${l.mobile ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(waLink(l.mobile, remindMessage(l)))}">Send on WhatsApp</a>` : `<span class="small muted">No mobile number</span>`}</td></tr>`).join("")}</tbody></table></div></section>`; })()}
       <section class="card">
         <div class="actions" style="margin-bottom:12px">
           <input id="lq" class="search" type="search" placeholder="Search lab, owner, mobile, email…" value="${esc(Q.q)}" aria-label="Search labs">
