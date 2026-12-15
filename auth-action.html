@@ -88,6 +88,8 @@ ul.rules li:before{content:"○";position:absolute;left:2px;color:#9bb0b5}ul.rul
     auth.applyActionCode(code).then(function () { done("ok", "Email verified", "Thank you. Your email address is confirmed.", "./", "Continue to PathoSathi"); }).catch(expired);
   } else if (mode === "recoverEmail") {
     auth.checkActionCode(code).then(function (info) { return auth.applyActionCode(code).then(function () { done("ok", "Email restored", "Your account email has been changed back to " + (info.data.email || "the old address") + ". If you did not ask for the change, please reset your password.", "./", "Go to login"); }); }).catch(expired);
+  } else if (mode === "verifyAndChangeEmail") {
+    auth.applyActionCode(code).then(function () { done("ok", "Email changed", "Your login email is updated. Please log in with your new email and the same password.", "./", "Continue to PathoSathi"); }).catch(expired);
   } else { done("bad", "Invalid link", "This link type is not supported.", "./", "Go to PathoSathi"); }
 })();
 </script></body></html>

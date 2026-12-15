@@ -106,10 +106,16 @@ service cloud.firestore {
     }
 
     // Lab profile filled at sign-up.
+    // The "email" saved here is what an online payment is matched to, so a lab can only store its OWN login email
+    // (never another lab's). Changing it is allowed only to the email the person is logged in with.
     match /users/{uid} {
-      allow read, update: if signedIn() && request.auth.uid == uid;
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow update: if signedIn() && request.auth.uid == uid
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email'])
+            || (request.auth.token.email != null && request.resource.data.email.lower() == request.auth.token.email.lower()));
       // The software owner can close new sign-ups from the admin panel (Website Control).
       allow create: if signedIn() && request.auth.uid == uid
+        && (request.auth.token.email == null || request.resource.data.get('email', request.auth.token.email).lower() == request.auth.token.email.lower())
         && (!exists(/databases/$(database)/documents/app/settings)
             || get(/databases/$(database)/documents/app/settings).data.get('signupOn', true) != false);
     }
@@ -165,7 +171,9 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.status == 'open'
-        && request.resource.data.message.size() < 3000;
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'labName', 'mobile', 'subject', 'message', 'status', 'createdAt', 'kind', 'newEmail'])
+        && request.resource.data.message is string && request.resource.data.message.size() < 3000
+        && (!('subject' in request.resource.data) || request.resource.data.subject.size() < 200);
     }
 
     // Activation codes. Only admin can make or list them; a lab owner can check one code

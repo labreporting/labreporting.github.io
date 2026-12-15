@@ -51,6 +51,51 @@ function setAvatar() {
   const src = (S.profile && S.profile.ownerName) || (S.lab && S.lab.name) || (S.profile && S.profile.labName) || (S.user && S.user.email) || "L";
   const ch = Array.from(String(src).trim())[0] || "L"; el.textContent = ch.toUpperCase();
 }
+// A lab changes its own login email: it must type its password again, then a confirmation link goes to the NEW address. The old email keeps working until that link is opened.
+function openChangeEmail() {
+  if (!S.user || S.isStaff || S.isAdmin) return;
+  const m = $("#modal");
+  m.innerHTML = `<div class="mback"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="ceT" style="max-width:420px;text-align:left"><h3 id="ceT" style="margin:0 0 4px">Change login email</h3>
+    <p class="small muted" style="margin:0 0 12px">We will send a confirmation link to your new email. Your current email works until you open that link.</p>
+    <div class="form" style="display:grid;gap:10px"><label for="ce_new">New email<input id="ce_new" type="email" autocomplete="email" placeholder="name@example.com"></label>
+    <label for="ce_pw">Your current password<input id="ce_pw" type="password" autocomplete="current-password"></label></div>
+    <p class="small" id="ce_msg" role="alert" style="margin:10px 0 0;min-height:18px"></p>
+    <div class="pact" style="margin-top:10px"><button class="btn ghost" id="ce_x" type="button">Close</button><button class="btn" id="ce_go" type="button">Send confirmation link</button></div></div></div>`;
+  const close = () => { document.removeEventListener("keydown", key, true); m.innerHTML = ""; };
+  const key = e => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+  document.addEventListener("keydown", key, true);
+  m.onclick = e => { if (e.target.classList.contains("mback")) close(); };
+  const say = (t, bad) => { const el = $("#ce_msg"); el.textContent = t; el.style.color = bad ? "var(--danger,#c0392b)" : "var(--ok,#1a7f4b)"; };
+  $("#ce_x").onclick = close; $("#ce_new").focus();
+  $("#ce_go").onclick = async () => {
+    const ne = $("#ce_new").value.trim().toLowerCase(), pw = $("#ce_pw").value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(ne)) return say("Enter a valid new email.", true);
+    if (ne === String(S.user.email || "").toLowerCase()) return say("This is already your login email.", true);
+    if (!pw) return say("Enter your current password.", true);
+    const b = $("#ce_go"); b.disabled = true; say("Please wait…");
+    try {
+      await S.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(S.user.email, pw));
+      await S.user.verifyBeforeUpdateEmail(ne);
+      say("Link sent to " + ne + ". Open it (check Spam too) to finish. Until then, log in with your old email.");
+      $("#ce_pw").value = ""; b.textContent = "Sent"; 
+    } catch (e) {
+      b.disabled = false; const c = (e && e.code) || "";
+      say(/wrong-password|invalid-credential|invalid-login/.test(c) ? "Your password is wrong." : c === "auth/email-already-in-use" ? "This email is already used by another account." : c === "auth/too-many-requests" ? "Too many tries. Wait a few minutes and try again." : c === "auth/invalid-email" ? "Enter a valid new email." : "Could not send the link (" + (c || "error") + "). Check your internet and try again.", true);
+    }
+  };
+}
+// After the lab logs in with its NEW email (link confirmed), copy it into the lab's own records so payments and User ID login keep working.
+async function emailSync() {
+  try {
+    if (!S.user || S.isStaff || S.isAdmin || !S.profile || !S.profile.email || S._emSync) return;
+    const ne = String(S.user.email || "").toLowerCase(); if (!ne || String(S.profile.email).toLowerCase() === ne) return;
+    S._emSync = true;
+    await S.db.doc("users/" + S.user.uid).set({ email: ne }, { merge: true });
+    const id = S.profile.loginId;
+    if (id) { const r = S.db.doc("usernames/" + id), d = await r.get(); if (d.exists && d.data().uid === S.user.uid && String(d.data().email).toLowerCase() !== ne) { await r.delete(); await r.set({ uid: S.user.uid, email: ne }); } }
+    toast("Your login email is now " + ne);
+  } catch (e) { S._emSync = false; console.warn("emailSync", e); }
+}
 function openAccountBox() {
   if (!S.user || S.isStaff || S.isAdmin) return;
   const m = $("#modal");
@@ -58,7 +103,7 @@ function openAccountBox() {
     <p class="small muted" style="margin:0 0 12px">Your own contact details. Support and payment matching use these. They are not printed on reports.</p>
     <div class="form" style="display:grid;gap:10px"><label for="ac_owner">Owner name<input id="ac_owner" maxlength="60" autocomplete="name"></label>
     <label for="ac_mob">Mobile (10 digits)<input id="ac_mob" type="tel" inputmode="numeric" pattern="[0-9]{10}" required></label></div>
-    <p class="small muted" style="margin:10px 0 0">Login email: <b id="ac_em"></b><br>It cannot be changed here. Contact support if it is wrong.</p>
+    <p class="small" style="margin:10px 0 0">Login email: <b id="ac_em"></b> <button class="btn ghost sm" id="ac_chem" type="button" style="margin-left:6px">Change email</button></p>
     <div class="pact" style="margin-top:14px"><button class="btn ghost" id="ac_x" type="button">Cancel</button><button class="btn" id="ac_save" type="button">Save</button></div></div></div>`;
   $("#ac_owner").value = S.profile.ownerName || ""; $("#ac_mob").value = S.profile.mobile || ""; $("#ac_em").textContent = S.user.email || "";
   const close = () => { document.removeEventListener("keydown", key, true); m.innerHTML = ""; };
@@ -66,6 +111,7 @@ function openAccountBox() {
   document.addEventListener("keydown", key, true);
   m.onclick = e => { if (e.target.classList.contains("mback")) close(); };
   $("#ac_x").onclick = close; $("#ac_owner").focus();
+  $("#ac_chem").onclick = () => { close(); openChangeEmail(); };
   $("#ac_save").onclick = async () => {
     const owner = $("#ac_owner").value.trim().slice(0, 60), mob = $("#ac_mob").value.replace(/\D/g, "");
     if (mob.length !== 10) { toast("Mobile number must be exactly 10 digits.", "err"); $("#ac_mob").focus(); return; }
@@ -371,10 +417,15 @@ const bellGone = () => { let a = []; try { a = JSON.parse(localStorage.getItem(g
 // Reminder made by the app itself (no admin action needed): shown to a lab on the free demo on the last day before it ends, and on the day it ends.
 function demoReminder() {
   try {
-    if (S.isAdmin || S.isStaff || !S.license || !isTrial() || S.licState !== "active") return null;
+    if (S.isAdmin || S.isStaff || !S.license || S.licState !== "active") return null;
     const end = tsMs(S.license.validUntil); if (!end || end <= nowMs()) return null;
     const d0 = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
     const diff = Math.round((d0(end) - d0(nowMs())) / DAY), when = fmtDate(new Date(end).toISOString());
+    if (!isTrial()) {   // paid plan: reminder for the last 3 days (id carries the end date, so a renewed plan gets fresh reminders)
+      if (diff < 0 || diff > 3) return null;
+      const ymd = new Date(end).toISOString().slice(0, 10), left = diff === 0 ? "today" : diff === 1 ? "tomorrow" : "in " + diff + " days";
+      return { id: "sys-plan-" + ymd + "-d" + diff, title: "⏰ Your plan ends " + left, message: `Your PathoSathi plan ends ${left} (${when}). Renew now so your lab keeps working without a break. The days you buy are added to your current plan, so nothing is lost.`, go: "#activate", createdAt: new Date().toISOString() };
+    }
     if (diff === 1) return { id: "sys-demo-tomorrow", title: "⏰ Your free demo ends tomorrow", message: `Your free demo ends tomorrow (${when}). Please choose a plan now so your lab keeps working without a break. Your data is safe.`, go: "#activate", createdAt: new Date().toISOString() };
     if (diff === 0) return { id: "sys-demo-today", title: "⏰ Your free demo ends today", message: `Your free demo ends today (${when}). Please choose a plan now so your lab can keep adding patients and reports. Your data is safe.`, go: "#activate", createdAt: new Date().toISOString() };
   } catch (e) {}
@@ -410,7 +461,7 @@ function bellUpdate() {
 // Each notification stays until the lab owner presses "Mark read" (it is then removed from that login on every device).
 function bellRender() {
   const p = $("#bellPanel"), L = bellList();
-  p.innerHTML = `<div class="bh"><span>Notifications</span>${L.length > 1 ? `<button class="btn ghost sm" type="button" id="bellAll">Mark all read</button>` : ""}<button class="btn ghost sm" type="button" id="bellX" aria-label="Close">✕</button></div>` + (L.length ? L.map(x => `<div class="bi new">${x.title ? `<b>${esc(x.title)}</b>` : ""}<p>${esc(x.message || "")}</p><small>${esc(fmtDate(new Date(tsMs(x.createdAt) || Date.now()).toISOString()))}</small><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">${x.go ? `<a class="btn sm" href="${esc(x.go)}">Choose a plan</a>` : ""}<button class="btn ${x.go ? "ghost " : ""}sm" type="button" data-nr="${esc(x.id)}">Mark read</button></div></div>`).join("") : `<div class="bi" style="color:var(--muted)">No new notifications.</div>`);
+  p.innerHTML = `<div class="bh"><span>Notifications</span>${L.length > 1 ? `<button class="btn ghost sm" type="button" id="bellAll">Mark all read</button>` : ""}<button class="btn ghost sm" type="button" id="bellX" aria-label="Close">✕</button></div>` + (L.length ? L.map(x => `<div class="bi new">${x.title ? `<b>${esc(x.title)}</b>` : ""}<p>${esc(x.message || "")}</p><small>${esc(fmtDate(new Date(tsMs(x.createdAt) || Date.now()).toISOString()))}</small><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">${x.go ? `<a class="btn sm" href="${esc(x.go)}">${/^sys-plan/.test(x.id) ? "Renew plan" : "Choose a plan"}</a>` : ""}<button class="btn ${x.go ? "ghost " : ""}sm" type="button" data-nr="${esc(x.id)}">Mark read</button></div></div>`).join("") : `<div class="bi" style="color:var(--muted)">No new notifications.</div>`);
   $("#bellX").onclick = () => { p.hidden = true; };
   p.querySelectorAll("a[href^='#']").forEach(a => { a.addEventListener("click", () => { p.hidden = true; }); });
   p.querySelectorAll("[data-nr]").forEach(b => { b.onclick = e => { e.stopPropagation(); bellMarkGone([b.dataset.nr]); bellUpdate(); }; });
@@ -3430,7 +3481,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     // (so reports, the online report and its "Call lab" button are never blank).
     let labRaw = {};
     const mergeLab = () => { const L = { ...labRaw }, p = S.profile || {}; if (!L.name) { const cb = !(S.got && S.got.lab) ? cachedBrand() : ""; if (cb) L.name = cb; else if (p.labName) L.name = p.labName; } else { try { localStorage.setItem(brandKey, S.user.uid + "|" + L.name); } catch (e) {} } if (!L.phone && p.mobile) L.phone = p.mobile; if (!L.email && p.email) L.email = p.email; S.lab = L; };
-    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); bellHeal(); }, () => {}));
+    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); bellHeal(); emailSync(); }, () => {}));
     unsubs.push(db.collection(lp("cases")).orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
     unsubs.push(db.collection(lp("tests")).onSnapshot(s => {
       S.tests = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.category || "zz").localeCompare(b.category || "zz") || (a.name || "").localeCompare(b.name || ""));
