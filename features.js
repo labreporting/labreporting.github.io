@@ -5,6 +5,7 @@ window.FEATURES = [
   { k: "doctors", label: "Doctors", route: true },
   { k: "stock", label: "Stock / Kits", route: true },
   { k: "outsource", label: "Outsource tests", route: true },
+  { k: "certificate", label: "PathoSathi certificate", route: true },
   { k: "expenses", label: "Expenses", route: true },
   { k: "summary", label: "Summary & reports", route: true },
   { k: "closing", label: "Daily Closing", route: true },

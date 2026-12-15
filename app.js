@@ -381,7 +381,7 @@ function render() {
   { const M = S.app.maintenance; if (M && M.on && S.user && !S.isAdmin && S.status !== "login") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto;max-width:480px;text-align:center"><h1>🛠 Under maintenance</h1><p class="muted" style="white-space:pre-line">${esc(M.msg || "We are making the software better. Please try again in a little while.")}</p><div class="actions" style="justify-content:center"><button class="btn ghost" id="mt_re" type="button">Check again</button></div></div>`; $("#mt_re").onclick = () => location.reload(); renderBanner(); return; } }
   (window.FEATURES || []).filter(f => f.route).forEach(f => { const a = document.querySelector(`#nav [data-r="${f.k}"]`); if (a) a.style.display = featOn(f.k) ? "" : "none"; });
   if (S.user && (window.FEATURES || []).some(f => f.route && f.k === r.name && !featOn(f.k)) && !S.isAdmin) { location.hash = "dashboard"; return; }
-  if (S.isStaff && ["activate", "settings", "staff", "summary", "expenses", "closing", "outsource"].includes(r.name)) { location.hash = "dashboard"; return; }
+  if (S.isStaff && ["activate", "settings", "staff", "summary", "expenses", "closing", "outsource", "certificate"].includes(r.name)) { location.hash = "dashboard"; return; }
   const fn = views[r.name] || views.dashboard;
   const navKey = { case: "cases", view: "cases", test: "tests", package: "tests" }[r.name] || (views[r.name] ? r.name : "dashboard");
   $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.r === navKey));
@@ -2424,6 +2424,79 @@ views.outsource = {
   }
 };
 const FieldDelete = () => firebase.firestore.FieldValue.delete();
+
+/* ---------------- partner certificate ----------------
+   Every lab gets a certificate in its own name (Account > Certificate). The admin sets the signature image and name in Website Control
+   (app/settings: certSign, certName). The PDF is drawn here from an SVG, so nothing is stored per lab. The number comes from the lab's id, so it never changes. */
+const CERT_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function certData() {
+  const t0 = tsMs(S.profile && S.profile.createdAt) || tsMs(S.license && S.license.activatedAt) || nowMs(), d = new Date(t0);
+  let h = 5381; for (const ch of String(S.user ? S.user.uid : "x")) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  return { lab: String((S.lab && S.lab.name) || (S.profile && S.profile.labName) || "").trim(), date: d.getDate() + " " + CERT_MONTHS[d.getMonth()] + " " + d.getFullYear(), no: "PS-" + d.getFullYear() + "-" + h.toString(36).toUpperCase().padStart(6, "0").slice(-6), sig: (S.app && S.app.certSign) || "", signer: String((S.app && S.app.certName) || "").trim() };
+}
+function certSvg(c) {
+  const NAVY = "#14284b", GOLD = "#b8903a", shield = "M0 -17 L15 -11 V3 C15 12 8 18 0 21 C-8 18 -15 12 -15 3 V-11 Z";
+  const logo = (x, y, k, f, st, tk) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="${shield}" fill="${f}" stroke="${st}" stroke-width="2"/><path d="M-7 1 L-2 7 L8 -6" fill="none" stroke="${tk}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  const pts = []; for (let i = 0; i < 56; i++) { const a = Math.PI * i / 28 - Math.PI / 2, r = i % 2 ? 43 : 48; pts.push((421 + r * Math.cos(a)).toFixed(1) + "," + (470 + r * Math.sin(a)).toFixed(1)); }
+  const name = c.lab.toUpperCase(), len = name.length; let nameSvg, ul, bodyY;
+  if (len <= 34) { const fs = Math.min(40, 640 / (len * 0.62)); nameSvg = `<text x="421" y="338" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="${fs.toFixed(1)}" fill="${NAVY}">${esc(name)}</text>`; ul = 352; bodyY = 383; }
+  else { const mid = name.length / 2; let cut = name.lastIndexOf(" ", mid); if (cut < 8) cut = name.indexOf(" ", mid); if (cut < 0) cut = Math.floor(mid); const l1 = name.slice(0, cut).trim(), l2 = name.slice(cut).trim(), fs = Math.min(32, 640 / (Math.max(l1.length, l2.length) * 0.62));
+    nameSvg = `<text x="421" y="322" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="${fs.toFixed(1)}" fill="${NAVY}">${esc(l1)}</text><text x="421" y="${(322 + fs * 1.15).toFixed(0)}" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="${fs.toFixed(1)}" fill="${NAVY}">${esc(l2)}</text>`; ul = +(322 + fs * 1.15 + 12).toFixed(0); bodyY = ul + 28; }
+  const corner = (x, y, sx, sy) => `<g transform="translate(${x} ${y}) scale(${sx} ${sy})"><path d="M0 46 A46 46 0 0 0 46 0" fill="none" stroke="${GOLD}" stroke-width="2"/><path d="M0 32 A32 32 0 0 0 32 0" fill="none" stroke="${GOLD}" stroke-width="1"/><circle cx="6" cy="6" r="3.5" fill="${GOLD}"/></g>`;
+  const T = (x, y, sz, fill, txt, extra) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${sz}" fill="${fill}" ${extra || ""}>${esc(txt)}</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 842 595" width="842" height="595">
+<defs><pattern id="dm" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M4.5 0L9 4.5L4.5 9L0 4.5Z" fill="none" stroke="${GOLD}" stroke-width="0.8"/></pattern></defs>
+<rect width="842" height="595" fill="#fdfaf2"/><g transform="translate(421 300) scale(9)" opacity="0.05"><path d="${shield}" fill="${NAVY}"/></g>
+<rect x="12" y="12" width="818" height="571" fill="none" stroke="${NAVY}" stroke-width="5"/>
+<path fill-rule="evenodd" fill="url(#dm)" d="M22 22H820V573H22ZM38 38V557H804V38Z"/>
+<rect x="22" y="22" width="798" height="551" fill="none" stroke="${GOLD}" stroke-width="1.2"/><rect x="38" y="38" width="766" height="519" fill="none" stroke="${GOLD}" stroke-width="1.2"/><rect x="44" y="44" width="754" height="507" fill="none" stroke="${NAVY}" stroke-width="1"/>
+${corner(44, 44, 1, 1)}${corner(798, 44, -1, 1)}${corner(44, 551, 1, -1)}${corner(798, 551, -1, -1)}
+${logo(421, 92, 1.15, NAVY, GOLD, "#fdfaf2")}
+<text x="421" y="130" text-anchor="middle" font-family="Georgia,serif" font-size="17" letter-spacing="7" fill="${NAVY}" font-weight="bold">PATHOSATHI</text>
+${T(421, 147, 9.5, GOLD, "PATHOLOGY LAB SOFTWARE", 'letter-spacing="3.5"')}
+<text x="421" y="205" text-anchor="middle" font-family="Georgia,serif" font-size="50" letter-spacing="9" fill="${NAVY}">CERTIFICATE</text>
+<text x="421" y="233" text-anchor="middle" font-family="Georgia,serif" font-size="17" letter-spacing="8" fill="${GOLD}">OF ASSOCIATION</text>
+<path d="M270 252H398M444 252H572" stroke="${GOLD}" stroke-width="1.2"/><path d="M421 245L428 252L421 259L414 252Z" fill="${GOLD}"/>
+<text x="421" y="290" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="16" fill="#4a5568">This is to certify that</text>
+${nameSvg}<path d="M190 ${ul}H652" stroke="${GOLD}" stroke-width="1.3"/>
+<text x="421" y="${bodyY}" text-anchor="middle" font-family="Georgia,serif" font-size="15.5" fill="#3b4656">is a registered laboratory associated with PathoSathi and has been using the</text>
+<text x="421" y="${bodyY + 21}" text-anchor="middle" font-family="Georgia,serif" font-size="15.5" fill="#3b4656">software for reports, billing and records since <tspan font-weight="bold" fill="${NAVY}">${esc(c.date)}</tspan>.</text>
+<path d="M396 500L380 552L396 544L408 556L418 504Z" fill="#8f6f26"/><path d="M424 504L434 556L446 544L462 552L446 500Z" fill="#a47d2e"/>
+<polygon points="${pts.join(" ")}" fill="${GOLD}" stroke="#8f6f26" stroke-width="1.5"/><circle cx="421" cy="470" r="34" fill="${NAVY}" stroke="#fdfaf2" stroke-width="2"/><circle cx="421" cy="470" r="29" fill="none" stroke="${GOLD}" stroke-width="1"/>${logo(421, 470, 1.05, GOLD, GOLD, NAVY)}
+${c.sig ? `<image href="${esc(c.sig)}" x="110" y="438" width="170" height="58" preserveAspectRatio="xMidYMax meet"/>` : ""}
+<path d="M110 498H280" stroke="#6b7685" stroke-width="1"/>
+${T(195, 513, 11.5, NAVY, "Authorised signatory", 'font-weight="bold"')}${c.signer ? T(195, 527, 11, "#4a5568", c.signer) : ""}${T(195, c.signer ? 541 : 527, 10.5, "#6b7685", "PathoSathi")}
+<path d="M600 498H730" stroke="#6b7685" stroke-width="1"/>
+${T(665, 489, 14, NAVY, c.no, 'font-weight="bold"')}${T(665, 513, 11.5, "#4a5568", "Certificate no.")}${T(665, 527, 10.5, "#6b7685", "Issued " + c.date)}
+</svg>`;
+}
+function certCanvas(c, k) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(new Blob([certSvg(c)], { type: "image/svg+xml;charset=utf-8" })), im = new Image();
+    im.onload = () => { const cv = document.createElement("canvas"); cv.width = 842 * k; cv.height = 595 * k; const x = cv.getContext("2d"); x.fillStyle = "#fdfaf2"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); res(cv); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("render")); }; im.src = url;
+  });
+}
+views.certificate = {
+  html() {
+    const c = certData();
+    if (!c.lab) return `<div class="top"><div><h1>Certificate</h1></div></div><div class="card empty">First write your lab name in <a href="#settings">Lab Settings</a>. It is printed on the certificate.</div>`;
+    return `<div class="top"><div><h1>Your PathoSathi certificate</h1><div class="sub">Issued in the name of your lab. Print it and display it at your lab.</div></div>
+      <div class="actions"><button class="btn" id="ce_pdf" type="button">⬇ Download PDF</button><button class="btn ghost" id="ce_png" type="button">Download image</button></div></div>
+      <section class="card" style="padding:12px"><div id="ce_prev" style="max-width:900px;margin:0 auto;border:1px solid var(--line);box-shadow:var(--shadow-sm,none)">${certSvg(c).replace(/ width="842" height="595"/, ' style="width:100%;height:auto;display:block"')}</div>
+        <p class="small muted" style="text-align:center;margin:10px 0 0">Certificate no. <b>${esc(c.no)}</b> · With PathoSathi since ${esc(c.date)}</p></section>`;
+  },
+  bind() {
+    const c = certData(); if (!c.lab) return;
+    const nm = "PathoSathi_Certificate_" + c.lab.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
+    $("#ce_pdf").onclick = async () => {
+      if (!pdfReady()) return; const b = $("#ce_pdf"); b.disabled = true;
+      try { const cv = await certCanvas(c, 3), doc = mkDoc({ orientation: "landscape", unit: "mm", format: "a4" }); doc.addImage(cv.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, 297, 210); pdfOut(nm + ".pdf", doc); toast("Certificate downloaded"); }
+      catch (e) { toast("Could not make the certificate. Please try again.", "err"); } finally { b.disabled = false; }
+    };
+    $("#ce_png").onclick = async () => { try { const cv = await certCanvas(c, 3); cv.toBlob(bl => { saveFile(nm + ".png", bl); toast("Certificate downloaded"); }, "image/png"); } catch (e) { toast("Could not make the certificate. Please try again.", "err"); } };
+  }
+};
 
 /* ---------------- stock / kits ----------------
    items/{id}:    { name, testsPerKit, perTest, testIds[], minKits, addedTests, usedTests }

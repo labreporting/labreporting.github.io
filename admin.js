@@ -427,6 +427,11 @@ views.control = {
           <label for="c_ls">Text under the heading<textarea id="c_ls" rows="2" placeholder="Made for pathology and diagnostic labs...">${esc(A.loginSub || "")}</textarea></label></section>
         <section class="card form"><h2>Colour</h2>
           <div class="actions"><input type="color" id="c_col" value="${esc(A.themeColor || "#0b6e78")}" style="width:60px;height:40px;padding:2px"><span class="small muted">Main colour of buttons and highlights on the lab website.</span><button class="btn ghost sm" id="c_colr" type="button">Reset to default</button></div></section>
+        <section class="card form"><h2>Partner certificate</h2><p class="small muted" style="margin:-6px 0 4px">Every lab can download a certificate in its own name. Your signature and name are printed on it.</p>
+          <label for="c_cn">Signatory name (printed under "Authorised signatory")<input id="c_cn" value="${esc(A.certName || "")}" placeholder="Your full name"></label>
+          <div><div class="small muted" style="margin-bottom:4px">Signature image (PNG with a clear background is best)</div>
+            <div id="c_csBox" style="min-height:70px;border:1px dashed var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;background:#fff;padding:6px"></div>
+            <div class="actions" style="margin-top:8px"><input type="file" id="c_cs" accept="image/png,image/jpeg,image/webp"><button class="btn ghost sm" id="c_csx" type="button">Remove signature</button></div></div></section>
         <section class="card form"><h2>Sections of the website</h2><p class="small muted" style="margin:-6px 0 4px">Switch off what you do not want any lab to use. For one lab only, use <b>Labs → Features</b>.</p>
           <div class="featgrid">${window.FEATURES.map(f => sw("f_" + f.k, F[f.k] !== false, f.label)).join("")}</div></section>
         <div><button class="btn" id="c_save" type="button">Save changes</button></div>
@@ -435,10 +440,28 @@ views.control = {
   bind() {
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => S.dirty = true));
     let reset = false;
+    let certSign = S.app.certSign || "";
+    const showCs = () => { $("#c_csBox").innerHTML = certSign ? `<img src="${certSign}" alt="Signature" style="max-height:64px;max-width:100%">` : `<span class="small muted">No signature added</span>`; };
+    showCs();
+    $("#c_csx").onclick = () => { certSign = ""; $("#c_cs").value = ""; S.dirty = true; showCs(); };
+    $("#c_cs").onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) { toast("Choose a PNG or JPG image.", "err"); return; }
+      if (f.size > 8e6) { toast("This image is too big. Choose one under 8 MB.", "err"); return; }
+      const rd = new FileReader();
+      rd.onload = () => { const im = new Image(); im.onload = () => {
+        const k = Math.min(1, 480 / im.width, 180 / im.height), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+        const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const x = cv.getContext("2d"); x.drawImage(im, 0, 0, w, h);
+        let u = cv.toDataURL("image/png");
+        if (u.length > 200000) { x.globalCompositeOperation = "destination-over"; x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); u = cv.toDataURL("image/jpeg", 0.85); }
+        certSign = u; S.dirty = true; showCs(); toast("Signature added. Press Save changes.");
+      }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
+      rd.readAsDataURL(f);
+    };
     $("#c_colr").onclick = () => { reset = true; $("#c_col").value = "#0b6e78"; S.dirty = true; };
     $("#c_save").onclick = async () => {
       const features = {}; window.FEATURES.forEach(f => { features[f.k] = $("#f_" + f.k).checked; });
-      const d = { features, maintenance: { on: $("#c_mt").checked, msg: $("#c_mtm").value.trim() }, demoOn: $("#c_demo").checked, signupOn: $("#c_signup").checked, loginTitle: $("#c_lt").value.trim(), loginSub: $("#c_ls").value.trim(), themeColor: reset || $("#c_col").value === "#0b6e78" ? "" : $("#c_col").value };
+      const d = { certName: $("#c_cn").value.trim().slice(0, 80), certSign, features, maintenance: { on: $("#c_mt").checked, msg: $("#c_mtm").value.trim() }, demoOn: $("#c_demo").checked, signupOn: $("#c_signup").checked, loginTitle: $("#c_lt").value.trim(), loginSub: $("#c_ls").value.trim(), themeColor: reset || $("#c_col").value === "#0b6e78" ? "" : $("#c_col").value };
       if (d.gaId && !/^G-[A-Z0-9]{6,}$/.test(d.gaId)) { toast("Analytics ID should look like G-XXXXXXXXXX", "err"); return; }
       try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; successPop({ title: "Website updated ✓", msg: "The changes are live for all labs now." + (d.maintenance.on ? "\n\nMaintenance mode is ON: labs cannot work until you switch it off." : ""), actions: [{ label: "OK", primary: true }] }); render(); } catch (e) { toast(errMsg(e), "err"); }
     };

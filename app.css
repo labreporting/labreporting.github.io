@@ -49,7 +49,7 @@ h2{font-size:16px;margin:0 0 12px;text-wrap:balance}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .grid-reg{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
 .grid-reg .sticky-tests{position:sticky;top:84px}.grid-reg .sticky-tests .pick{max-height:calc(100vh - 330px);min-height:260px}
-body.staffmode [data-r="activate"],body.staffmode [data-r="settings"],body.staffmode [data-r="staff"],body.staffmode [data-r="summary"],body.staffmode [data-r="expenses"]{display:none}
+body.staffmode [data-r="activate"],body.staffmode [data-r="settings"],body.staffmode [data-r="staff"],body.staffmode [data-r="summary"],body.staffmode [data-r="expenses"],body.staffmode [data-r="certificate"]{display:none}
 .advbox{margin-top:16px;border:1px dashed var(--line);border-radius:12px;padding:12px}.advpub .advb{border-top:1px solid var(--line);padding:10px 0}.advpub .advb:first-of-type{border-top:0}.advpub p{margin:4px 0}.advpub p i{font-style:normal;font-weight:700;margin-right:4px}.advpub p.eat i{color:#167a3c}.advpub p.avoid i{color:#be1e1e}.advpub p.note{color:var(--muted);font-style:italic}
 .rvbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}.rvact{display:flex;flex-wrap:wrap;gap:8px}
 .banner.offbar{background:#fff1d6;color:#7a4a00;border-color:transparent}
