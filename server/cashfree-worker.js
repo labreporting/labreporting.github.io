@@ -159,9 +159,77 @@ async function fixLogin(req, env) {
   return reply(req, { ok: true, email: newEmail || me.email, passwordSet: !!newPass, synced });
 }
 
+
+// Admin only: delete one lab completely (all its data, its login, its public links). Payment records are kept for accounts.
+async function deleteLab(req, env) {
+  if (!env.SA_JSON) return reply(req, { ok: false, error: "Worker secret SA_JSON is not set" }, 500);
+  const sa = JSON.parse(env.SA_JSON);
+  const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  let who; try { who = await adminEmailFromToken(auth, sa.project_id); } catch (e) { return reply(req, { ok: false, error: "Please log in again to the admin panel." }, 401); }
+  if (who !== ADMIN_EMAIL) return reply(req, { ok: false, error: "Not allowed." }, 403);
+  let b; try { b = await req.json(); } catch (e) { return reply(req, { ok: false, error: "Bad request" }, 400); }
+  const uid = String(b.uid || "");
+  if (!/^[A-Za-z0-9]{10,40}$/.test(uid)) return reply(req, { ok: false, error: "Bad lab id" }, 400);
+  const itok = await accessToken(sa, "https://www.googleapis.com/auth/cloud-platform");
+  const idt = "https://identitytoolkit.googleapis.com/v1/projects/" + sa.project_id, IH = { authorization: "Bearer " + itok, "content-type": "application/json" };
+  const look = await fetch(idt + "/accounts:lookup", { method: "POST", headers: IH, body: JSON.stringify({ localId: [uid] }) }); let lj = {}; try { lj = await look.json(); } catch (e) {}
+  const me = look.ok && lj.users && lj.users[0];
+  if (me && String(me.email || "").toLowerCase() === ADMIN_EMAIL) return reply(req, { ok: false, error: "This is the admin account. It cannot be deleted." }, 400);
+  const ftok = await accessToken(sa), root = `projects/${sa.project_id}/databases/(default)/documents`, base = "https://firestore.googleapis.com/v1/" + root;
+  const FH = { authorization: "Bearer " + ftok, "content-type": "application/json" };
+  const names = [];
+  const walk = async parent => {   // parent: "" or "labs/UID" or "labs/UID/cases/ID" ...
+    const r = await fetch(base + (parent ? "/" + parent : "") + ":listCollectionIds", { method: "POST", headers: FH, body: JSON.stringify({ pageSize: 100 }) });
+    if (!r.ok) throw new Error("list " + r.status);
+    for (const c of (await r.json()).collectionIds || []) {
+      let tok = "";
+      do {
+        const u = base + (parent ? "/" + parent : "") + "/" + c + "?pageSize=300&showMissing=true" + (tok ? "&pageToken=" + encodeURIComponent(tok) : "");
+        const rr = await fetch(u, { headers: FH }); if (!rr.ok) throw new Error("docs " + rr.status);
+        const j = await rr.json(); tok = j.nextPageToken || "";
+        for (const d of j.documents || []) { await walk(d.name.slice(root.length + 1)); names.push(d.name); }
+      } while (tok);
+    }
+  };
+  await walk("labs/" + uid);
+  names.push(`${root}/labs/${uid}`);
+  const byField = async (coll, field) => {
+    for (let round = 0; round < 10; round++) {
+      const r = await fetch(base + ":runQuery", { method: "POST", headers: FH, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: coll }], where: { fieldFilter: { field: { fieldPath: field }, op: "EQUAL", value: { stringValue: uid } } }, limit: 300 } }) });
+      if (!r.ok) throw new Error("query " + coll + " " + r.status);
+      const docs = (await r.json()).filter(x => x.document).map(x => x.document.name); if (!docs.length) return;
+      docs.forEach(n => names.push(n)); await commitDeletes(docs);
+    }
+  };
+  const commitDeletes = async list => {
+    for (let i = 0; i < list.length; i += 400) {
+      const c = await fetch(base + ":commit", { method: "POST", headers: FH, body: JSON.stringify({ writes: list.slice(i, i + 400).map(n => ({ delete: n })) }) });
+      if (!c.ok) throw new Error("delete " + c.status);
+    }
+  };
+  const lab = names.length;
+  await commitDeletes(names.splice(0, names.length));
+  const extra0 = names.length;
+  await byField("reports", "owner"); await byField("portal", "owner"); await byField("usernames", "uid"); await byField("staffLinks", "ownerUid");
+  await byField("notifications", "to"); await byField("support", "uid");
+  await commitDeletes([`${root}/users/${uid}`, `${root}/licenses/${uid}`]);
+  let authDeleted = false;
+  if (me) {
+    const d = await fetch(idt + "/accounts:delete", { method: "POST", headers: IH, body: JSON.stringify({ localId: uid }) });
+    if (!d.ok) { let j = {}; try { j = await d.json(); } catch (e) {} const m = String((j.error && j.error.message) || ""); return reply(req, { ok: false, partial: true, error: "Lab data is deleted, but the login could not be removed: " + (m || d.status) + (/PERMISSION|403/i.test(m + d.status) ? ". Give the service account the role Firebase Authentication Admin." : "") }, 502); }
+    authDeleted = true;
+  }
+  return reply(req, { ok: true, authDeleted, labDocs: lab, other: names.length - extra0 });
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname === "/admin/delete-lab") {
+      if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
+      if (req.method !== "POST") return reply(req, { ok: false, error: "POST only" }, 405);
+      try { return await deleteLab(req, env); } catch (e) { console.log("deleteLab error", e && e.message); return reply(req, { ok: false, error: "Server error while deleting (" + String(e && e.message).slice(0, 60) + "). Press Delete again to finish." }, 500); }
+    }
     if (u.pathname === "/admin/fix-login") {
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
       if (req.method !== "POST") return reply(req, { ok: false, error: "POST only" }, 405);

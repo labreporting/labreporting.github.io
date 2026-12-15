@@ -357,6 +357,7 @@ views.labs = {
             <button class="btn ghost sm" data-ext="${esc(l.id)}" data-days="365">+1Y</button>
             <button class="btn ghost sm" data-adj="${esc(l.id)}">± Days</button>
             <button class="btn ghost sm" data-fx="${esc(l.id)}">Fix login</button>
+            <button class="btn danger sm" data-del="${esc(l.id)}">Delete</button>
             <button class="btn ghost sm" data-set="${esc(l.id)}">Set date</button>
             <button class="btn ghost sm" data-nt="${esc(l.id)}">Notify</button>
             ${l.lic ? `<button class="btn ghost sm" data-ft="${esc(l.id)}">Features</button>` : ""}
@@ -388,6 +389,7 @@ views.labs = {
       $("#adjYes").onclick = async () => { const d = parseInt($("#adjd").value, 10); if (!Number.isFinite(d) || !d) { toast("Type the number of days, like 30 or -30.", "err"); return; } const nu = cur + d * DAY; closeModal(); if (nu < Date.now() && !(await confirmBox("This will end the plan today or earlier, so the lab stops working at once. Continue?", "Continue"))) return; setUntil(id, nu, "Plan now valid till"); };
     });
     $$("[data-fx]").forEach(b => b.onclick = () => openFixLogin(b.dataset.fx));
+    $$("[data-del]").forEach(b => b.onclick = () => openDeleteLab(b.dataset.del));
     $$("[data-set]").forEach(b => b.onclick = () => {
       const id = b.dataset.set, l = S.lic[id];
       modal(`<h2>Set plan end date</h2><label for="sd">Plan valid till<input id="sd" type="date" value="${ymdIn(l ? tsMs(l.validUntil) : Date.now() + 365 * DAY)}"></label><div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="sdNo">Cancel</button><button class="btn" id="sdYes">Save</button></div>`);
@@ -478,6 +480,30 @@ views.control = {
 
 /* ---------------- support inbox ---------------- */
 S.supQ = S.supQ || { f: "open" };
+
+// Delete a lab for good: its data, login, public report links. Done by the Cloudflare Worker (only for the admin).
+function openDeleteLab(id) {
+  const u = S.users.find(x => x.id === id) || {}, l = S.lic[id] || {}, nm = u.labName || u.email || l.email || "this lab";
+  modal(`<h2 style="color:var(--bad,#b91c1c)">Delete lab for ever</h2>
+    <p style="margin:0 0 6px"><b>${esc(nm)}</b><br><span class="small muted">${esc(u.email || l.email || "")} ${u.mobile ? "· " + esc(u.mobile) : ""}</span></p>
+    <p class="small" style="margin:0 0 8px">This removes the lab's login, patients, reports, tests, expenses, staff, settings, plan and all its online report (QR) links. <b>It cannot be undone.</b> Payment records are kept for your accounts.</p>
+    <label for="dl_t">Type <b>DELETE</b> to confirm<input id="dl_t" autocomplete="off" placeholder="DELETE"></label>
+    <p class="small" id="dl_msg" style="margin:8px 0 0"></p>
+    <div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" id="dl_no" type="button">Cancel</button><button class="btn danger" id="dl_ok" type="button" disabled>Delete lab</button></div>`);
+  $("#dl_no").onclick = closeModal;
+  const ok = $("#dl_ok"); $("#dl_t").oninput = e => { ok.disabled = e.target.value.trim() !== "DELETE"; };
+  ok.onclick = async () => {
+    ok.disabled = true; $("#dl_no").disabled = true; $("#dl_t").disabled = true; $("#dl_msg").style.color = ""; $("#dl_msg").textContent = "Deleting... please wait, do not close this page.";
+    try {
+      const tk = await S.auth.currentUser.getIdToken(true);
+      const r = await fetch(PAY_WORKER + "/admin/delete-lab", { method: "POST", headers: { authorization: "Bearer " + tk, "content-type": "application/json" }, body: JSON.stringify({ uid: id }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) { $("#dl_no").disabled = false; ok.disabled = false; $("#dl_t").disabled = false; $("#dl_msg").style.color = "var(--bad,#b91c1c)"; $("#dl_msg").textContent = j.error || (r.status === 404 ? "The Worker is still the old version. Paste the new Worker code in Cloudflare and press Deploy, then try again." : "Could not delete. Try again."); return; }
+      S.users = S.users.filter(x => x.id !== id); delete S.lic[id];
+      closeModal(); toast("Lab deleted for ever"); if (location.hash === "#labs" || location.hash === "#dashboard") render();
+    } catch (e) { $("#dl_no").disabled = false; ok.disabled = false; $("#dl_t").disabled = false; $("#dl_msg").style.color = "var(--bad,#b91c1c)"; $("#dl_msg").textContent = "Could not reach the Worker. Check the internet, and make sure the new Worker code is deployed in Cloudflare."; }
+  };
+}
 // Fix login: change a lab's login email and/or set a temporary password (done by the Cloudflare Worker, only for the admin).
 function openFixLogin(id, preEmail) {
   const u = S.users.find(x => x.id === id) || {};
