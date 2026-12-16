@@ -117,8 +117,20 @@ function codeMessage(c) {
 }
 const paidNew = l => stateOf(l) === "active" && l.lic && !l.lic.trial && tsMs(l.lic.activatedAt) && Date.now() - tsMs(l.lic.activatedAt) <= 7 * DAY;
 function congratsMessage(l) {
-  const sup = S.app.supportPhone ? ` Sampark: ${S.app.supportPhone}` : "", end = tsMs(l.lic.validUntil), days = +l.lic.days || 0;
-  return `Badhai ho ${l.ownerName || ""}! ${l.labName || "Aapki lab"} ne ${appName()} ka ${days ? days + " din ka " : ""}plan le liya hai. Aapka plan ${fmtD(end)} tak chalu hai. ${appName()} chunne ke liye bahut dhanyawad. Ab aap bina ruke patients register kijiye aur reports banaiye. Koi bhi sawal ho to humse zaroor poochhiye.${sup}`;
+  const end = tsMs(l.lic.validUntil), days = +l.lic.days || 0, ph = S.app.supportPhone;
+  return `🎉 *Badhai ho ${l.ownerName || ""}!* 🎉
+
+🏥 *${l.labName || "Aapki lab"}* ab officially ${appName()} family ka hissa hai.
+
+✅ Plan: ${days ? days + " din" : "Active"}
+📅 Valid till: ${fmtD(end)}
+
+🙏 ${appName()} chunne ke liye bahut dhanyawad.
+🚀 Ab bina ruke patients register kijiye, reports banaiye aur apni lab ko aage badhaiye.
+${ph ? `\n📞 Koi bhi madad chahiye to is number par message kijiye: ${ph}\n` : ""}
+👉 ${labUrl()}congrats.html
+
+_Team ${appName()}_`;
 }
 function remindMessage(l) {
   const end = l.lic ? fmtD(tsMs(l.lic.validUntil)) : "";
@@ -126,11 +138,26 @@ function remindMessage(l) {
   const st0 = stateOf(l), dl0 = daysLeft(l);
   if (st0 === "trial" || st0 === "trialEnded") {
     const when = st0 === "trialEnded" ? "khatam ho gaya hai" : new Date(tsMs(l.lic.validUntil)).toDateString() === new Date().toDateString() ? "aaj khatam ho raha hai" : "kal khatam ho jayega";
-    return `Namaste ${l.ownerName || ""}, ${l.labName || "aapki lab"} ka ${appName()} free demo ${when}. Software ko bina ruke chalate rehne ke liye kripya apna plan le lijiye: ${labUrl()} (login karke "Plan & Activation" kholiye). Aapka sara data surakshit hai.${sup}`;
+    const ph = S.app.supportPhone;
+    return `⏰ *Namaste ${l.ownerName || ""}!*
+
+🏥 *${l.labName || "Aapki lab"}* ka ${appName()} free demo ${when}.
+
+Software ko bina ruke chalate rehne ke liye aaj hi apna plan le lijiye 👇
+1️⃣ ${labUrl().replace(/^https?:\/\//, "").replace(/\/$/, "")} par login kijiye
+2️⃣ *Plan & Activation* kholiye
+3️⃣ Apna plan chuniye aur payment kijiye 💳
+
+🔒 Aapka sara data surakshit hai.
+${ph ? `📞 Madad ke liye: ${ph}\n` : ""}
+👉 ${labUrl()}plan.html
+
+_Team ${appName()}_`;
   }
+  const ph0 = S.app.supportPhone, tail = `${ph0 ? `\n📞 Madad ke liye: ${ph0}\n` : ""}\n_Team ${appName()}_`;
   return stateOf(l) === "none"
-    ? `Namaste ${l.ownerName || ""}, aapne ${appName()} par ${l.labName || "apni lab"} ka account banaya hai. Software chalu karne ke liye activation code lijiye.${sup}`
-    : `Namaste ${l.ownerName || ""}, ${l.labName || "aapki lab"} ka ${appName()} plan ${end} ko ${stateOf(l) === "expired" ? "khatam ho gaya hai" : "khatam ho raha hai"}. Renew karne ke liye naya activation code lijiye.${sup}`;
+    ? `👋 *Namaste ${l.ownerName || ""}!*\n\n🏥 Aapne ${appName()} par *${l.labName || "apni lab"}* ka account banaya hai.\n\n🔑 Software chalu karne ke liye activation code ya plan le lijiye.${tail}`
+    : `⏰ *Namaste ${l.ownerName || ""}!*\n\n🏥 *${l.labName || "Aapki lab"}* ka ${appName()} plan *${end}* ko ${stateOf(l) === "expired" ? "khatam ho gaya hai" : "khatam ho raha hai"}.\n\n🔄 Bina ruke kaam chalane ke liye aaj hi renew kijiye.\n🔒 Aapka sara data surakshit hai.${tail}`;
 }
 const waLink = (mobile, text) => "https://wa.me/" + phone91(mobile) + "?text=" + encodeURIComponent(text);
 
