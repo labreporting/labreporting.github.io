@@ -431,7 +431,16 @@ function demoReminder() {
   } catch (e) {}
   return null;
 }
-const bellList = () => { const g = bellGone(), r = demoReminder(); return [...(r ? [r] : []), ...(S.notifs || [])].filter(x => !g.has(x.id)); };
+// "Congratulations" for a lab whose paid plan has just started (any way: payment, activation code or admin). It stays in the bell for 7 days or until marked read.
+function planCongrats() {
+  try {
+    if (S.isAdmin || S.isStaff || !S.license || S.licState !== "active" || S.license.trial) return null;
+    const at = tsMs(S.license.activatedAt), end = tsMs(S.license.validUntil); if (!at || !end || nowMs() - at > 7 * DAY || end <= nowMs()) return null;
+    const days = +S.license.days || 0, nm = String((S.lab && S.lab.name) || (S.profile && S.profile.labName) || "your lab");
+    return { id: "sys-congrats-" + at, title: "🎉 Congratulations! Your plan is active", message: `Thank you for choosing PathoSathi. ${nm} now has ${days ? "a " + days + "-day" : "an active"} plan, valid till ${fmtDate(new Date(end).toISOString())}. Your lab can now add patients, make reports and manage billing without any break. We are always here to help.`, createdAt: new Date(at).toISOString() };
+  } catch (e) { return null; }
+}
+const bellList = () => { const g = bellGone(), r = demoReminder(), c = planCongrats(); return [...(c ? [c] : []), ...(r ? [r] : []), ...(S.notifs || [])].filter(x => !g.has(x.id)); };
 function bellMarkGone(ids) {
   if (!ids.length || !S.user) return;
   const g = [...bellGone(), ...ids]; try { localStorage.setItem(goneKey(), JSON.stringify([...new Set(g)].slice(-300))); } catch (e) {}

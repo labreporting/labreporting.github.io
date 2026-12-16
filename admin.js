@@ -115,6 +115,11 @@ const daysLeft = l => l.lic ? Math.ceil((tsMs(l.lic.validUntil) - Date.now()) / 
 function codeMessage(c) {
   return `Namaste! Aapka ${appName()} activation code: ${c.id} (${planLabel(c.days)})\n\n1. Website kholiye: ${labUrl()}\n2. "Create an account" se apni lab ka account banaiye\n3. "Plan & Activation" mein yeh code daaliye`;
 }
+const paidNew = l => stateOf(l) === "active" && l.lic && !l.lic.trial && tsMs(l.lic.activatedAt) && Date.now() - tsMs(l.lic.activatedAt) <= 7 * DAY;
+function congratsMessage(l) {
+  const sup = S.app.supportPhone ? ` Sampark: ${S.app.supportPhone}` : "", end = tsMs(l.lic.validUntil), days = +l.lic.days || 0;
+  return `Badhai ho ${l.ownerName || ""}! ${l.labName || "Aapki lab"} ne ${appName()} ka ${days ? days + " din ka " : ""}plan le liya hai. Aapka plan ${fmtD(end)} tak chalu hai. ${appName()} chunne ke liye bahut dhanyawad. Ab aap bina ruke patients register kijiye aur reports banaiye. Koi bhi sawal ho to humse zaroor poochhiye.${sup}`;
+}
 function remindMessage(l) {
   const end = l.lic ? fmtD(tsMs(l.lic.validUntil)) : "";
   const sup = S.app.supportPhone ? ` Sampark: ${S.app.supportPhone}` : "";
@@ -337,6 +342,8 @@ views.labs = {
     const all = labsList().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt));
     const list = all.filter(l => { const st = stateOf(l); return (Q.f === "all" || (Q.f === "active" ? ["active", "expiring"].includes(st) : st === Q.f)) && (!q || [l.labName, l.ownerName, l.mobile, l.email].join(" ").toLowerCase().includes(q)); });
     return `<div class="top"><div><h1>Labs / Customers</h1><div class="sub">${all.length} labs have signed up</div></div><button class="btn ghost" id="csv" type="button">Download CSV</button></div>
+      ${(() => { const nw = all.filter(paidNew).sort((x, y) => tsMs(y.lic.activatedAt) - tsMs(x.lic.activatedAt)); if (!nw.length) return ""; return `<section class="card" style="margin-bottom:16px;border-left:4px solid var(--ok,#16a34a)"><h2 style="margin:0 0 4px">New paid labs, send congratulations (${nw.length})</h2><p class="small muted" style="margin:0 0 10px">These labs took a plan in the last 7 days. The lab also gets a congratulations notification in its own bell automatically.</p>
+        <div class="tbl-wrap"><table><tbody>${nw.map(l => `<tr><td><b>${esc(l.labName || l.email || "—")}</b><div class="small muted">${esc(l.ownerName || "")} ${l.mobile ? "· " + esc(l.mobile) : ""}</div></td><td><div class="small muted">Plan started ${esc(fmtD(tsMs(l.lic.activatedAt)))}</div><div class="small muted">Valid till ${esc(fmtD(tsMs(l.lic.validUntil)))}</div></td><td style="text-align:right">${l.mobile ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(waLink(l.mobile, congratsMessage(l)))}">Send congratulations</a>` : `<span class="small muted">No mobile number</span>`}</td></tr>`).join("")}</tbody></table></div></section>`; })()}
       ${(() => { const due = all.filter(demoDue).sort((a, b) => tsMs(a.lic.validUntil) - tsMs(b.lic.validUntil)); if (!due.length) return ""; return `<section class="card" style="margin-bottom:16px;border-left:4px solid var(--warn,#d97706)"><h2 style="margin:0 0 4px">Free demo ending or ended (${due.length})</h2><p class="small muted" style="margin:0 0 10px">One tap opens WhatsApp with the message ready. Just press Send there.</p>
         <div class="tbl-wrap"><table><tbody>${due.map(l => `<tr><td><b>${esc(l.labName || l.email || "—")}</b><div class="small muted">${esc(l.ownerName || "")} ${l.mobile ? "· " + esc(l.mobile) : ""}</div></td><td>${pill(stateOf(l))}<div class="small muted">${stateOf(l) === "trial" ? "ends " : "ended "}${esc(fmtD(tsMs(l.lic.validUntil)))}</div></td><td style="text-align:right">${l.mobile ? `<a class="btn sm" target="_blank" rel="noopener" href="${esc(waLink(l.mobile, remindMessage(l)))}">Send on WhatsApp</a>` : `<span class="small muted">No mobile number</span>`}</td></tr>`).join("")}</tbody></table></div></section>`; })()}
       <section class="card">
