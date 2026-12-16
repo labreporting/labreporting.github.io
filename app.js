@@ -1243,7 +1243,10 @@ const LH_DESIGNS = {
   noir:    { name: "Premium Black & Gold", color: [30, 30, 34], gold: [201, 158, 62], h: 48 },
   emerald: { name: "Emerald Luxe", color: [6, 95, 78], gold: [214, 172, 72], h: 48 }
 };
-const lhDesign = L => LH_DESIGNS[L.lhDesign] ? L.lhDesign : "ribbon";
+// The lab's own letterhead picture (a full A4 image, or a header strip on a white page). Printed behind the report on "With letterhead".
+const LH_CUSTOM = { name: "My own letterhead", color: [30, 60, 110], h: 67 };
+const LHD = k => k === "custom" ? LH_CUSTOM : LH_DESIGNS[k];
+const lhDesign = L => { if (safeImg(L.lhImg)) { LH_CUSTOM.h = Math.max(20, pdfLayout(L).top - 3); return "custom"; } return LH_DESIGNS[L.lhDesign] ? L.lhDesign : "ribbon"; };
 // Logo: the lab's own upload, else the default logo; none if switched off.
 // Only real embedded pictures are allowed as logo / signature (stops script tricks in report pages).
 const safeImg = u => /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(String(u || "")) ? u : "";
@@ -1263,6 +1266,7 @@ function drawWatermark(doc, L) {
 }
 const imgFmt = u => /^data:image\/png/i.test(u) ? "PNG" : "JPEG";
 function drawLetterhead(doc, L, key, tabText) {
+  if (key === "custom") { try { doc.addImage(safeImg(L.lhImg), "JPEG", 0, 0, 210, 297); } catch (e) {} return; }
   const W = 210, M = 14, d = LH_DESIGNS[key], [r, g, b] = d.color;
   const name = L.name || "Your Lab Name", tag = L.tagline || DEFAULT_TAGLINE, svc = labServices(L).toUpperCase(), ini = (name.trim().charAt(0) || "L").toUpperCase();
   const contact = [L.phone && "Ph: " + L.phone, L.email].filter(Boolean).join("   |   ");
@@ -1389,6 +1393,7 @@ function drawLetterhead(doc, L, key, tabText) {
   doc.setTextColor(20); doc.setDrawColor(60); doc.setLineWidth(0.3);
 }
 function drawLetterFooter(doc, L, key, sign) {
+  if (key === "custom") return;
   const W = 210, H = 297, M = 14, [r, g, b] = LH_DESIGNS[key].color;
   if (sign) {
     doc.setDrawColor(150); doc.setLineWidth(0.2); doc.line(M, H - 26, M + 52, H - 26); doc.line(W - M - 52, H - 26, W - M, H - 26);
@@ -1437,10 +1442,12 @@ function makeReportPDF(c, withLH, Lx, url) {
   const key = lhDesign(L);
   if (L.reportStyle === "classic") {
     if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportClassic(c, doc, L, top, bottom); }
-    return makeReportClassic(c, doc, L, LH_DESIGNS[key].h + 4, 36, { deco: () => drawLetterhead(doc, L, key), foot: () => drawLetterFooter(doc, L, key, true) });
+    if (key === "custom") { const { top, bottom } = pdfLayout(L); return makeReportClassic(c, doc, L, top, bottom, { deco: () => drawLetterhead(doc, L, key) }); }
+    return makeReportClassic(c, doc, L, LHD(key).h + 4, 36, { deco: () => drawLetterhead(doc, L, key), foot: () => drawLetterFooter(doc, L, key, true) });
   }
   if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportModern(c, doc, L, top, bottom, { pre: true, url }); }
-  return makeReportModern(c, doc, L, LH_DESIGNS[key].h + 3, 49, { url, deco: () => drawLetterhead(doc, L, key), band: LH_DESIGNS[key].color });
+  if (key === "custom") { const { top, bottom } = pdfLayout(L); return makeReportModern(c, doc, L, top, bottom, { pre: true, url, deco: () => drawLetterhead(doc, L, key) }); }
+  return makeReportModern(c, doc, L, LHD(key).h + 3, 49, { url, deco: () => drawLetterhead(doc, L, key), band: LHD(key).color });
 }
 
 /* Modern report (default): boxed patient block with QR code, boxed result table per department,
@@ -1801,7 +1808,7 @@ function makeBillPDF(c, withLH) {
   const W = 210, H = 297, M = 14, L = S.lab || {}, m = money(c);
   if (withLH === undefined) withLH = defaultWithLH(L);
   const key = lhDesign(L), pre = pdfLayout(L);
-  const TOP = withLH ? LH_DESIGNS[key].h + 6 : pre.top, BOT = withLH ? 16 : pre.bottom;
+  const TOP = withLH ? LHD(key).h + 6 : pre.top, BOT = withLH ? (key === "custom" ? pre.bottom : 16) : pre.bottom;
   if (withLH) drawLetterhead(doc, L, key, "BILL");
   doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(30);
   doc.text("BILL / RECEIPT", W / 2, TOP + 4, { align: "center" });
@@ -1811,7 +1818,7 @@ function makeBillPDF(c, withLH) {
     head: [["#", "Test", "Amount"]],
     body: (c.packages || []).map(k => ["", "Package: " + k.name + "\n(" + (c.tests || []).filter(t => t.pkg === k.id).map(t => t.code || t.name).join(", ") + ")", rsPdf(k.price)])
       .concat((c.tests || []).filter(t => !t.pkg).map(t => ["", t.name, rsPdf(t.price)])).map((r, i) => { r[0] = i + 1; return r; }),
-    styles: { fontSize: 9.5 }, headStyles: { fillColor: withLH ? LH_DESIGNS[key].color : [60, 60, 60] },
+    styles: { fontSize: 9.5 }, headStyles: { fillColor: withLH ? LHD(key).color : [60, 60, 60] },
     columnStyles: { 0: { cellWidth: 12 }, 2: { halign: "right", cellWidth: 40 } }
   });
   let y = doc.lastAutoTable.finalY + 6;
@@ -2923,7 +2930,12 @@ views.settings = {
         </div>
         <h2 style="margin-top:8px">Letterhead design</h2>
         <p class="small muted" style="margin:-6px 0 0">Used when you print on plain A4 paper. Pick one. Your lab name, tagline, address, phone, signatures and footer above are filled in automatically.</p>
-        <div class="lhgrid" id="lhgrid">${Object.keys(LH_DESIGNS).map(k => `<label class="lhcard ${k === lhDesign(L) ? "on" : ""}"><input type="radio" name="lhd" value="${k}" ${k === lhDesign(L) ? "checked" : ""}>${lhPreview(k, L)}<b>${esc(LH_DESIGNS[k].name)}</b></label>`).join("")}</div>
+        <div class="lhgrid" id="lhgrid">${Object.keys(LH_DESIGNS).map(k => `<label class="lhcard ${k === (LH_DESIGNS[L.lhDesign] ? L.lhDesign : "ribbon") ? "on" : ""}"><input type="radio" name="lhd" value="${k}" ${k === (LH_DESIGNS[L.lhDesign] ? L.lhDesign : "ribbon") ? "checked" : ""}>${lhPreview(k, L)}<b>${esc(LH_DESIGNS[k].name)}</b></label>`).join("")}</div>
+        <h2 style="margin-top:8px">My own letterhead (optional)</h2>
+        <p class="small muted" style="margin:-6px 0 0">Already have a printed letterhead? Upload its picture (JPG or PNG). A full A4 page picture is used as the whole page. A short header picture is placed at the top. It is printed when you choose "With letterhead". Then set the top and bottom space below so the results stay clear of your header and footer.</p>
+        <div class="logo-row"><div class="logo-box" id="lhImgBox" style="width:110px;height:150px"></div>
+          <div class="stack" style="gap:8px"><div class="actions"><label class="btn ghost" for="s_lhImgFile" style="cursor:pointer">Upload my letterhead</label><input id="s_lhImgFile" type="file" accept="image/*" style="display:none"><button class="btn ghost" id="s_lhImgDel" type="button">Remove</button></div>
+          <span class="small muted" id="s_lhImgNote"></span></div></div>
         <label for="s_badge" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="s_badge" type="checkbox" style="width:auto" ${L.badge24 !== false ? "checked" : ""}> Show "24 Hour Emergency Service" badge (Ribbon design)</label>
         <div class="actions"><button class="btn ghost" id="s_prevLH" type="button">Preview sample – with letterhead</button><button class="btn ghost" id="s_prevPlain" type="button">Preview sample – without letterhead</button></div>
         <h2 style="margin-top:8px">Printing</h2>
@@ -2947,6 +2959,24 @@ views.settings = {
     $$("input[name=lhd]").forEach(i => i.addEventListener("change", () => { dirty = true; $$(".lhcard").forEach(c => c.classList.toggle("on", c.contains(i) && i.checked)); }));
     $$("input[name=pm]").forEach(i => i.addEventListener("change", () => dirty = true));
     let logoDraft = S.lab.logo || "";
+    let lhDraft = safeImg(S.lab.lhImg);
+    const showLhImg = () => { $("#lhImgBox").innerHTML = lhDraft ? `<img src="${lhDraft}" alt="Letterhead" style="max-width:100%;max-height:100%">` : "None"; $("#s_lhImgNote").textContent = lhDraft ? "Your letterhead is added. Press Save settings. Use the preview buttons to check it." : "No letterhead picture added. The design chosen above is used."; };
+    showLhImg();
+    $("#s_lhImgDel").onclick = () => { lhDraft = ""; dirty = true; showLhImg(); toast("Removed. Press Save settings."); };
+    $("#s_lhImgFile").onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) { toast("Choose an image file (JPG or PNG). For a PDF letterhead, take a screenshot or save it as a picture first.", "err"); return; } if (f.size > 12e6) { toast("This image is too big. Choose one under 12 MB.", "err"); return; }
+      const rd = new FileReader();
+      rd.onload = () => { const im = new Image(); im.onload = () => {
+        const full = im.height / im.width >= 1.3, W = 1240, H = 1754, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d");
+        x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+        if (full) x.drawImage(im, 0, 0, W, H); else x.drawImage(im, 0, 0, W, Math.min(H, Math.round(im.height * W / im.width)));
+        let q = 0.85, u = cv.toDataURL("image/jpeg", q); while (u.length > 330000 && q > 0.4) { q -= 0.1; u = cv.toDataURL("image/jpeg", q); }
+        if (u.length > 420000) { toast("This picture is too heavy. Please use a simpler or smaller image.", "err"); return; }
+        lhDraft = u; dirty = true; showLhImg(); toast(full ? "Letterhead added as a full page. Press Save settings." : "Header picture added at the top of the page. Press Save settings.");
+      }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
+      rd.readAsDataURL(f);
+    };
     const sigDraft = { sigPath: S.lab.sigPath || "", sigTech: S.lab.sigTech || "" };
     const showSig = k => { $("#" + k + "Box").innerHTML = sigDraft[k] ? `<img src="${sigDraft[k]}" alt="">` : "No signature"; };
     ["sigPath", "sigTech"].forEach(k => {
@@ -2979,7 +3009,7 @@ views.settings = {
       }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
       rd.readAsDataURL(f);
     };
-    const formLab = () => { const x = { ...S.lab }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings","reviewUrl"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.homeCollection = $("#s_home").checked; x.watermark = $("#s_wm").checked; x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.sigPath = sigDraft.sigPath; x.sigTech = sigDraft.sigTech; x.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; x.badge24 = $("#s_badge").checked; x.newPagePerDept = $("#s_newPage").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
+    const formLab = () => { const x = { ...S.lab, lhImg: lhDraft }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings","reviewUrl"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.homeCollection = $("#s_home").checked; x.watermark = $("#s_wm").checked; x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.sigPath = sigDraft.sigPath; x.sigTech = sigDraft.sigTech; x.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; x.badge24 = $("#s_badge").checked; x.newPagePerDept = $("#s_newPage").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
     $("#s_prevLH").onclick = () => makeReportPDF(sampleCase(), true, formLab());
     $("#s_prevPlain").onclick = () => makeReportPDF(sampleCase(), false, formLab());
     $("#s_save").onclick = async () => {
@@ -2989,7 +3019,7 @@ views.settings = {
       L.homeCollection = $("#s_home").checked; L.watermark = $("#s_wm").checked;
       L.letterhead = ($("input[name=pm]:checked") || {}).value !== "plain";
       L.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon";
-      L.logo = logoDraft; L.noLogo = $("#s_noLogo").checked;
+      L.logo = logoDraft; L.noLogo = $("#s_noLogo").checked; L.lhImg = lhDraft;
       L.sigPath = sigDraft.sigPath; L.sigTech = sigDraft.sigTech;
       L.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; L.badge24 = $("#s_badge").checked;
       L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 70));
