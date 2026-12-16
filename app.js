@@ -1427,7 +1427,34 @@ function pdfPatientBox(doc, c, W, M, y, rightRows) {
   draw(L1, M + 3); draw(rightRows, W / 2 + 6);
 }
 // Space left blank when printing on the lab's own pre-printed letterhead paper.
+// Auto-fit for the lab's own letterhead picture: look at the picture once and find where the header ends and where the footer begins,
+// so the report fits the free middle part without the lab typing any numbers. Cached per picture. Typing your own numbers is still possible ("I will set the space myself").
+const LH_FIT = new Map();
+const lhKey = u => u.length + ":" + u.slice(-40);
+function lhFitGet(L) { const u = safeImg(L && L.lhImg); return u && !L.lhManual ? LH_FIT.get(lhKey(u)) || null : null; }
+function lhFitCompute(u) {
+  u = safeImg(u); if (!u) return Promise.resolve(null);
+  const k = lhKey(u); if (LH_FIT.has(k)) return Promise.resolve(LH_FIT.get(k));
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => { try {
+      const W = 240, H = 340, mm = 297 / H, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d", { willReadFrequently: true });
+      x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data;
+      const ink = (y, a, b) => { let n = 0, t = 0; for (let i = Math.floor(W * a); i < Math.floor(W * b); i++, t++) { const p = (y * W + i) * 4; if (d[p] < 232 || d[p + 1] < 232 || d[p + 2] < 232) n++; } return n / t; };
+      const free = y => ink(y, 0.33, 0.67) < 0.03;   // middle of the page is empty = the report can go here
+      let top = 0; while (top < H && !free(top)) top++;
+      while (top < H - 1 && !(free(top) && free(top + 1) && free(top + 2) && free(top + 3))) top++;   // first clear stretch under the header
+      let bot = H - 1; while (bot > top && !free(bot)) bot--;
+      while (bot > top && !(free(bot) && free(bot - 1) && free(bot - 2) && free(bot - 3))) bot--;
+      let side = false; for (let y = Math.max(top, bot - Math.round(14 / mm)); y <= bot; y++) if (ink(y, 0, 0.3) > 0.03 || ink(y, 0.7, 1) > 0.03) { side = true; break; }
+      const r = { top: Math.min(120, Math.max(15, Math.round(top * mm + 3))), bottom: Math.min(150, Math.max(15, Math.round((H - bot) * mm + 3 + (side ? 13 : 0)))) };
+      LH_FIT.set(k, r); res(r);
+    } catch (e) { res(null); } };
+    im.onerror = () => res(null); im.src = u;
+  });
+}
 function pdfLayout(L) {
+  const fit = lhFitGet(L); if (fit) return { top: fit.top, bottom: fit.bottom };
   const savedTop = num(L.lhTop), top = savedTop === null || savedTop === 58 ? 70 : savedTop; // 58 was the old default
   return { top, bottom: num(L.lhBottom) ?? 40 };
 }
@@ -2945,6 +2972,7 @@ views.settings = {
           <label class="lhopt"><input type="radio" name="pm" value="pre" ${L.letterhead !== false ? "checked" : ""}><div><b>My pre-printed letterhead (without letterhead)</b><small>Top and bottom are left blank for your own printed pad</small></div></label>
         </div>
         <div class="row">
+          <label for="s_lhManual" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="s_lhManual" type="checkbox" style="width:auto" ${L.lhManual ? "checked" : ""}> I will set the top and bottom space myself (if you add your own letterhead picture, the space is otherwise set automatically)</label>
           <label for="s_lhTop">Blank space at top (mm, pre-printed paper)<input id="s_lhTop" type="number" min="10" max="120" value="${esc(L.lhTop ?? 70)}"></label>
           <label for="s_lhBottom">Blank space at bottom (mm, pre-printed paper)<input id="s_lhBottom" type="number" min="10" max="120" value="${esc(L.lhBottom ?? 40)}"></label>
         </div>
@@ -2973,7 +3001,7 @@ views.settings = {
         if (full) x.drawImage(im, 0, 0, W, H); else x.drawImage(im, 0, 0, W, Math.min(H, Math.round(im.height * W / im.width)));
         let q = 0.85, u = cv.toDataURL("image/jpeg", q); while (u.length > 330000 && q > 0.4) { q -= 0.1; u = cv.toDataURL("image/jpeg", q); }
         if (u.length > 420000) { toast("This picture is too heavy. Please use a simpler or smaller image.", "err"); return; }
-        lhDraft = u; dirty = true; showLhImg(); toast(full ? "Letterhead added as a full page. Press Save settings." : "Header picture added at the top of the page. Press Save settings.");
+        lhDraft = u; dirty = true; showLhImg(); lhFitCompute(u).then(f => { if (f) { $("#s_lhTop").value = f.top; $("#s_lhBottom").value = f.bottom; } }); toast(full ? "Letterhead added as a full page. Press Save settings." : "Header picture added at the top of the page. Press Save settings.");
       }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
       rd.readAsDataURL(f);
     };
@@ -3009,7 +3037,7 @@ views.settings = {
       }; im.onerror = () => toast("This image could not be read. Try another file.", "err"); im.src = rd.result; };
       rd.readAsDataURL(f);
     };
-    const formLab = () => { const x = { ...S.lab, lhImg: lhDraft }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings","reviewUrl"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.homeCollection = $("#s_home").checked; x.watermark = $("#s_wm").checked; x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.sigPath = sigDraft.sigPath; x.sigTech = sigDraft.sigTech; x.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; x.badge24 = $("#s_badge").checked; x.newPagePerDept = $("#s_newPage").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
+    const formLab = () => { const x = { ...S.lab, lhImg: lhDraft, lhManual: $("#s_lhManual").checked, lhTop: num($("#s_lhTop").value) ?? 70, lhBottom: num($("#s_lhBottom").value) ?? 40 }; ["name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","services","timings","reviewUrl"].forEach(k => x[k] = $("#s_" + k).value.trim()); x.homeCollection = $("#s_home").checked; x.watermark = $("#s_wm").checked; x.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon"; x.logo = logoDraft; x.noLogo = $("#s_noLogo").checked; x.sigPath = sigDraft.sigPath; x.sigTech = sigDraft.sigTech; x.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; x.badge24 = $("#s_badge").checked; x.newPagePerDept = $("#s_newPage").checked; x.lhTop = num($("#s_lhTop").value) ?? 70; x.lhBottom = num($("#s_lhBottom").value) ?? 40; return x; };
     $("#s_prevLH").onclick = () => makeReportPDF(sampleCase(), true, formLab());
     $("#s_prevPlain").onclick = () => makeReportPDF(sampleCase(), false, formLab());
     $("#s_save").onclick = async () => {
@@ -3019,7 +3047,7 @@ views.settings = {
       L.homeCollection = $("#s_home").checked; L.watermark = $("#s_wm").checked;
       L.letterhead = ($("input[name=pm]:checked") || {}).value !== "plain";
       L.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon";
-      L.logo = logoDraft; L.noLogo = $("#s_noLogo").checked; L.lhImg = lhDraft;
+      L.logo = logoDraft; L.noLogo = $("#s_noLogo").checked; L.lhImg = lhDraft; L.lhManual = $("#s_lhManual").checked;
       L.sigPath = sigDraft.sigPath; L.sigTech = sigDraft.sigTech;
       L.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; L.badge24 = $("#s_badge").checked;
       L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 70));
@@ -3599,7 +3627,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     // Until the lab fills Lab Settings, use the name / mobile / email given at sign-up
     // (so reports, the online report and its "Call lab" button are never blank).
     let labRaw = {};
-    const mergeLab = () => { const L = { ...labRaw }, p = S.profile || {}; if (!L.name) { const cb = !(S.got && S.got.lab) ? cachedBrand() : ""; if (cb) L.name = cb; else if (p.labName) L.name = p.labName; } else { try { localStorage.setItem(brandKey, S.user.uid + "|" + L.name); } catch (e) {} } if (!L.phone && p.mobile) L.phone = p.mobile; if (!L.email && p.email) L.email = p.email; S.lab = L; };
+    const mergeLab = () => { const L = { ...labRaw }, p = S.profile || {}; if (!L.name) { const cb = !(S.got && S.got.lab) ? cachedBrand() : ""; if (cb) L.name = cb; else if (p.labName) L.name = p.labName; } else { try { localStorage.setItem(brandKey, S.user.uid + "|" + L.name); } catch (e) {} } if (!L.phone && p.mobile) L.phone = p.mobile; if (!L.email && p.email) L.email = p.email; S.lab = L; if (L.lhImg) lhFitCompute(L.lhImg); };
     unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); bellHeal(); emailSync(); }, () => {}));
     unsubs.push(db.collection(lp("cases")).orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
     unsubs.push(db.collection(lp("tests")).onSnapshot(s => {
