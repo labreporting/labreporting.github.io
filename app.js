@@ -96,6 +96,25 @@ async function emailSync() {
     toast("Your login email is now " + ne);
   } catch (e) { S._emSync = false; console.warn("emailSync", e); }
 }
+// One-time acknowledgement by the lab owner: default ranges are guidance, the lab and its pathologist are responsible for reports.
+function ackCheck(tries = 0) {
+  try {
+    if (!S.user || S.isStaff || S.isAdmin || !S.profile || !S.profile.email || S.profile.ackRanges || S._ackShown) return;
+    const m = $("#modal"); if (!m) return;
+    if (m.innerHTML.trim()) { if (tries < 6) setTimeout(() => ackCheck(tries + 1), 4000); return; }
+    S._ackShown = true;
+    m.innerHTML = `<div class="mback"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="akT" style="max-width:440px;text-align:left"><h3 id="akT" style="margin:0 0 8px">Before you start</h3>
+      <p class="small" style="margin:0 0 10px">PathoSathi is software that helps you make reports. The responsibility for the reports stays with your lab.</p>
+      <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin:0 0 12px"><input type="checkbox" id="ak_c" style="margin-top:3px"><span>I understand that the default normal ranges are general guidance only. My lab will check them against its own kit and method, and every report will be checked and approved by a qualified pathologist before it is given to a patient.</span></label>
+      <div class="pact"><button class="btn" id="ak_ok" type="button" disabled>I agree and continue</button></div></div></div>`;
+    $("#ak_c").onchange = () => { $("#ak_ok").disabled = !$("#ak_c").checked; };
+    $("#ak_ok").onclick = async () => {
+      const b = $("#ak_ok"); b.disabled = true;
+      try { await S.db.doc("users/" + S.user.uid).set({ ackRanges: { at: firebase.firestore.FieldValue.serverTimestamp(), v: 1 } }, { merge: true }); m.innerHTML = ""; }
+      catch (e) { b.disabled = false; toast("Could not save. Check your internet and try again.", "err"); }
+    };
+  } catch (e) { console.warn("ackCheck", e); }
+}
 function openAccountBox() {
   if (!S.user || S.isStaff || S.isAdmin) return;
   const m = $("#modal");
@@ -1885,6 +1904,7 @@ views.tests = {
       return `<tr class="click" data-pid="${esc(k.id)}" tabindex="0"><td><b>${esc(k.name)}</b><div class="small muted">${esc((k.testIds || []).map(tName).filter(Boolean).join(", "))}</div></td><td class="small muted">${(k.testIds || []).length} tests</td><td class="num small muted"><s>${inr(full)}</s></td><td class="num"><b>${inr(k.price)}</b></td></tr>`; }).join("");
     return `<div class="top"><div><h1>Tests &amp; Rates</h1><div class="sub">${S.tests.length} tests, ${S.packages.length} packages. Click a row to change it.</div></div><div class="actions"><a class="btn ghost" href="#package-new">+ Add package</a><a class="btn" href="#test-new">+ Add test</a></div></div>
       ${stdOutdated() || stdMissing() > 0 ? `<div class="stdnew"><div><b>New: ${stdMissing()} more tests${stdOutdated() ? " &amp; corrected normal ranges" : ""}</b><span>All parameters in proper order with sub-headings (e.g. CBC differential count, Urine physical / chemical / microscopic). Your rates will not change.</span></div><button class="btn" id="upStd2" type="button">Update now</button></div>` : ""}
+      <div class="small muted" id="rngNote" style="margin:0 0 12px;padding:8px 12px;border:1px solid var(--line);border-radius:8px">ℹ️ Default normal ranges are general guidance only. Please check and edit them for your own kit and method. Every report must be checked and signed by your pathologist.</div>
       <section class="card" style="margin-bottom:16px"><h2>Packages / health checkups</h2>${pk ? `<div class="tbl-wrap"><table><tbody>${pk}</tbody></table></div>` : `<p class="small muted" style="margin:0">Group several tests at a special price, e.g. "Full Body Checkup" or "Fever Panel". <a href="#package-new">Add a package</a></p>`}</section>
       <section class="card"><input id="tsearch" type="search" placeholder="Search tests by name or code…" autocomplete="off" style="width:100%;max-width:100%;box-sizing:border-box;margin-bottom:12px"><div class="tbl-wrap"><table>${html}</tbody></table></div><div id="tnone" class="empty" style="display:none">No test found. Try another name or code.</div>
         <div class="actions" style="margin-top:14px"><button class="btn ghost sm" id="upStd" type="button">Update standard tests &amp; normal ranges</button><span class="small muted">Correct adult normal ranges, all parameters in the right order with sub-headings, auto-calculations and result dropdowns. Adds missing standard tests. Your rates stay the same.</span></div></section>`;
@@ -2522,7 +2542,7 @@ ${c.sig ? `<image href="${esc(c.sig)}" x="110" y="438" width="170" height="58" p
 <defs><path id="stp" d="M-29.5 0A29.5 29.5 0 1 1 29.5 0A29.5 29.5 0 1 1 -29.5 0"/></defs>
 <text font-family="Arial,sans-serif" font-size="7.6" font-weight="bold" letter-spacing="1.6" fill="#1d3f8f" stroke="none"><textPath href="#stp" startOffset="0">PATHOSATHI ★ LAB SOFTWARE ★ </textPath></text>
 <g transform="translate(0 -1) scale(0.55)"><path d="${shield}" fill="none" stroke-width="2.6"/><path d="M-7 1 L-2 7 L8 -6" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g>
-<text y="17" text-anchor="middle" font-family="Arial,sans-serif" font-size="5.6" font-weight="bold" letter-spacing="1" fill="#1d3f8f" stroke="none">VERIFIED</text>
+<text y="17" text-anchor="middle" font-family="Arial,sans-serif" font-size="4.7" font-weight="bold" letter-spacing="0.6" fill="#1d3f8f" stroke="none">REGISTERED</text>
 </g>
 ${T(195, 513, 11.5, NAVY, "Authorised signatory", 'font-weight="bold"')}${c.signer ? T(195, 527, 11, "#4a5568", c.signer) : ""}${T(195, c.signer ? 541 : 527, 10.5, "#6b7685", "PathoSathi")}
 <path d="M600 498H730" stroke="#6b7685" stroke-width="1"/>
@@ -2543,7 +2563,8 @@ views.certificate = {
     return `<div class="top"><div><h1>Your PathoSathi certificate</h1><div class="sub">Issued in the name of your lab. Print it and display it at your lab.</div></div>
       <div class="actions"><button class="btn" id="ce_pdf" type="button">⬇ Download PDF</button><button class="btn ghost" id="ce_png" type="button">Download image</button></div></div>
       <section class="card" style="padding:12px"><div id="ce_prev" style="max-width:900px;margin:0 auto;border:1px solid var(--line);box-shadow:var(--shadow-sm,none)">${certSvg(c).replace(/ width="842" height="595"/, ' style="width:100%;height:auto;display:block"')}</div>
-        <p class="small muted" style="text-align:center;margin:10px 0 0">Certificate no. <b>${esc(c.no)}</b> · With PathoSathi since ${esc(c.date)}</p></section>`;
+        <p class="small muted" style="text-align:center;margin:10px 0 0">Certificate no. <b>${esc(c.no)}</b> · With PathoSathi since ${esc(c.date)}</p>
+        <p class="small muted" style="text-align:center;margin:6px 0 0">This certificate only confirms that your lab uses PathoSathi software. It is not a medical, NABL or government accreditation certificate.</p></section>`;
   },
   bind() {
     const c = certData(); if (!c.lab) return;
@@ -3637,7 +3658,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     // (so reports, the online report and its "Call lab" button are never blank).
     let labRaw = {};
     const mergeLab = () => { const L = { ...labRaw }, p = S.profile || {}; if (!L.name) { const cb = !(S.got && S.got.lab) ? cachedBrand() : ""; if (cb) L.name = cb; else if (p.labName) L.name = p.labName; } else { try { localStorage.setItem(brandKey, S.user.uid + "|" + L.name); } catch (e) {} } if (!L.phone && p.mobile) L.phone = p.mobile; if (!L.email && p.email) L.email = p.email; S.lab = L; if (L.lhImg) lhFitCompute(L.lhImg); };
-    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); bellHeal(); emailSync(); }, () => {}));
+    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); bellHeal(); emailSync(); ackCheck(); }, () => {}));
     unsubs.push(db.collection(lp("cases")).orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
     unsubs.push(db.collection(lp("tests")).onSnapshot(s => {
       S.tests = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.category || "zz").localeCompare(b.category || "zz") || (a.name || "").localeCompare(b.name || ""));
