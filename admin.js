@@ -287,6 +287,16 @@ views.dashboard = {
       </div>
       <section class="card" style="margin-bottom:16px"><div class="top" style="margin-bottom:6px"><h2 style="margin:0">Sales — last 6 months</h2><div class="small muted"><b>${inr(months.reduce((a, m) => a + m.amt, 0))}</b> · ${months.reduce((a, m) => a + m.n, 0)} sales</div></div>
         <div class="chart">${months.map(m => `<div class="bar ${m.cur ? "today" : ""}" title="${m.n} activations"><b>${m.amt ? inr(m.amt) : ""}</b><i style="height:${Math.round(m.amt / mmax * 120)}px"></i><span>${m.lab}</span></div>`).join("")}</div></section>
+      ${(() => {
+        const mS = monthStart, newM = L.filter(l => tsMs(l.createdAt) >= mS), paidM = L.filter(l => l.lic && !l.lic.trial && l.lic.activatedAt && tsMs(l.lic.activatedAt) >= mS);
+        const ended = L.filter(l => stateOf(l) === "trialEnded").length, conv = newM.length ? Math.round(paidM.length / newM.length * 100) : 0;
+        const spark = Math.min(100, Math.round(L.length / 40 * 100));
+        return `<div class="grid2" style="margin-bottom:16px"><section class="card"><h2>This month: sign-up to sale</h2>
+          <div class="small" style="line-height:1.9">New sign-ups: <b>${newM.length}</b><br>Paid this month: <b>${paidM.length}</b><br>Demo ended, not bought yet: <b>${ended}</b> <a href="#labs" class="small">(send reminders)</a><br>Sign-up to paid: <b>${conv}%</b></div></section>
+          <section class="card"><h2>Firebase free-plan check</h2>
+          <div class="small" style="line-height:1.7">Labs now: <b>${L.length}</b>. The free (Spark) plan allows about <b>50,000 reads</b> and <b>20,000 writes</b> a day for all labs together. As a rough guide, one busy lab uses 1,000 to 2,000 reads a day, so the free plan is usually enough for about <b>25 to 40 labs</b> using it daily. <b>${spark >= 75 ? "⚠️ You are getting close. Check usage and plan to upgrade to Blaze (pay as you go, usually a few hundred rupees)." : "You are well inside the limit."}</b><br>
+          <a href="https://console.firebase.google.com/project/lab-reporting-a904f/usage" target="_blank" rel="noopener">Open Firebase usage page</a> (check it once a week)</div></section></div>`;
+      })()}
       <section class="card" style="margin-bottom:16px"><h2>Renewals due</h2>
         ${expiring.length ? `<div class="tbl-wrap"><table><thead><tr><th>Lab</th><th>Mobile</th><th>Plan till</th><th>Status</th><th></th></tr></thead><tbody>${expiring.map(l => `<tr>
           <td><b>${esc(l.labName || l.email)}</b><div class="small muted">${esc(l.ownerName || "")}</div></td><td>${esc(l.mobile || "—")}</td>

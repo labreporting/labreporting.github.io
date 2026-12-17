@@ -11,7 +11,7 @@
   const isNum = v => v !== null && v !== undefined && String(v).trim() !== "" && isFinite(Number(v));
 
   /* ================= message templates (WhatsApp / SMS) ================= */
-  const DEF_WA = "Namaste {name}, {lab} mein aapki jaanch ({tests}) ki report {status}. Reg No: {regno}.\nReport dekhein / download karein: {link}{due}\nSampark: {phone}\nDhanyavaad.";
+  const DEF_WA = "🏥 *{lab}*\n\nNamaste *{name}* 🙏\nAapki jaanch ({tests}) ki report {status} ✅\n🧾 Reg No: {regno}\n\n📄 Report dekhein / download karein:\n{link}{due}\n\n📞 Sampark: {phone}\nDhanyavaad, swasth rahein 🌿";
   const DEF_SMS = "Dear {name}, your report from {lab} (Reg {regno}) is {status}. View/download: {link}{due}";
   const DEF_RECALL = "Namaste {name}, {lab} ki taraf se yaad dila rahe hain ki aapki jaanch ({tests}) dobara karane ka samay ho gaya hai. Kripya lab aayein. Sampark: {phone}";
   g.fillTpl = function (kind, c, url) {
