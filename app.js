@@ -3451,7 +3451,17 @@ function renewNote() {
     : `<div class="paynote" style="background:#fff7e6;color:#7a4300;border-color:#f6d39a">Your plan ended on <b>${esc(fmtDate(new Date(e || Date.now()).toISOString()))}</b>. The renewed plan starts from the day you pay.</div>`;
 }
 const isRenewing = () => !!S.license && !isTrial() && !S.isAdmin;
-const appPlans = () => { const all = (Array.isArray(S.app.plans) ? S.app.plans : []).filter(p => +p.days > 0 && +p.price > 0), want = isRenewing() ? "renew" : "new", mine = all.filter(p => (p.kind === "renew" ? "renew" : "new") === want); return (mine.length || !isRenewing() ? mine : all).sort((a, b) => a.days - b.days); };
+// Renewal (cheaper) plans are only for labs that have taken the 1-year plan once. 3 or 6 month labs keep seeing the normal plans until they take 1 year.
+const yearDone = () => !!((S.license && (S.license.yearTaken || (!S.license.trial && +S.license.days >= 360))) || (S.profile && S.profile.yearTaken));
+const renewMode = () => isRenewing() && yearDone();
+// Remember it on the lab's own record, so it stays true even after a later short renewal changes the plan days.
+function yearSync() {
+  try {
+    if (!S.user || S.isStaff || S.isAdmin || !S.license || S.license.trial || +S.license.days < 360 || (S.profile && S.profile.yearTaken) || S._yrSync || !S.profile || !S.profile.email) return;
+    S._yrSync = true; S.db.doc("users/" + S.user.uid).set({ yearTaken: true }, { merge: true }).catch(() => { S._yrSync = false; });
+  } catch (e) {}
+}
+const appPlans = () => { const all = (Array.isArray(S.app.plans) ? S.app.plans : []).filter(p => +p.days > 0 && +p.price > 0), want = renewMode() ? "renew" : "new", mine = all.filter(p => (p.kind === "renew" ? "renew" : "new") === want); return (mine.length || !renewMode() ? mine : all).sort((a, b) => a.days - b.days); };
 const payLinkOk = u => /^https:\/\/[^\s"'<>]+$/i.test(String(u || "").trim());
 const anyPayLink = () => appPlans().some(p => payLinkOk(p.payLink));
 // Cashfree Payment Link: the lab opens the plan's payment page, pays, then confirms here. The admin checks it in the Cashfree dashboard and activates the plan.
@@ -3491,8 +3501,9 @@ views.activate = {
     const best = plans.find(p => p.popular) || (plans.length > 1 ? plans.reduce((a, p) => (p.price / p.days < a.price / a.days ? p : a), plans[0]) : null);
     const pend = (S.payments || []).filter(p => p.status === "pending");
     const planHtml = st === "admin" || st === "suspended" || st === "loading" ? "" : `
-      <section class="card" style="max-width:860px;margin-top:16px"><h2>${isRenewing() ? "Renew your plan" : st === "trial" || st === "trialEnded" || st === "none" ? "Activate your plan" : "Choose a plan"}</h2>
+      <section class="card" style="max-width:860px;margin-top:16px"><h2>${renewMode() ? "Renew your plan" : st === "trial" || st === "trialEnded" || st === "none" ? "Activate your plan" : "Choose a plan"}</h2>
         ${isRenewing() ? renewNote() : ""}
+        ${!yearDone() ? `<div class="paynote" style="background:#eefaf3;color:#14683a;border-color:#bfe5cf">⭐ <b>Tip:</b> After you take the <b>1 year plan</b>, your next plans will be cheaper <b>Renewal plans</b>. To get the best discount, take the 1 year plan.</div>` : ""}
         ${pend.length ? `<div class="paynote">✓ Payment of ₹${esc(pend[0].amount)} noted (ref ${esc(pend[0].ref || pend[0].paymentId)}). Your plan will be activated once we confirm it.</div>` : ""}
         ${plans.length && !canPay && (S.app.coupons || []).length ? `<div class="row" style="align-items:flex-end;margin:4px 0 12px"><label for="cp_in" style="max-width:260px">Have a coupon code?<input id="cp_in" value="${esc(couponIn)}" placeholder="e.g. FIRST500" autocomplete="off" style="text-transform:uppercase"></label><button class="btn ghost sm" id="cp_apply" type="button" style="margin-bottom:2px">Apply</button>${couponOf() ? `<span class="small" style="color:var(--ok);margin-bottom:8px">✓ Coupon ${esc(couponOf().code)} applied</span>` : ""}</div>` : ""}
         ${plans.length ? `<div class="plangrid">${plans.map((p, i) => { const off = +p.mrp > +p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0; return `<div class="plancard${p === best ? " best" : ""}">${p === best ? `<span class="ptag">${p.popular ? "Most popular" : "Best value"}</span>` : ""}
@@ -3646,7 +3657,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
         startTrial(user).catch(e => toast("The free demo could not start (" + (e.code || e.message || "error") + "). Please send a screenshot of this message to the software provider.", "err"));
       }
       const wasT = isTrial(), wasEnd = S.license ? tsMs(S.license.validUntil) : 0;
-      S.license = s.exists ? s.data() : null;
+      S.license = s.exists ? s.data() : null; yearSync();
       const was = S.licState; S.licState = licStateOf(S.license);
       if (was !== S.licState || wasT !== isTrial() || wasEnd !== (S.license ? tsMs(S.license.validUntil) : 0)) { if (!dirty) render(); else renderBanner(); }
     }, () => { if (S.user !== user) return; if (licTries++ < 5) { setTimeout(() => { if (S.user === user) watchLic(); }, 1500 * licTries); } else { S.licState = "none"; render(); } }));
@@ -3661,7 +3672,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     // (so reports, the online report and its "Call lab" button are never blank).
     let labRaw = {};
     const mergeLab = () => { const L = { ...labRaw }, p = S.profile || {}; if (!L.name) { const cb = !(S.got && S.got.lab) ? cachedBrand() : ""; if (cb) L.name = cb; else if (p.labName) L.name = p.labName; } else { try { localStorage.setItem(brandKey, S.user.uid + "|" + L.name); } catch (e) {} } if (!L.phone && p.mobile) L.phone = p.mobile; if (!L.email && p.email) L.email = p.email; S.lab = L; if (L.lhImg) lhFitCompute(L.lhImg); };
-    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); bellHeal(); emailSync(); ackCheck(); }, () => {}));
+    unsubs.push(db.doc("users/" + user.uid).onSnapshot(s => { S.profile = s.exists ? s.data() : {}; mergeLab(); onData(); bellHeal(); emailSync(); ackCheck(); yearSync(); }, () => {}));
     unsubs.push(db.collection(lp("cases")).orderBy("createdAt", "desc").limit(LIVE_LIMIT).onSnapshot(s => { S.cases = s.docs.map(d => ({ ...d.data(), id: d.id })); settle("cases", s); onData(); }, fail));
     unsubs.push(db.collection(lp("tests")).onSnapshot(s => {
       S.tests = s.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (a.category || "zz").localeCompare(b.category || "zz") || (a.name || "").localeCompare(b.name || ""));
