@@ -2171,6 +2171,8 @@ views.doctors = {
 /* ---------------- home collection bookings ---------------- */
 const BK_ST = { booked: ["pending", "Booked"], collected: ["completed", "Sample collected"], cancelled: ["due", "Cancelled"] };
 let bkEdit = null, bkFilter = "upcoming";
+// Support numbers: supportPhone = CALL number (only shown, not a link). supportWa = WhatsApp number (opens WhatsApp). If no WhatsApp number is set the call number is used.
+const supWa = () => S.app.supportWa || S.app.supportPhone || window.SUPPORT_PHONE || "";
 const waTo = (mobile, msg) => { const m = String(mobile || "").replace(/\D/g, "").slice(-10); return m.length === 10 ? "https://wa.me/91" + m + "?text=" + encodeURIComponent(msg) : ""; };
 // A clear, professional WhatsApp message for the software provider. Lab details are added so support can reply without asking again.
 function supportMsg(topic, extra) {
@@ -2310,7 +2312,7 @@ views.help = {
           <p id="h_pw_note" class="small muted" hidden style="margin:0">We will set a temporary password and send it to your registered mobile on WhatsApp. Please do <b>not</b> type your password here. You can also use "Forgot password" on the login page if you can receive email.</p>
           <input id="hp_help" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
           <label for="h_msg"><span id="h_msg_l">Your message *</span><textarea id="h_msg" rows="5" maxlength="2900" placeholder="Write what you need. Mention the page or the patient if it is a problem."></textarea></label>
-          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${S.app.supportEmail ? `<a class="btn ghost" href="mailto:${esc(S.app.supportEmail)}">Email us</a>` : ""}${sup ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(sup, supportMsg("Help needed", "My query:\n(please type your problem here)")) || "#")}">WhatsApp us</a>` : ""}</div>
+          <div class="actions"><button class="btn" id="h_send" type="button">Send message</button>${S.app.supportEmail ? `<a class="btn ghost" href="mailto:${esc(S.app.supportEmail)}">Email us</a>` : ""}${supWa() ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waTo(supWa(), supportMsg("Help needed", "My query:\n(please type your problem here)")) || "#")}">WhatsApp us</a>` : ""}</div>
         </section>
         <section class="card form"><h2>Check my connection</h2>
           <p class="small muted" style="margin:-6px 0 0">If saving is slow, fails, or old data comes back after saving, press this. It tests your internet, plan and saving, and shows what is wrong.</p>
@@ -3301,7 +3303,8 @@ const loginView = {
     const appName = S.app.appName || window.APP_NAME || "PathoSathi";
     const ck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
     const sup = S.app.supportPhone || window.SUPPORT_PHONE;
-    const help = sup ? `<div class="auth-help">Need help or an activation code? Call <b>${esc(sup)}</b>${S.app.priceText ? " · " + esc(S.app.priceText) : ""}${S.app.supportEmail ? `<br><span class="small">Email: ${esc(S.app.supportEmail)}</span>` : ""}${S.app.supportHours ? `<br><span class="small">Support hours: ${esc(S.app.supportHours)}</span>` : ""}</div>` : "";
+    const wa = S.app.supportWa || (sup && !S.app.supportPhone ? sup : "");
+    const help = sup || wa ? `<div class="auth-help">Need help or an activation code? ${sup && S.app.supportPhone ? `Call <b>${esc(S.app.supportPhone)}</b>` : ""}${wa ? `${S.app.supportPhone ? " or " : ""}<a href="${esc(waTo(wa, "Namaste, mujhe " + (S.app.appName || window.APP_NAME || "PathoSathi") + " ke baare mein jaankari chahiye.") || "#")}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">WhatsApp ${esc(wa)}</a>` : ""}${S.app.priceText ? " · " + esc(S.app.priceText) : ""}${S.app.supportEmail ? `<br><span class="small">Email: ${esc(S.app.supportEmail)}</span>` : ""}${S.app.supportHours ? `<br><span class="small">Support hours: ${esc(S.app.supportHours)}</span>` : ""}</div>` : "";
     const brand = `<aside class="auth-brand">
         <div class="auth-logo"><div class="mk">${appLogo() ? `<img src="${appLogo()}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`}</div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
         <div class="auth-pitch">
@@ -3530,7 +3533,7 @@ views.activate = {
       w.document.close();
     });
     $("#cp_apply") && ($("#cp_apply").onclick = () => { couponIn = $("#cp_in").value.trim().toUpperCase(); if (couponIn && !couponOf()) { toast("This coupon is not valid or has expired.", "err"); couponIn = ""; } else if (couponIn) toast("Coupon applied. Prices below are updated."); render(); });
-    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!payLinkOk(p.payLink)) { const sup = S.app.supportPhone; if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(supportMsg("Plan purchase request", "*Plan wanted:* " + planLabel(+p.days) + " (Rs " + planPrice(p) + ")" + (couponOf() ? "\n*Coupon:* " + couponOf().code : "") + "\nPlease share the payment link or details.")), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
+    $$("[data-pay]").forEach(x => x.onclick = () => { const p = appPlans()[+x.dataset.pay]; if (!payLinkOk(p.payLink)) { const sup = supWa(); if (sup) window.open("https://wa.me/91" + String(sup).replace(/\D/g, "").slice(-10) + "?text=" + encodeURIComponent(supportMsg("Plan purchase request", "*Plan wanted:* " + planLabel(+p.days) + " (Rs " + planPrice(p) + ")" + (couponOf() ? "\n*Coupon:* " + couponOf().code : "") + "\nPlease share the payment link or details.")), "_blank"); else toast("Please contact the software provider to buy a plan.", "warn"); return; } payPlan(p, x); });
     $("#ac_trial") && ($("#ac_trial").onclick = async () => {
       $("#ac_trial").disabled = true;
       try { await startTrial(); }

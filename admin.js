@@ -891,7 +891,8 @@ views.settings = {
         </div>
         <label for="a_name">Software name (login page and messages)<input id="a_name" value="${esc(A.appName || "")}" placeholder="${esc(window.APP_NAME || "PathoSathi")}"></label>
         <div class="row">
-          <label for="a_phone">Support / sales mobile<input id="a_phone" value="${esc(A.supportPhone || "")}" placeholder="e.g. 9876543210" inputmode="numeric" maxlength="10"></label>
+          <label for="a_phone">Call number (only shown, not a link)<input id="a_phone" value="${esc(A.supportPhone || "")}" placeholder="e.g. 9876543210" inputmode="numeric" maxlength="10"></label>
+          <label for="a_wa">WhatsApp number (opens WhatsApp on click)<input id="a_wa" value="${esc(A.supportWa || "")}" placeholder="e.g. 9876543210" inputmode="numeric" maxlength="10"></label>
           <label for="a_price">Price shown to customers<input id="a_price" value="${esc(A.priceText || "")}" placeholder="e.g. ₹2999 / year"></label>
         </div>
         <label for="a_hours">Support hours (shown on the login page, Help page and policies)<input id="a_hours" maxlength="80" value="${esc(A.supportHours || "")}" placeholder="e.g. Mon–Sat, 10 am – 7 pm (Sunday closed)"></label>
@@ -948,8 +949,9 @@ views.settings = {
       rd.readAsDataURL(f);
     };
     $("#a_save").onclick = async () => {
+      { const w = $("#a_wa").value.replace(/\D/g, ""); if (w && w.length < 10) { toast("WhatsApp number must be 10 digits.", "err"); $("#a_wa").focus(); return; } }
       { const ph = $("#a_phone").value.replace(/\D/g, ""); if (ph && ph.length !== 10) { toast("Support mobile must be exactly 10 digits.", "err"); return; } $("#a_phone").value = ph; }
-      const d = { appLogo: safeImg(logoDraft), appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), supportHours: $("#a_hours").value.trim(), gstin: $("#a_gst").value.trim().toUpperCase(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), gaId: $("#a_ga").value.trim().toUpperCase(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
+      const d = { appLogo: safeImg(logoDraft), appName: $("#a_name").value.trim(), supportPhone: $("#a_phone").value.trim(), supportWa: $("#a_wa").value.replace(/\D/g, "").slice(-10), supportHours: $("#a_hours").value.trim(), gstin: $("#a_gst").value.trim().toUpperCase(), priceText: $("#a_price").value.trim(), bizName: $("#a_biz").value.trim(), supportEmail: $("#a_mail").value.trim(), gaId: $("#a_ga").value.trim().toUpperCase(), bizAddress: $("#a_addr").value.trim(), notice: $("#a_notice").value.trim() };
       try { await S.db.doc("app/settings").set(d, { merge: true }); S.app = { ...S.app, ...d }; S.dirty = false; toast("Settings saved"); render(); } catch (e) { toast(errMsg(e), "err"); }
     };
   }
