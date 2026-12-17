@@ -407,7 +407,7 @@ function render() {
   const L = S.lab || {};
   const labName = L.name || cachedBrand() || S.profile.labName || "PathoSathi";
   $("#brandName").textContent = labName;
-  { const lg = labLogo(S.lab || {}), bm = $("#brandMark"); if (lg) { if (bm.dataset.src !== lg) { bm.innerHTML = `<img src="${lg}" alt="">`; bm.dataset.src = lg; } } else { bm.textContent = labName.trim().charAt(0).toUpperCase() || "L"; bm.dataset.src = ""; } }
+  { const lg = labLogo(S.lab || {}), bm = $("#brandMark"); if (lg) { if (bm.dataset.src !== lg) { bm.innerHTML = `<img src="${lg}" alt="Lab logo">`; bm.dataset.src = lg; } } else { bm.textContent = labName.trim().charAt(0).toUpperCase() || "L"; bm.dataset.src = ""; } }
   document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
@@ -3306,7 +3306,7 @@ const loginView = {
     const wa = S.app.supportWa || (sup && !S.app.supportPhone ? sup : "");
     const help = sup || wa ? `<div class="auth-help">Need help or an activation code? ${sup && S.app.supportPhone ? `Call <b>${esc(S.app.supportPhone)}</b>` : ""}${wa ? `${S.app.supportPhone ? " or " : ""}<a href="${esc(waTo(wa, "Namaste, mujhe " + (S.app.appName || window.APP_NAME || "PathoSathi") + " ke baare mein jaankari chahiye.") || "#")}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">WhatsApp ${esc(wa)}</a>` : ""}${S.app.priceText ? " · " + esc(S.app.priceText) : ""}${S.app.supportEmail ? `<br><span class="small">Email: ${esc(S.app.supportEmail)}</span>` : ""}${S.app.supportHours ? `<br><span class="small">Support hours: ${esc(S.app.supportHours)}</span>` : ""}</div>` : "";
     const brand = `<aside class="auth-brand">
-        <div class="auth-logo"><div class="mk">${appLogo() ? `<img src="${appLogo()}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`}</div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
+        <div class="auth-logo"><div class="mk">${appLogo() ? `<img src="${appLogo()}" alt="${esc(appName)} logo">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`}</div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
         <div class="auth-pitch">
           <h2>${esc(S.app.loginTitle || "Patient reports, bills and records in one place")}</h2>
           <p>${esc(S.app.loginSub || "Made for pathology and diagnostic labs. Register a patient, enter results and print the report on your own letterhead in minutes.")}</p>
