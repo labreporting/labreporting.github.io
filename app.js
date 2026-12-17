@@ -1266,7 +1266,13 @@ function drawWatermark(doc, L) {
 }
 const imgFmt = u => /^data:image\/png/i.test(u) ? "PNG" : "JPEG";
 function drawLetterhead(doc, L, key, tabText) {
-  if (key === "custom") { try { doc.addImage(safeImg(L.lhImg), "JPEG", 0, 0, 210, 297); } catch (e) {} return; }
+  if (key === "custom") {
+    try {
+      doc.addImage(safeImg(L.lhImg), "JPEG", 0, 0, 210, 297);
+      if (tabText === "soft") { const { top, bottom } = pdfLayout(L); doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.88 })); doc.setFillColor(255, 255, 255); doc.rect(8, top - 2, 194, 297 - top - bottom + 4, "F"); doc.restoreGraphicsState(); }   // soft white sheet so plain typewriter text stays easy to read over the letterhead art
+    } catch (e) { try { doc.restoreGraphicsState(); } catch (e2) {} }
+    return;
+  }
   const W = 210, M = 14, d = LH_DESIGNS[key], [r, g, b] = d.color;
   const name = L.name || "Your Lab Name", tag = L.tagline || DEFAULT_TAGLINE, svc = labServices(L).toUpperCase(), ini = (name.trim().charAt(0) || "L").toUpperCase();
   const contact = [L.phone && "Ph: " + L.phone, L.email].filter(Boolean).join("   |   ");
@@ -1426,6 +1432,8 @@ function pdfPatientBox(doc, c, W, M, y, rightRows) {
   });
   draw(L1, M + 3); draw(rightRows, W / 2 + 6);
 }
+// One line of text that must not run into the next column: cut it with "..." when it is wider than maxW (mm) in the current font.
+function fitText(doc, t, maxW) { t = String(t); if (doc.getTextWidth(t) <= maxW) return t; while (t.length > 1 && doc.getTextWidth(t + "...") > maxW) t = t.slice(0, -1); return t.trimEnd() + "..."; }
 // Space left blank when printing on the lab's own pre-printed letterhead paper.
 // Auto-fit for the lab's own letterhead picture: look at the picture once and find where the header ends and where the footer begins,
 // so the report fits the free middle part without the lab typing any numbers. Cached per picture. Typing your own numbers is still possible ("I will set the space myself").
@@ -1469,7 +1477,7 @@ function makeReportPDF(c, withLH, Lx, url) {
   const key = lhDesign(L);
   if (L.reportStyle === "classic") {
     if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportClassic(c, doc, L, top, bottom); }
-    if (key === "custom") { const { top, bottom } = pdfLayout(L); return makeReportClassic(c, doc, L, top, bottom, { deco: () => drawLetterhead(doc, L, key) }); }
+    if (key === "custom") { const { top, bottom } = pdfLayout(L); return makeReportClassic(c, doc, L, top, bottom, { deco: () => drawLetterhead(doc, L, key, "soft") }); }
     return makeReportClassic(c, doc, L, LHD(key).h + 4, 36, { deco: () => drawLetterhead(doc, L, key), foot: () => drawLetterFooter(doc, L, key, true) });
   }
   if (!withLH) { const { top, bottom } = pdfLayout(L); return makeReportModern(c, doc, L, top, bottom, { pre: true, url }); }
@@ -1505,9 +1513,9 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.setDrawColor(40); doc.setLineWidth(0.3); doc.rect(M, TOP, W - 2 * M, BOXH);
     doc.setFont("helvetica", "bold"); doc.setFontSize(9.8); doc.setTextColor(0);
     const left = [["Patient Name", pname(p)], ["Age & Sex", ageTxt], ["Address", p.address || "-"], ["Mobile No.", p.mobile || "-"], ["Referred By", (p.refDoctor || "Self").toUpperCase()]];
-    left.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.4; doc.text(r[0], M + 2.5, yy); doc.text(": " + String(r[1]).slice(0, 36), M + 30, yy); });
+    left.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.4; doc.text(r[0], M + 2.5, yy); doc.text(fitText(doc, ": " + String(r[1]), 63), M + 30, yy); });
     const right = [["Sl. No.", c.regNo], ["Collection Date", dt(c.sampleAt || c.createdAt)], ["Reporting Date", dt(c.completedAt || new Date().toISOString())], ["Collection Centre", c.sampleColl || "-"]];
-    right.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.6; doc.setFont("helvetica", "bold"); doc.text(r[0], 109, yy); doc.text(": " + String(r[1]), 139, yy); });
+    right.forEach((r, i) => { const yy = TOP + 5.3 + i * 5.6; doc.setFont("helvetica", "bold"); doc.text(r[0], 109, yy); doc.text(fitText(doc, ": " + String(r[1]), qr ? 31 : 60), 139, yy); });
     if (qr) { const sz = 22, x0 = W - M - sz - 2, y0 = TOP + 3.5, u = sz / qr.n; doc.setFillColor(0, 0, 0); for (let r = 0; r < qr.n; r++) for (let k = 0; k < qr.n; k++) if (qr.isDark(r, k)) doc.rect(x0 + k * u, y0 + r * u, u + 0.02, u + 0.02, "F"); }
   };
   pageTop();
@@ -1842,6 +1850,7 @@ function makeBillPDF(c, withLH) {
   pdfPatientBox(doc, c, W, M, TOP + 8, [["Bill No", c.regNo], ["Date", fmtDT(c.createdAt)], ["Status", m.due > 0 ? "Balance due" : "Paid"], ["", ""]]);
   doc.autoTable({
     startY: TOP + 36, margin: { top: TOP, left: M, right: M, bottom: BOT }, theme: "striped",
+    willDrawPage: d => { if (withLH && d.pageNumber > 1) drawLetterhead(doc, L, key, "BILL"); },   // later pages of a long bill get the letterhead too, drawn before the rows
     head: [["#", "Test", "Amount"]],
     body: (c.packages || []).map(k => ["", "Package: " + k.name + "\n(" + (c.tests || []).filter(t => t.pkg === k.id).map(t => t.code || t.name).join(", ") + ")", rsPdf(k.price)])
       .concat((c.tests || []).filter(t => !t.pkg).map(t => ["", t.name, rsPdf(t.price)])).map((r, i) => { r[0] = i + 1; return r; }),
@@ -2973,8 +2982,8 @@ views.settings = {
         </div>
         <div class="row">
           <label for="s_lhManual" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="s_lhManual" type="checkbox" style="width:auto" ${L.lhManual ? "checked" : ""}> I will set the top and bottom space myself (if you add your own letterhead picture, the space is otherwise set automatically)</label>
-          <label for="s_lhTop">Blank space at top (mm, pre-printed paper)<input id="s_lhTop" type="number" min="10" max="120" value="${esc(L.lhTop ?? 70)}"></label>
-          <label for="s_lhBottom">Blank space at bottom (mm, pre-printed paper)<input id="s_lhBottom" type="number" min="10" max="120" value="${esc(L.lhBottom ?? 40)}"></label>
+          <label for="s_lhTop">Blank space at top (mm, pre-printed paper)<input id="s_lhTop" type="number" min="10" max="120" value="${esc((lhFitGet(L) || {}).top ?? L.lhTop ?? 70)}"></label>
+          <label for="s_lhBottom">Blank space at bottom (mm, pre-printed paper)<input id="s_lhBottom" type="number" min="10" max="120" value="${esc((lhFitGet(L) || {}).bottom ?? L.lhBottom ?? 40)}"></label>
         </div>
         <p class="small muted" style="margin:0">If the report overlaps your letterhead's header, increase the top space. If it touches the signatures, increase the bottom space. Print at 100% scale (not "Fit to page").</p>
         <label for="s_newPage" style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14px"><input id="s_newPage" type="checkbox" style="width:auto" ${L.newPagePerDept ? "checked" : ""}> Start each department (Haematology, Biochemistry…) on a new page</label>
