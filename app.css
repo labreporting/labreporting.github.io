@@ -1,6 +1,6 @@
 /* Layout: fixed left rail (top strip on phones) + scrolling work area of cards. Clinical slate with a lab-teal accent. */
 :root{
-  --bg:#f2f5f6; --card:#ffffff; --ink:#13262e; --muted:#5d727b; --line:#dde5e8;
+  --bg:#dbe6e9; --card:#ffffff; --ink:#13262e; --muted:#5d727b; --line:#dde5e8;
   --accent:#0b6e78; --accent-ink:#ffffff; --accent-soft:#e3f1f2;
   --high:#b42318; --high-soft:#fdecea; --low:#1d4ed8; --low-soft:#e8eefc;
   --ok:#1f7a4a; --ok-soft:#e5f4ec; --warn:#a15c07; --warn-soft:#fdf1df;
@@ -484,3 +484,6 @@ img,svg,canvas,video{max-width:100%}
 #view .kpi:hover,#view .quick a:hover{transform:translateY(-3px)}
 @media(max-width:900px){#view:before{left:0;width:300px}#view .card,#view .kpi,#view .quick a{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}}
 @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){#view .card,#view .kpi,#view .quick a{background:var(--card)}}
+:root:not([data-theme="dark"]) body{background:linear-gradient(160deg,#d5e3e7 0%,#e0e9ec 45%,#d9e2ee 100%) fixed}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{background:var(--bg)}}
+:root:not([data-theme="dark"]) #view:before{background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 32%,transparent),transparent)}
