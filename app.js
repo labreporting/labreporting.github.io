@@ -309,12 +309,30 @@ function egfrOf(params, p) {
   const F = p.gender === "Female", k = F ? 0.7 : 0.9, a = F ? -0.241 : -0.302;
   return Math.round(142 * Math.pow(Math.min(sc / k, 1), a) * Math.pow(Math.max(sc / k, 1), -1.2) * Math.pow(0.9938, age) * (F ? 1.012 : 1));
 }
+// Optional lab setting "Monocytes automatic": Monocytes = 100 - (Neutrophils + Lymphocytes + Eosinophils + Basophils). Off unless the lab turns it on.
+const dlcFind = (params, key) => (params || []).find(x => !x.head && String(x.name).trim().toLowerCase().startsWith(key));
+function dlcMonoVal(params) {
+  const n = dlcFind(params, "neutrophil"), l = dlcFind(params, "lymphocyte"), e = dlcFind(params, "eosinophil"), b = dlcFind(params, "basophil");
+  const v = [n, l, e].map(x => x ? num(x.value) : null); if (v.some(x => x === null)) return null;
+  const r = Math.round((100 - v[0] - v[1] - v[2] - ((b && num(b.value)) || 0)) * 10) / 10; return r >= 0 ? r : null;
+}
+function dlcMark(tests) {
+  const on = !!(S.lab && S.lab.dlcAuto === true);
+  (tests || []).forEach(t => {
+    const ps = t.params || [], m = dlcFind(ps, "monocyte");
+    if (!m) return;
+    if (!on) { if (m.dlcAuto) { delete m.dlcAuto; delete m.soft; delete m.manual; } return; }
+    if (m.formula || m.calc || !dlcFind(ps, "neutrophil") || !dlcFind(ps, "lymphocyte") || !dlcFind(ps, "eosinophil")) return;
+    m.dlcAuto = true; m.soft = true;
+    if (String(m.value ?? "").trim() && !m.manual) m.manual = true;   // a value already saved in this report is never replaced
+  });
+}
 // formula: always calculated (read-only). soft formula: filled automatically until the user types the machine value.
 function applyFormulas(params, patient) {
   const changed = [];
   for (let pass = 0; pass < 2; pass++) params.forEach((pr, i) => {
-    if (pr.head || (!pr.formula && !pr.calc) || (pr.soft && pr.manual)) return;
-    let v = pr.calc === "egfr" ? egfrOf(params, patient) : evalFormula(pr.formula, params); if (v !== null && pr.soft) v = Math.round(v * 10) / 10; const s = v === null ? "" : String(v);
+    if (pr.head || (!pr.formula && !pr.calc && !pr.dlcAuto) || (pr.soft && pr.manual)) return;
+    let v = pr.dlcAuto ? dlcMonoVal(params) : pr.calc === "egfr" ? egfrOf(params, patient) : evalFormula(pr.formula, params); if (v !== null && pr.soft) v = Math.round(v * 10) / 10; const s = v === null ? "" : String(v);
     if (String(pr.value ?? "") !== s) { pr.value = s; if (!changed.includes(i)) changed.push(i); }
   });
   return changed;
@@ -973,7 +991,7 @@ views.case = {
   html(id) {
     const c = S.cases.find(x => x.id === id);
     if (!c) return S.got.cases ? `<div class="card empty">This patient record was not found. It may have been deleted. <a href="#cases">Back to list</a></div>` : `<div class="card empty">Loading…</div>`;
-    cw = clone(c);
+    cw = clone(c); dlcMark(cw.tests);
     // Titre tests (Widal etc.) get an "Interpretation" line so the overall Positive / Negative can be given after the titres.
     (cw.tests || []).forEach(t => { const ps = t.params || []; if (ps.some(x => /^<\s*1\s*:\s*\d+/.test(String(x.ref || "").trim())) && !ps.some(x => /^interpretation$/i.test(x.name))) ps.push({ name: "Interpretation", unit: "", low: "", high: "", lowF: "", highF: "", ref: "Negative", options: "Negative, Positive", value: "" }); });
     const p = cw.patient || {}, m = money(cw);
@@ -3005,6 +3023,7 @@ views.settings = {
         <div class="logo-row"><div class="logo-box" id="lhImgBox" style="width:110px;height:150px"></div>
           <div class="stack" style="gap:8px"><div class="actions"><label class="btn ghost" for="s_lhImgFile" style="cursor:pointer">Upload my letterhead</label><input id="s_lhImgFile" type="file" accept="image/*" style="display:none"><button class="btn ghost" id="s_lhImgDel" type="button">Remove</button></div>
           <span class="small muted" id="s_lhImgNote"></span></div></div>
+        <label for="s_dlcAuto" style="flex-direction:row;align-items:flex-start;gap:8px;color:var(--ink);font-size:14px"><input id="s_dlcAuto" type="checkbox" style="width:auto;margin-top:3px" ${L.dlcAuto === true ? "checked" : ""}> <span>Fill <b>Monocytes</b> automatically in the differential count (100 minus Neutrophils, Lymphocytes, Eosinophils and Basophils). You can still type your own counted value in that box. Off by default.</span></label>
         <label for="s_badge" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px"><input id="s_badge" type="checkbox" style="width:auto" ${L.badge24 !== false ? "checked" : ""}> Show "24 Hour Emergency Service" badge (Ribbon design)</label>
         <div class="actions"><button class="btn ghost" id="s_prevLH" type="button">Preview sample – with letterhead</button><button class="btn ghost" id="s_prevPlain" type="button">Preview sample – without letterhead</button></div>
         <h2 style="margin-top:8px">Printing</h2>
@@ -3091,7 +3110,7 @@ views.settings = {
       L.lhDesign = ($("input[name=lhd]:checked") || {}).value || "ribbon";
       L.logo = logoDraft; L.noLogo = $("#s_noLogo").checked; L.lhImg = lhDraft; L.lhManual = $("#s_lhManual").checked;
       L.sigPath = sigDraft.sigPath; L.sigTech = sigDraft.sigTech;
-      L.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; L.badge24 = $("#s_badge").checked;
+      L.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; L.badge24 = $("#s_badge").checked; L.dlcAuto = $("#s_dlcAuto").checked;
       L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 70));
       L.lhBottom = Math.min(120, Math.max(10, num($("#s_lhBottom").value) ?? 40));
       L.newPagePerDept = $("#s_newPage").checked;
