@@ -3238,10 +3238,6 @@ function sumCSV() {
 /* ---------------- licence helpers ---------------- */
 /* ---------------- admin control (Website Control page in the admin console) ---------------- */
 const featOn = k => (S.app.features || {})[k] !== false && ((S.license && S.license.features) || {})[k] !== false;
-function applyTheme() {
-  const c = S.app && S.app.themeColor, root = document.documentElement.style;
-  if (/^#[0-9a-f]{6}$/i.test(c || "")) { root.setProperty("--accent", c); root.setProperty("--accent-soft", "color-mix(in srgb," + c + " 12%,#fff)"); } else { root.removeProperty("--accent"); root.removeProperty("--accent-soft"); }
-}
 // Software name and logo chosen by the admin: browser tab title and tab icon.
 function applyBrand() {
   try {
