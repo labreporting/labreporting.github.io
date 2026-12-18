@@ -687,8 +687,8 @@ views.dashboard = {
     const week = days.reduce((a, d) => a + d.amt, 0), weekN = days.reduce((a, d) => a + d.n, 0);
     const tc = {}; S.cases.filter(c => c.date >= days[0].k).forEach(c => { (c.packages || []).forEach(k => tc["Package: " + k.name] = (tc["Package: " + k.name] || 0) + 1); (c.tests || []).filter(x => !x.pkg).forEach(x => tc[x.name] = (tc[x.name] || 0) + 1); });
     const top = Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 6), tmax = Math.max(1, ...top.map(x => x[1]));
-    return `
-      <div class="top"><div><div class="hello">${hello()} 👋</div><h1>${esc(S.lab.name || cachedBrand() || S.profile.labName || "Dashboard")}</h1><div class="sub">Here's what's happening in your lab today</div></div>
+    return `<div class="dash">
+      <div class="top"><div><div class="hello">${hello()} <span class="wave">👋</span></div><h1>${esc(S.lab.name || cachedBrand() || S.profile.labName || "Dashboard")}</h1><div class="sub">Here's what's happening in your lab today</div></div>
         <div class="actions"><a class="btn ghost" href="#summary">View summary</a><a class="btn" href="#register">+ New Patient</a></div></div>
       <div class="kpis">
         ${kpiI("users", "c1", "Patients today", todays.length, ready + " report" + (ready === 1 ? "" : "s") + " ready")}
@@ -712,7 +712,7 @@ views.dashboard = {
       <div class="grid2">
         <section class="card"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">Recent patients</h2><a class="small" style="color:var(--accent);font-weight:700;text-decoration:none" href="#cases">View all →</a></div>${caseTable(recent, true)}</section>
         <section class="card"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">Pending reports</h2><span class="pill pending">${pending.length}</span></div>${pending.length ? caseTable(pending.slice(0, 10), true) : `<div class="empty">All reports are complete. 🎉</div>`}</section>
-      </div>`;
+      </div></div>`;
   },
   bind() { bindCaseClicks(); }
 };

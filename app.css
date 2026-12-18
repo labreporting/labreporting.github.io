@@ -436,3 +436,31 @@ img,svg,canvas,video{max-width:100%}
 /* On phones, wide tables scroll sideways instead of squeezing every word onto its own line */
 @media(max-width:700px){.tbl-wrap>table{min-width:560px}}
 @media(max-width:900px){#setNav{position:static}}
+
+/* ---- Dashboard: glass cards and gentle motion ---- */
+.dash{position:relative;isolation:isolate}
+.dash:before,.dash:after{content:"";position:absolute;z-index:-1;border-radius:50%;filter:blur(46px);pointer-events:none}
+.dash:before{width:420px;height:300px;left:-60px;top:-30px;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 34%,transparent),transparent);animation:dfloat 16s ease-in-out infinite}
+.dash:after{width:380px;height:300px;right:-40px;top:140px;background:radial-gradient(closest-side,rgba(120,90,255,.20),transparent);animation:dfloat 19s -6s ease-in-out infinite reverse}
+@keyframes dfloat{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,26px) scale(1.12)}}
+.dash .kpi,.dash .quick a,.dash .card,.dash .banner{background:color-mix(in srgb,var(--card) 62%,transparent);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);border:1px solid rgba(255,255,255,.55);box-shadow:0 8px 28px rgba(16,40,48,.09),inset 0 1px 0 rgba(255,255,255,.6)}
+:root[data-theme="dark"] .dash .kpi,:root[data-theme="dark"] .dash .quick a,:root[data-theme="dark"] .dash .card{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);box-shadow:0 8px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dash .kpi,:root:not([data-theme="light"]) .dash .quick a,:root:not([data-theme="light"]) .dash .card{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);box-shadow:0 8px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)}}
+.dash .banner{background:color-mix(in srgb,var(--warn-soft) 70%,transparent)}
+.dash .top,.dash .kpi,.dash .quick a,.dash .banner,.dash .grid3>*,.dash .grid2>*{animation:dup .6s cubic-bezier(.2,.7,.2,1) both}
+.dash .kpi:nth-child(1){animation-delay:.05s}.dash .kpi:nth-child(2){animation-delay:.12s}.dash .kpi:nth-child(3){animation-delay:.19s}.dash .kpi:nth-child(4){animation-delay:.26s}.dash .kpi:nth-child(5){animation-delay:.33s}
+.dash .quick a:nth-child(1){animation-delay:.3s}.dash .quick a:nth-child(2){animation-delay:.36s}.dash .quick a:nth-child(3){animation-delay:.42s}.dash .quick a:nth-child(4){animation-delay:.48s}
+.dash .grid3>*,.dash .grid2>*{animation-delay:.5s}
+@keyframes dup{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.dash .kpi,.dash .quick a{transition:transform .25s,box-shadow .25s}
+.dash .kpi:hover,.dash .quick a:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(11,110,120,.18),inset 0 1px 0 rgba(255,255,255,.6)}
+.dash .quick a{position:relative;overflow:hidden}.dash .quick a:after{content:"";position:absolute;top:0;left:-70%;width:45%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-18deg);transition:left .6s}.dash .quick a:hover:after{left:130%}
+.dash .quick a:hover .ic{transform:scale(1.12) rotate(-6deg)}.dash .quick a .ic{transition:transform .25s}
+.dash .kpi.alert{animation:dup .6s both,dpulse 3s 1.2s ease-in-out infinite}@keyframes dpulse{50%{box-shadow:0 8px 28px rgba(16,40,48,.09),0 0 0 4px color-mix(in srgb,var(--warn) 22%,transparent)}}
+.dash .wave{display:inline-block;transform-origin:70% 70%;animation:dwave 2.4s 1s ease-in-out 2}@keyframes dwave{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(14deg)}20%,40%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
+.dash .chart .bar i{transform-origin:bottom;animation:dgrow .9s .6s cubic-bezier(.2,.7,.2,1) both}@keyframes dgrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.dash .toplist i,.dash .toplist .fill{animation:dbar .9s .7s both;transform-origin:left}@keyframes dbar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.dash *,.dash:before,.dash:after{animation:none!important;transition:none!important}}
+.dash{overflow-x:clip}
+.dash .kpi.alert{animation:dup .6s both,dpulse 3.4s 1.2s ease-in-out infinite}
+@keyframes dpulse{50%{box-shadow:0 8px 28px rgba(16,40,48,.09),0 0 0 3px color-mix(in srgb,var(--warn) 12%,transparent)}}
