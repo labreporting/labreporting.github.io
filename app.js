@@ -280,11 +280,21 @@ function flagOf(p, g, v) {
   if (hi !== null && n > hi) return "H";
   return "";
 }
+// Find the parameter a formula means. Exact name first; if the lab renamed it (e.g. "RBC Count" instead of "Total RBC Count"), match by meaning.
+const PARAM_ALIASES = [["rbc", /\b(rbc|red\s*blood|red\s*cell)/i], ["pcv", /\b(pcv|hct|haematocrit|hematocrit|packed\s*cell)/i], ["hb", /(^|\b)(hb|hgb|haemoglobin|hemoglobin)\b/i]];
+function findParam(params, name) {
+  const nm = String(name).trim().toLowerCase(), real = params.filter(x => !x.head);
+  let q = real.find(x => String(x.name).trim().toLowerCase() === nm); if (q) return q;
+  const norm = t => String(t).toLowerCase().replace(/[^a-z0-9]/g, "");
+  q = real.find(x => norm(x.name) === norm(name)); if (q) return q;
+  for (const [, re] of PARAM_ALIASES) if (re.test(name)) { const c = real.filter(x => re.test(x.name) && !x.formula && !x.calc && !/\b(mean|mc[hv]|mchc|corpuscular|distribution|rdw)\b/i.test(x.name)); if (c.length === 1) return c[0]; if (c.length > 1) return c[0]; }
+  return null;
+}
 // Formula like "{Bilirubin Total} - {Bilirubin Direct}" using other parameters of the same test.
 function evalFormula(f, params) {
   let ok = true;
   const expr = String(f || "").replace(/\{([^}]+)\}/g, (m, name) => {
-    const q = params.find(x => String(x.name).trim().toLowerCase() === name.trim().toLowerCase());
+    const q = findParam(params, name);
     const n = q ? num(q.value) : null; if (n === null) ok = false; return "(" + n + ")";
   });
   if (!ok || !expr.trim() || !/^[\d\s.+\-*/()e]*$/.test(expr)) return null;
