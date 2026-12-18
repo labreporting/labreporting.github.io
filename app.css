@@ -468,3 +468,19 @@ img,svg,canvas,video{max-width:100%}
 /* Already seen on this visit: refreshes of the dashboard must not replay the entrance animations */
 .dash.still .top,.dash.still .kpi,.dash.still .quick a,.dash.still .banner,.dash.still .grid3>*,.dash.still .grid2>*,.dash.still .wave,.dash.still .chart .bar i,.dash.still .toplist i,.dash.still .toplist .fill{animation:none!important}
 .dash.still .kpi.alert{animation:dpulse 3.4s ease-in-out infinite!important}
+
+/* ---- Glass look on every page ---- */
+#view{position:relative;isolation:isolate;overflow-x:clip}
+#view:before,#view:after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(60px);pointer-events:none}
+#view:before{width:440px;height:320px;left:260px;top:60px;background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 26%,transparent),transparent)}
+#view:after{width:420px;height:320px;right:0;bottom:40px;background:radial-gradient(closest-side,rgba(120,90,255,.15),transparent)}
+#view .card,#view .kpi,#view .quick a,#view .banner,#view .pick,#view .empty{background:color-mix(in srgb,var(--card) 66%,transparent);-webkit-backdrop-filter:blur(10px) saturate(150%);backdrop-filter:blur(10px) saturate(150%);border:1px solid rgba(255,255,255,.55);box-shadow:0 6px 22px rgba(16,40,48,.08),inset 0 1px 0 rgba(255,255,255,.55)}
+#view .card .card,#view .card .kpi,#view .card .pick,#view .card .empty,#view .card .banner{-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;background:color-mix(in srgb,var(--card) 80%,transparent)}
+#view .card.login,#view .modal .card{-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-theme="dark"] #view .card,:root[data-theme="dark"] #view .kpi,:root[data-theme="dark"] #view .quick a,:root[data-theme="dark"] #view .pick,:root[data-theme="dark"] #view .empty{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.11);box-shadow:0 6px 22px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07)}
+:root[data-theme="dark"] #view .card .card,:root[data-theme="dark"] #view .card .kpi,:root[data-theme="dark"] #view .card .pick{background:rgba(255,255,255,.04);box-shadow:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #view .card,:root:not([data-theme="light"]) #view .kpi,:root:not([data-theme="light"]) #view .quick a,:root:not([data-theme="light"]) #view .pick,:root:not([data-theme="light"]) #view .empty{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.11);box-shadow:0 6px 22px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07)}:root:not([data-theme="light"]) #view .card .card,:root:not([data-theme="light"]) #view .card .kpi,:root:not([data-theme="light"]) #view .card .pick{background:rgba(255,255,255,.04);box-shadow:none}}
+#view .card,#view .kpi{transition:transform .25s,box-shadow .25s}
+#view .kpi:hover,#view .quick a:hover{transform:translateY(-3px)}
+@media(max-width:900px){#view:before{left:0;width:300px}#view .card,#view .kpi,#view .quick a{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}}
+@supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){#view .card,#view .kpi,#view .quick a{background:var(--card)}}
