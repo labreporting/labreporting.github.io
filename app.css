@@ -464,3 +464,7 @@ img,svg,canvas,video{max-width:100%}
 .dash{overflow-x:clip}
 .dash .kpi.alert{animation:dup .6s both,dpulse 3.4s 1.2s ease-in-out infinite}
 @keyframes dpulse{50%{box-shadow:0 8px 28px rgba(16,40,48,.09),0 0 0 3px color-mix(in srgb,var(--warn) 12%,transparent)}}
+
+/* Already seen on this visit: refreshes of the dashboard must not replay the entrance animations */
+.dash.still .top,.dash.still .kpi,.dash.still .quick a,.dash.still .banner,.dash.still .grid3>*,.dash.still .grid2>*,.dash.still .wave,.dash.still .chart .bar i,.dash.still .toplist i,.dash.still .toplist .fill{animation:none!important}
+.dash.still .kpi.alert{animation:dpulse 3.4s ease-in-out infinite!important}

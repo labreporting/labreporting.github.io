@@ -419,10 +419,12 @@ function cur() {
 const views = {};
 const brandKey = "brand";
 const cachedBrand = () => { try { const v = (localStorage.getItem(brandKey) || "").split("|"); return S.user && v[0] === S.user.uid ? v.slice(1).join("|") : ""; } catch (e) { return ""; } };
+let DASH_SEEN = false;   // the dashboard entrance animation plays once per visit, not on every data refresh
 function render() {
   if (PUB) return renderPublic();
   if (S.status === "verify") return;
   const r = cur();
+  if (r.name !== "dashboard") DASH_SEEN = false;
   if (r.name === "admin") { location.replace("admin.html"); return; }
   document.body.classList.toggle("staffmode", !!S.isStaff);
   { const M = S.app.maintenance; if (M && M.on && S.user && !S.isAdmin && S.status !== "login") { $("#view").innerHTML = `<div class="card login" style="margin:60px auto;max-width:480px;text-align:center"><h1>🛠 Under maintenance</h1><p class="muted" style="white-space:pre-line">${esc(M.msg || "We are making the software better. Please try again in a little while.")}</p><div class="actions" style="justify-content:center"><button class="btn ghost" id="mt_re" type="button">Check again</button></div></div>`; $("#mt_re").onclick = () => location.reload(); renderBanner(); return; } }
@@ -687,7 +689,8 @@ views.dashboard = {
     const week = days.reduce((a, d) => a + d.amt, 0), weekN = days.reduce((a, d) => a + d.n, 0);
     const tc = {}; S.cases.filter(c => c.date >= days[0].k).forEach(c => { (c.packages || []).forEach(k => tc["Package: " + k.name] = (tc["Package: " + k.name] || 0) + 1); (c.tests || []).filter(x => !x.pkg).forEach(x => tc[x.name] = (tc[x.name] || 0) + 1); });
     const top = Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 6), tmax = Math.max(1, ...top.map(x => x[1]));
-    return `<div class="dash">
+    const dashStill = DASH_SEEN; DASH_SEEN = true;
+    return `<div class="dash${dashStill ? " still" : ""}">
       <div class="top"><div><div class="hello">${hello()} <span class="wave">👋</span></div><h1>${esc(S.lab.name || cachedBrand() || S.profile.labName || "Dashboard")}</h1><div class="sub">Here's what's happening in your lab today</div></div>
         <div class="actions"><a class="btn ghost" href="#summary">View summary</a><a class="btn" href="#register">+ New Patient</a></div></div>
       <div class="kpis">
