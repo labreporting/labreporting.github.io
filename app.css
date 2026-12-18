@@ -427,3 +427,12 @@ tr.phead td{background:var(--accent-soft);color:var(--ink);font-weight:800;font-
 .grid-case>*,.grid-reg>*,.grid2>*,.grid3>*,.stack>*,.card,section,#view{min-width:0;max-width:100%}
 .tbl-wrap{max-width:100%;-webkit-overflow-scrolling:touch}
 img,svg,canvas,video{max-width:100%}
+
+/* Settings quick jump bar */
+#setNav{position:sticky;top:0;z-index:15;display:flex;gap:8px;overflow-x:auto;padding:10px 2px;margin:0 0 12px;background:var(--bg);scrollbar-width:thin}
+#setNav a{flex:none;text-decoration:none;font-size:13px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:1px solid var(--line);padding:6px 13px;border-radius:99px;white-space:nowrap}
+#setNav a:hover{background:var(--accent);color:#fff}
+.card[id^="sec"]{scroll-margin-top:64px}
+/* On phones, wide tables scroll sideways instead of squeezing every word onto its own line */
+@media(max-width:700px){.tbl-wrap>table{min-width:560px}}
+@media(max-width:900px){#setNav{position:static}}

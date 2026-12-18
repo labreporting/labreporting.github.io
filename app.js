@@ -3044,6 +3044,14 @@ views.settings = {
     `;
   },
   bind() {
+    // Quick jump bar: one chip per section so a long settings page is easy to move around (no option is hidden or removed).
+    try {
+      const root = $("#view") || document.querySelector("main") || document, secs = [...root.querySelectorAll("section.card, .card")].filter(c => c.querySelector("h2, h3") && c.closest("main, #view, body"));
+      const seen = new Set(), chips = [];
+      secs.forEach((c, k) => { const h = c.querySelector("h2, h3"), t = (h.textContent || "").replace(/[^\w &/()-]/g, "").trim(); if (!t || seen.has(t) || t.length > 28 || !c.querySelector("input, select, textarea, button")) return; seen.add(t); c.id = c.id || "sec" + k; chips.push([c.id, t]); });
+      const first = secs[0];
+      if (first && chips.length > 2 && !document.getElementById("setNav")) { const n = document.createElement("div"); n.id = "setNav"; n.setAttribute("role", "navigation"); n.setAttribute("aria-label", "Settings sections"); n.innerHTML = chips.map(([id, t]) => `<a href="#" data-j="${id}">${esc(t)}</a>`).join(""); n.addEventListener("click", e => { const a = e.target.closest("a[data-j]"); if (!a) return; e.preventDefault(); const el = document.getElementById(a.dataset.j); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }); first.parentNode.insertBefore(n, first); }
+    } catch (e) { console.warn("setNav", e); }
     $$("#view input, #view textarea").forEach(i => i.addEventListener("input", () => dirty = true));
     $$("input[name=lhd]").forEach(i => i.addEventListener("change", () => { dirty = true; $$(".lhcard").forEach(c => c.classList.toggle("on", c.contains(i) && i.checked)); }));
     $$("input[name=pm]").forEach(i => i.addEventListener("change", () => dirty = true));
