@@ -1514,8 +1514,9 @@ function lhFitCompute(u) {
       x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data;
       const ink = (y, a, b) => { let n = 0, t = 0; for (let i = Math.floor(W * a); i < Math.floor(W * b); i++, t++) { const p = (y * W + i) * 4; if (d[p] < 232 || d[p + 1] < 232 || d[p + 2] < 232) n++; } return n / t; };
       const free = y => ink(y, 0.33, 0.67) < 0.03;   // middle of the page is empty = the report can go here
-      let top = 0; while (top < H && !free(top)) top++;
-      while (top < H - 1 && !(free(top) && free(top + 1) && free(top + 2) && free(top + 3))) top++;   // first clear stretch under the header
+      const freeW = y => free(y) && ink(y, 0.03, 0.97) < 0.03;   // the whole width where the report table sits must be clear too (curved headers dip lower at the sides)
+      const findTop = f => { let t = 0; while (t < H && !f(t)) t++; while (t < H - 1 && !(f(t) && f(t + 1) && f(t + 2) && f(t + 3))) t++; return t; };
+      let top = findTop(freeW); if (top > H * 0.42) top = findTop(free);   // a side border running down the whole page: fall back to the middle only   // first clear stretch under the header
       let bot = H - 1; while (bot > top && !free(bot)) bot--;
       while (bot > top && !(free(bot) && free(bot - 1) && free(bot - 2) && free(bot - 3))) bot--;
       let side = false; for (let y = Math.max(top, bot - Math.round(14 / mm)); y <= bot; y++) if (ink(y, 0, 0.3) > 0.03 || ink(y, 0.7, 1) > 0.03) { side = true; break; }
@@ -3076,6 +3077,7 @@ views.settings = {
     let lhDraft = safeImg(S.lab.lhImg);
     const showLhImg = () => { $("#lhImgBox").innerHTML = lhDraft ? `<img src="${lhDraft}" alt="Letterhead" style="max-width:100%;max-height:100%">` : "None"; $("#s_lhImgNote").textContent = lhDraft ? "Your letterhead is added. Press Save settings. Use the preview buttons to check it." : "No letterhead picture added. The design chosen above is used."; };
     showLhImg();
+    ["#s_lhTop", "#s_lhBottom"].forEach(q => { const e = $(q); if (e) e.addEventListener("input", () => { const m = $("#s_lhManual"); if (m && !m.checked) { m.checked = true; dirty = true; } }); });
     $("#s_lhImgDel").onclick = () => { lhDraft = ""; dirty = true; showLhImg(); toast("Removed. Press Save settings."); };
     $("#s_lhImgFile").onchange = e => {
       const f = e.target.files[0]; if (!f) return;
