@@ -2040,7 +2040,7 @@ function stdPlan() {
   const defs = window.DEFAULT_TESTS || []; if (!defs.length) { toast("default-tests.js is missing.", "err"); return null; }
   const used = new Set(), upd = [], add = [];
   defs.forEach(d => { const cur = S.tests.find(t => t.id === d.id); if (cur) { used.add(cur.id); if (!isCustomTest(cur)) upd.push([cur, d]); } });
-  defs.forEach(d => { if (upd.some(u => u[1] === d)) return; const cur = S.tests.find(t => !used.has(t.id) && tKey(t.name) === tKey(d.name)); if (cur) { used.add(cur.id); if (!isCustomTest(cur)) upd.push([cur, d]); } else add.push(d); });
+  defs.forEach(d => { if (upd.some(u => u[1] === d)) return; if (S.tests.some(t => t.id === d.id)) return; /* the lab's own edited copy stays */ const cur = S.tests.find(t => !used.has(t.id) && tKey(t.name) === tKey(d.name)); if (cur) { used.add(cur.id); if (!isCustomTest(cur)) upd.push([cur, d]); } else add.push(d); });
   return { upd, add };
 }
 const stdMissing = () => (window.DEFAULT_TESTS || []).filter(d => !S.tests.some(t => t.id === d.id || tKey(t.name) === tKey(d.name))).length;
@@ -2166,7 +2166,7 @@ views.test = {
       if (bad) { toast(`Low/High for “${bad.name}” must be numbers. Put text in Reference text.`, "err"); return; }
       const badF = t.params.find(p => p.formula && !/^[\d\s.+\-*/()]*$/.test(p.formula.replace(/\{[^}]+\}/g, "1")));
       if (badF) { toast(`Formula for “${badF.name}” can use only {Parameter name}, numbers and + - * / ( ).`, "err"); return; }
-      if (!isNew0) { t.custom = true; t.std = window.STD_TESTS_VER || 0; }   // edited by the lab: from now on it stays exactly as the lab set it
+      t.custom = true; if (!isNew0) t.std = window.STD_TESTS_VER || 0;   // edited by the lab: from now on it stays exactly as the lab set it
       if (await put("tests/" + tw.id, t)) { dirty = false; toast("Test saved"); location.hash = "tests"; }
     };
     $("#t_std") && ($("#t_std").onclick = async () => {
