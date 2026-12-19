@@ -564,3 +564,27 @@ img,svg,canvas,video{max-width:100%}
   .auth-brand{padding:22px 48px 18px}
   .auth-pitch p{margin-bottom:12px}
 }
+/* Login: glass look */
+.auth-side{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(160deg,#dff1f3 0%,#e8eefb 55%,#e3f4ef 100%)}
+.auth-side:before,.auth-side:after{content:"";position:absolute;z-index:-1;border-radius:50%;filter:blur(60px);pointer-events:none}
+.auth-side:before{width:380px;height:380px;left:-80px;top:-60px;background:radial-gradient(circle,rgba(20,160,175,.55),transparent 70%);animation:agl 16s ease-in-out infinite}
+.auth-side:after{width:420px;height:420px;right:-120px;bottom:-100px;background:radial-gradient(circle,rgba(110,120,235,.42),transparent 70%);animation:agl 20s ease-in-out infinite reverse}
+@keyframes agl{0%,100%{transform:translate(0,0)}50%{transform:translate(40px,30px)}}
+.auth-card{padding:24px 28px 18px;border-radius:22px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.75);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 20px 50px rgba(16,60,70,.16),inset 0 1px 0 rgba(255,255,255,.8)}
+.auth-card input{background-color:rgba(255,255,255,.62);border-color:rgba(120,160,168,.35)}
+.auth-card input:focus{background-color:rgba(255,255,255,.85)}
+.auth-card .btn.demo{background:rgba(255,247,230,.7)}
+:root[data-theme="dark"] .auth-side{background:linear-gradient(160deg,#0b1d21 0%,#10202e 55%,#0d2323 100%)}
+:root[data-theme="dark"] .auth-card{background:rgba(22,33,37,.55);border-color:rgba(255,255,255,.12);box-shadow:0 20px 50px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08)}
+:root[data-theme="dark"] .auth-card input{background-color:rgba(10,18,20,.55);border-color:rgba(255,255,255,.14)}
+:root[data-theme="dark"] .auth-card input:focus{background-color:rgba(10,18,20,.8)}
+:root[data-theme="dark"] .auth-card .btn.demo{background:rgba(255,247,230,.92)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .auth-side{background:linear-gradient(160deg,#0b1d21 0%,#10202e 55%,#0d2323 100%)}
+  :root:not([data-theme="light"]) .auth-card{background:rgba(22,33,37,.55);border-color:rgba(255,255,255,.12);box-shadow:0 20px 50px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08)}
+  :root:not([data-theme="light"]) .auth-card input{background-color:rgba(10,18,20,.55);border-color:rgba(255,255,255,.14)}
+  :root:not([data-theme="light"]) .auth-card .btn.demo{background:rgba(255,247,230,.92)}
+}
+@media (max-width:900px){.auth-card{padding:20px 20px 14px;border-radius:18px}.auth-side{place-items:start center}}
+@media (min-width:901px) and (max-height:760px){.auth-card{padding:16px 24px 12px}}
+@media (prefers-reduced-motion:reduce){.auth-side:before,.auth-side:after{animation:none!important}}
