@@ -3377,22 +3377,20 @@ const loginView = {
     const ck = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
     const sup = S.app.supportPhone || window.SUPPORT_PHONE;
     const wa = S.app.supportWa || (sup && !S.app.supportPhone ? sup : "");
-    const help = sup || wa ? `<div class="auth-help">Need help or an activation code? ${sup && S.app.supportPhone ? `Call <b>${esc(S.app.supportPhone)}</b>` : ""}${wa ? `${S.app.supportPhone ? " or " : ""}<a href="${esc(waTo(wa, "Namaste, mujhe " + (S.app.appName || window.APP_NAME || "PathoSathi") + " ke baare mein jaankari chahiye.") || "#")}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">WhatsApp ${esc(wa)}</a>` : ""}${S.app.priceText ? " · " + esc(S.app.priceText) : ""}${S.app.supportEmail ? `<br><span class="small">Email: ${esc(S.app.supportEmail)}</span>` : ""}${S.app.supportHours ? `<br><span class="small">Support hours: ${esc(S.app.supportHours)}</span>` : ""}</div>` : "";
+    const help = sup || wa ? `<div class="auth-help">Need help or an activation code? ${sup && S.app.supportPhone ? `Call <b>${esc(S.app.supportPhone)}</b>` : ""}${wa ? `${S.app.supportPhone ? " or " : ""}<a href="${esc(waTo(wa, "Namaste, mujhe " + (S.app.appName || window.APP_NAME || "PathoSathi") + " ke baare mein jaankari chahiye.") || "#")}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">WhatsApp ${esc(wa)}</a>` : ""}${S.app.priceText ? " · " + esc(/^[\d,.\s]+$/.test(String(S.app.priceText)) ? "Plans from ₹" + String(S.app.priceText).trim() : S.app.priceText) : ""}${S.app.supportEmail ? `<br><span class="small">Email: ${esc(S.app.supportEmail)}</span>` : ""}${S.app.supportHours ? `<br><span class="small">Support hours: ${esc(S.app.supportHours)}</span>` : ""}</div>` : "";
     const brand = `<aside class="auth-brand">
         <div class="auth-logo"><div class="mk">${appLogo() ? `<img src="${appLogo()}" alt="${esc(appName)} logo">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>`}</div><div><b>${esc(appName)}</b><small>Pathology lab software</small></div></div>
         <div class="auth-pitch">
           <h2>${esc(S.app.loginTitle || "Patient reports, bills and records in one place")}</h2>
           <p>${esc(S.app.loginSub || "Made for pathology and diagnostic labs. Register a patient, enter results and print the report on your own letterhead in minutes.")}</p>
-          <ul class="auth-feats">
-            <li>${ck}<span>Patient registration with automatic Reg No</span></li>
-            <li>${ck}<span>Reports with normal ranges and High / Low marking</span></li>
-            <li>${ck}<span>Print on your own letterhead, bills and payment dues</span></li>
-            <li>${ck}<span>Daily and monthly summary, doctor-wise referral report</span></li>
-          </ul>
+<ul class="auth-feats"><li><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M22 11h-6"/></svg></span><span><b>Patient registration</b><small>Automatic Reg No, doctor and payment details</small></span></li><li><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/></svg></span><span><b>Smart reports</b><small>Normal ranges, High / Low marking and auto-calculation</small></span></li><li><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></svg></span><span><b>Your own letterhead</b><small>Reports, bills and payment dues on your design</small></span></li><li><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 14l4-4 3 3 5-6"/></svg></span><span><b>Daily and monthly summary</b><small>Income, expenses and doctor-wise referral report</small></span></li></ul>
         </div>
-        <div class="auth-foot"><span>Works on computer and mobile</span><span>Data saved securely online</span><span>Every lab's data kept separate</span></div>
+        <div class="auth-mock" aria-hidden="true"><div class="am-h"><i></i><div><b>Sample Report</b><small>Reg No 261219-001</small></div><span class="am-ok">Ready</span></div>
+          <div class="am-r"><span>Haemoglobin</span><b>13.2 <em>g/dL</em></b></div><div class="am-r"><span>Total WBC Count</span><b>7,400 <em>/cumm</em></b></div><div class="am-r hi"><span>Blood Sugar (F)</span><b>118 <em>mg/dL</em> ▲</b></div>
+          <div class="am-f"><span>✓ Sent on WhatsApp</span><span>QR verified</span></div></div>
+        <div class="auth-foot"><span>🖥️ Works on computer and mobile</span><span>🔒 Data saved securely online</span><span>🏥 Every lab's data kept separate</span></div>
       </aside>`;
-    const pw = (id, ac) => `<div class="pw"><input id="${id}" type="password" autocomplete="${ac}" required minlength="6"><button type="button" data-pw="${id}" aria-label="Show password">Show</button></div>`;
+    const pw = (id, ac) => `<div class="pw"><input id="${id}" class="ico k" type="password" autocomplete="${ac}" required minlength="6"><button type="button" data-pw="${id}" aria-label="Show password">Show</button></div>`;
     const demo = loginMode === "demo";
     if (S.app.signupOn === false && (loginMode === "signup" || loginMode === "demo")) loginMode = "login";
     if (loginMode === "signup" || loginMode === "demo") return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
@@ -3418,9 +3416,9 @@ const loginView = {
         <div class="auth-help legal">By creating an account you agree to our <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>. See also <a href="refund.html" target="_blank" rel="noopener">Refund Policy</a> and <a href="dpa.html" target="_blank" rel="noopener">Data Agreement</a>.</div>
       </div></section></div>`;
     return `<div class="auth-wrap">${brand}<section class="auth-side"><div class="auth-card">
-        <h1>Welcome back</h1><div class="sub">Log in to your lab account</div>
+        <div class="auth-badge">🔒 Secure login</div><h1>Welcome back</h1><div class="sub">Log in to your lab account</div>
         <form class="form" id="loginForm">
-          <label for="lg_email">User ID or Email<input id="lg_email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="User ID (e.g. lakshmilab) or email"></label>
+          <label for="lg_email">User ID or Email<input id="lg_email" class="ico u" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="User ID (e.g. lakshmilab) or email"></label>
           <label for="lg_pass">Password${pw("lg_pass", "current-password")}</label>
           <div class="auth-row"><span></span><a href="#" id="lg_reset">Forgot password?</a></div>
           <button class="btn wide" type="submit" id="lg_btn">Log in</button>
