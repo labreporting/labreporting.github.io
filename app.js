@@ -1141,7 +1141,7 @@ views.case = {
       const gen = () => { adv().text = buildAdvice(cw, flagOf, pickRows, isHead); $("#c_adv").value = cw.advice.text; dirty = true; };
       $("#c_advon").onchange = e => { adv().on = e.target.checked; $("#advBody").style.display = e.target.checked ? "" : "none"; if (e.target.checked && !String(cw.advice.text || "").trim()) gen(); dirty = true; };
       $("#c_adv").oninput = e => { adv().text = e.target.value; dirty = true; };
-      $("#c_advgen").onclick = async () => { if (String(cw.advice.text || "").trim() && !(await confirmBox("Replace the text with new advice written from the current results? Your edits will be lost.", "Replace"))) return; gen(); };
+      $("#c_advgen").onclick = async () => { if (String(adv().text || "").trim() && !(await confirmBox("Replace the text with new advice written from the current results? Your edits will be lost.", "Replace"))) return; gen(); };
     }
     clearInterval(S.autoT); S.autoT = setInterval(async () => { if (dirty && cw && location.hash.indexOf("case") >= 0 && cw.status !== "completed") { if (await put("cases/" + cw.id, stripId(cw))) dirty = false; } }, 20000);   // silent draft save, also without internet (kept on this device, uploaded later)
     const saveCase = async (msg) => { const ok = await put("cases/" + cw.id, stripId(cw)); if (ok) { dirty = false; if (msg) toast(msg); } return ok; };
