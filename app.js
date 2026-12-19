@@ -1045,7 +1045,7 @@ views.case = {
             <h2>Test results</h2>
             <p class="small muted" style="margin:-6px 0 12px">Values outside the reference range turn red (High) or blue (Low) and are marked on the report.</p>
             <div id="resBox">${testsHtml || `<div class="empty">No tests on this patient.</div>`}</div>
-            ${avail.length ? `<div class="actions" style="margin-top:16px;align-items:flex-start"><div class="stack" style="gap:6px;flex:1 1 280px;max-width:420px"><input id="c_addQ" type="search" autocomplete="off" placeholder="🔍 Type to search a test to add…" aria-label="Search a test to add"><select id="c_addSel" style="max-width:100%;width:100%" aria-label="Add a test">${avail.map(t => `<option value="${esc(t.id)}">${esc(t.name)} — ${inr(t.price)}</option>`).join("")}</select></div><button class="btn ghost sm" id="c_add" type="button">+ Add test</button></div>` : ""}
+            ${avail.length ? `<div class="actions" style="margin-top:16px;align-items:flex-start"><div class="stack" style="gap:6px;flex:1 1 280px;max-width:420px"><input id="c_addQ" type="search" autocomplete="off" placeholder="🔍 Type to search a test to add…" aria-label="Search a test to add"><select id="c_addSel" style="max-width:100%;width:100%" aria-label="Add a test"><option value="">Select a test…</option>${avail.map(t => `<option value="${esc(t.id)}">${esc(t.name)} — ${inr(t.price)}</option>`).join("")}</select></div><button class="btn ghost sm" id="c_add" type="button">+ Add test</button></div>` : ""}
             <label for="c_rem" style="margin-top:16px">Remarks / interpretation (printed on report)<textarea id="c_rem">${esc(cw.remarks)}</textarea></label>
             ${featOn("advice") && window.buildAdvice ? `<div class="advbox"><label class="swrow" for="c_sumon" style="margin-bottom:8px"><input type="checkbox" id="c_sumon" ${cw.advice && cw.advice.sum ? "checked" : ""}><span><b>Print summary: which values are High and which are Low</b><small>A short list of the increased and decreased results with their normal range, on the last page.</small></span></label>
               <label class="swrow" for="c_advon"><input type="checkbox" id="c_advon" ${cw.advice && cw.advice.on ? "checked" : ""}><span><b>Print health advice on the last page of this report</b><small>What to eat and what to avoid, written from this patient's High / Low results. You can edit the text. Only this report is affected.</small></span></label>
@@ -1187,11 +1187,11 @@ views.case = {
       if (await saveCase()) render();
     });
     if ($("#c_addQ")) {
-      const sel = $("#c_addSel"), all = [...sel.options].map(o => ({ v: o.value, t: o.textContent })), norm = x => String(x).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const sel = $("#c_addSel"), all = [...sel.options].filter(o => o.value).map(o => ({ v: o.value, t: o.textContent })), norm = x => String(x).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const fill = q => {
         const w = norm(q).split(" ").filter(Boolean), hit = all.filter(o => { const n = norm(o.t); return w.every(x => n.includes(x)); });
-        sel.innerHTML = hit.length ? hit.map(o => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join("") : `<option value="">No test found</option>`;
-        sel.size = w.length && hit.length > 1 ? Math.min(7, hit.length) : 0; if (hit.length) sel.selectedIndex = 0;
+        sel.innerHTML = !w.length ? `<option value="">Select a test…</option>` + all.map(o => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join("") : hit.length ? hit.map(o => `<option value="${esc(o.v)}">${esc(o.t)}</option>`).join("") : `<option value="">No test found</option>`;
+        sel.size = w.length && hit.length > 1 ? Math.min(7, hit.length) : 0; sel.selectedIndex = 0;
       };
       $("#c_addQ").addEventListener("input", e => fill(e.target.value));
       $("#c_addQ").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#c_add").click(); } else if (e.key === "ArrowDown" && sel.options.length > 1) { e.preventDefault(); sel.focus(); } });
@@ -1199,7 +1199,7 @@ views.case = {
       sel.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#c_add").click(); } });
     }
     $("#c_add") && ($("#c_add").onclick = async () => {
-      const t = S.tests.find(x => x.id === $("#c_addSel").value); if (!t) return;
+      const t = S.tests.find(x => x.id === $("#c_addSel").value); if (!t) { toast("First search or select a test, then press Add test.", "warn"); return; }
       cw.tests.push(caseTest(t, +t.price || 0));
       if (cw.status === "completed") cw.status = "pending";
       if (await saveCase()) render();
