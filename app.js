@@ -542,6 +542,19 @@ async function syncLabName(name) {
     for (let i = 0; i < ids.length; i += 25) await Promise.all(ids.slice(i, i + 25).map(id => S.db.doc("reports/" + id).update({ "lab.name": name }).catch(() => {})));
   } catch (e) {}
 }
+// Puts the lab's own letterhead picture (and its spacing) into the online copies of recent reports, so a scanned QR opens the report on that letterhead.
+async function syncLabLH(force) {
+  try {
+    if (!S.user || S.isStaff || S.isAdmin || !S.db || !S.got || !S.got.lab || !S.got.cases || navigator.onLine === false) return;
+    const L = S.lab || {}, img = safeImg(L.lhImg); if (!img || img.length > 450000) return;
+    const sig = (L.lhManual ? "m" : "a") + (L.lhTop || "") + "/" + (L.lhBottom || "") + ":" + img.length + ":" + img.slice(-24), key = "lhPubSync:" + S.user.uid;
+    if (!force && localStorage.getItem(key) === sig) return;
+    const ids = (S.cases || []).filter(c => c.shareId).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 300).map(c => c.shareId);
+    const upd = { "lab.lhImg": img, "lab.lhManual": !!L.lhManual, "lab.lhTop": L.lhTop ?? 70, "lab.lhBottom": L.lhBottom ?? 40 };
+    for (let i = 0; i < ids.length; i += 25) await Promise.all(ids.slice(i, i + 25).map(id => S.db.doc("reports/" + id).update(upd).catch(() => {})));
+    localStorage.setItem(key, sig);
+  } catch (e) {}
+}
 /* ---------------- install as an app (desktop and phone) ---------------- */
 let deferredInstall = null;
 const isStandalone = () => { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch (e) { return false; } };
@@ -2795,7 +2808,7 @@ views.stock = {
 /* ---------------- online report (opened by scanning the QR code) ---------------- */
 const reportUrl = id => location.origin + location.pathname.replace(/[^/]*$/, "") + "?r=" + id;
 const newToken = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join(""); };
-const PUB_KEYS = ["services","timings","homeCollection","watermark","name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","reviewUrl","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept"];
+const PUB_KEYS = ["services","timings","homeCollection","watermark","name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","reviewUrl","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept","lhImg","lhManual","lhTop","lhBottom"];
 
 // Asks for the patient's 10 digit mobile number when it is missing, and saves it on the record.
 function ensureMobileFor(c) {
@@ -2825,7 +2838,7 @@ async function publishReport(cw, saveCase) {
   try {
     if (!S.user || !S.db) return "";
     if (!cw.shareId) { cw.shareId = newToken(); if (!(await saveCase())) { delete cw.shareId; return ""; } }
-    const L = S.lab || {}, lab = {}; PUB_KEYS.forEach(k => { if (L[k] !== undefined) lab[k] = L[k]; });
+    const L = S.lab || {}, lab = {}; PUB_KEYS.forEach(k => { if (L[k] !== undefined) lab[k] = L[k]; }); if (String(lab.lhImg || "").length > 450000) delete lab.lhImg;
     const cs = { regNo: cw.regNo, createdAt: cw.createdAt, sampleAt: cw.sampleAt || "", completedAt: cw.completedAt || "", sampleColl: cw.sampleColl || "", status: cw.status || "pending", patient: (() => { const q = { ...(cw.patient || {}) }; const m = String(q.mobile || "").replace(/\D/g, ""); q.mobile = m.length >= 6 ? "XXXXXX" + m.slice(-4) : ""; delete q.address; return q; })(), remarks: cw.remarks || "", advice: cw.advice && ((cw.advice.on && String(cw.advice.text || "").trim()) || cw.advice.sum) ? { on: !!(cw.advice.on && String(cw.advice.text || "").trim()), sum: !!cw.advice.sum, text: cw.advice.on ? cw.advice.text : "" } : null,
       tests: (cw.tests || []).map(t => ({ name: t.name, code: t.code || "", category: t.category || "", method: t.method || "", note: t.note || "", params: pickRows(t.params) })).filter(t => t.params.length) };
     await waitSave(S.db.doc("reports/" + cw.shareId).set(clean({ owner: S.labUid || S.user.uid, lab, case: cs, updatedAt: new Date().toISOString() })));
@@ -2856,7 +2869,7 @@ function renderPublic() {
         <div><span>Reg. No</span><b class="num">${esc(c.regNo || "")}</b></div><div><span>Referred by</span><b>${esc(p.refDoctor || "Self")}</b></div>
         <div><span>Collected</span><b>${esc(dt(c.sampleAt || c.createdAt))}</b></div><div><span>Reported</span><b>${esc(c.status === "completed" ? dt(c.completedAt) : "Pending")}</b></div><div><span>Status</span><b><span class="pill ${c.status === "completed" ? "completed" : "pending"}">${c.status === "completed" ? "Report ready" : "In progress"}</span></b></div>
       </div>
-      <div class="actions" style="margin-top:14px"><button class="btn" id="pubPdf" type="button">Download PDF report</button>${L.phone ? `<a class="btn" style="background:#16a34a;border-color:#16a34a;color:#fff" href="tel:${esc(String(L.phone).split(/[,/]/)[0].replace(/[^\d+]/g, ""))}">📞 Call lab</a>` : ""}</div>
+      <div class="actions" style="margin-top:14px"><button class="btn" id="pubPdf" type="button">${L.lhImg ? "Download report (on lab letterhead)" : "Download PDF report"}</button>${L.phone ? `<a class="btn" style="background:#16a34a;border-color:#16a34a;color:#fff" href="tel:${esc(String(L.phone).split(/[,/]/)[0].replace(/[^\d+]/g, ""))}">📞 Call lab</a>` : ""}</div>
       ${c.status !== "completed" ? `<div class="banner" style="margin-top:12px">Some results may still be pending. Final report will be updated here.</div>` : ""}
     </div>
     <div class="card">${tests || `<div class="empty">Results are not ready yet.</div>`}${c.remarks ? `<p><b>Remarks:</b> ${esc(c.remarks)}</p>` : ""}</div>
@@ -3128,7 +3141,7 @@ views.settings = {
       L.newPagePerDept = $("#s_newPage").checked;
       if (!L.name) { toast("Enter your lab name.", "err"); return; }
       const prevName = (S.lab && S.lab.name) || "", prevProf = (S.profile && S.profile.labName) || "";
-      if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); if (!S.isStaff && (L.name !== prevName || L.name !== prevProf)) syncLabName(L.name); }
+      if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); if (!S.isStaff && (L.name !== prevName || L.name !== prevProf)) syncLabName(L.name); if (!S.isStaff) setTimeout(() => syncLabLH(), 1500); }
     };
     const allCases = async () => (await S.db.collection(lp("cases")).get()).docs.map(d => ({ ...d.data(), id: d.id }));
     $("#bk_csv").onclick = async () => {
@@ -3637,7 +3650,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
   // Some networks / antivirus block Firestore's streaming connection; this lets it fall back to a slower but working method.
   try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) {}
   try { db.enablePersistence({ synchronizeTabs: false }).catch(() => {}); } catch (e) {}
-  if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; if (PUB.data && PUB.data.lab) { const l = PUB.data.lab; l.logo = safeImg(l.logo); l.sigPath = safeImg(l.sigPath); l.sigTech = safeImg(l.sigTech); } render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
+  if (PUB) { db.doc("reports/" + PUB_ID).get().then(s => { PUB = s.exists ? { status: "ok", data: s.data() } : { status: "missing" }; if (PUB.data && PUB.data.lab) { const l = PUB.data.lab; l.logo = safeImg(l.logo); l.sigPath = safeImg(l.sigPath); l.sigTech = safeImg(l.sigTech); l.lhImg = safeImg(l.lhImg); } render(); }).catch(() => { PUB = { status: "missing" }; render(); }); return; }
   const admins = (window.ADMIN_EMAILS || []).map(e => String(e).toLowerCase());
   db.doc("app/settings").onSnapshot(s => { S.app = s.exists ? s.data() : {}; applyTheme(); applyBrand(); if (!dirty) render(); }, () => {});
   $("#logoutBtn").onclick = async () => { if (dirty && !(await confirmBox("You have unsaved changes. Log out anyway?", "Log out"))) return; dirty = false; await secureLogout(); };
@@ -3677,7 +3690,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     }
     timer = setTimeout(() => { if (S.status === "loading") { S.status = "slow"; renderBanner(); } }, 10000);
     const seen = {};
-    const readyCheck = () => { if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; renderBanner(); } };
+    const readyCheck = () => { if (S.got.cases && S.got.tests && S.got.lab && (S.status === "loading" || S.status === "slow")) { clearTimeout(timer); S.status = "ready"; renderBanner(); setTimeout(syncLabLH, 4000); } };
     // After 4 seconds, data already saved on this device is good enough to show (the server copy replaces it when it arrives).
     setTimeout(() => { if (seen.cases && seen.tests && seen.lab) { S.got.cases = S.got.tests = S.got.lab = true; readyCheck(); if (S.status === "ready") render(); } }, 4000);
     const settle = (k, snap) => { seen[k] = true; if (!snap.metadata.fromCache || navigator.onLine === false || snap.exists || snap.size > 0) S.got[k] = true;
