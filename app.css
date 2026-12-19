@@ -487,3 +487,7 @@ img,svg,canvas,video{max-width:100%}
 :root:not([data-theme="dark"]) body{background:linear-gradient(160deg,#d5e3e7 0%,#e0e9ec 45%,#d9e2ee 100%) fixed}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{background:var(--bg)}}
 :root:not([data-theme="dark"]) #view:before{background:radial-gradient(closest-side,color-mix(in srgb,var(--accent) 32%,transparent),transparent)}
+
+@media(min-width:1180px){.dash .kpis:has(> .kpi:nth-child(5):last-child){grid-template-columns:repeat(5,1fr)}}
+.dash .kpis .kpi{padding:14px 12px;gap:10px}.dash .kpis .kpi span{white-space:normal;overflow-wrap:anywhere;letter-spacing:.04em}
+.dash .kpis .kpi .ic{width:38px;height:38px}.dash .kpis .kpi .ic svg{width:19px;height:19px}
