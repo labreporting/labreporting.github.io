@@ -534,3 +534,33 @@ img,svg,canvas,video{max-width:100%}
 .auth-card .btn.demo{transition:transform .15s,box-shadow .15s}.auth-card .btn.demo:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(217,119,6,.18)}
 @media (max-width:900px){.auth-mock{display:none}.auth-brand{padding:20px 20px 22px}.auth-pitch h2{font-size:28px}}
 @media (prefers-reduced-motion:reduce){.auth-brand,.auth-brand:before,.auth-brand:after,.auth-mock,.auth-pitch h2,.auth-pitch p,.auth-feats li,.auth-card{animation:none!important}}
+/* Login: fit on one desktop screen (no long scrolling) */
+@media (min-width:901px){
+  .auth-wrap{min-height:100vh}
+  .auth-card{max-width:390px}
+  .auth-badge{margin-bottom:8px;padding:4px 11px}
+  .auth-card h1{font-size:26px}
+  .auth-card .sub{margin:4px 0 16px;font-size:14px}
+  .auth-card .form{gap:11px;margin-top:0}
+  .auth-card input{padding:9px 12px;font-size:14.5px}
+  .auth-card input.ico{padding-left:40px}
+  .auth-card .btn.wide{padding:10px;font-size:14.5px}
+  .auth-or{margin:11px 0 10px}
+  .auth-card .btn.demo{padding:9px 12px}
+  .auth-alt{margin-top:14px;padding-top:12px}
+  .auth-help{margin-top:8px;line-height:1.5}
+  .auth-side{padding:16px 24px}
+  .auth-brand{padding:28px 48px 24px;gap:14px}
+  .auth-pitch h2{font-size:30px;margin-bottom:10px}
+  .auth-pitch p{margin-bottom:16px;font-size:14.5px}
+  .auth-feats{gap:8px}
+  .auth-feats li{padding:8px 12px}
+  .auth-feats .fi{width:32px;height:32px}
+  .auth-feats li small{font-size:12px}
+}
+@media (min-width:901px) and (max-height:899px){
+  .auth-mock{display:none}
+  .auth-badge{display:none}
+  .auth-brand{padding:22px 48px 18px}
+  .auth-pitch p{margin-bottom:12px}
+}
