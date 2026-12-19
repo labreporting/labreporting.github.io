@@ -2287,7 +2287,7 @@ views.dues = {
   html() {
     const rows = S.cases.map(c => ({ c, m: money(c) })).filter(x => x.m.due > 0).sort((a, b) => String(a.c.date).localeCompare(String(b.c.date)));
     const tot = rows.reduce((a, x) => a + x.m.due, 0);
-    return `<div class="top"><div><h1>Pending Dues</h1><div class="sub">Patients who still have to pay. Oldest first.</div></div><button class="btn ghost" id="du_csv" type="button">Download CSV</button></div>
+    return `<div class="top"><div><h1>Pending Dues</h1><div class="sub">Patients who still have to pay. Oldest first.</div></div><div class="actions"><button class="btn ghost" id="du_csv" type="button">Download CSV</button>${rows.length ? `<button class="btn" id="du_clear" type="button">Clear all dues</button>` : ""}</div></div>
       <div class="kpis"><div class="kpi ik">${ic("alert", "c5")}<div><span>Total pending</span><b>${inr(tot)}</b><em>${rows.length} patient${rows.length === 1 ? "" : "s"}</em></div></div></div>
       <section class="card">${rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Patient</th><th>Mobile</th><th class="num">Bill</th><th class="num">Paid</th><th class="num">Due</th><th></th></tr></thead><tbody>
         ${rows.map(({ c, m }) => { const p = c.patient || {}, days = Math.max(0, Math.floor((Date.now() - new Date(c.date + "T00:00:00").getTime()) / 864e5)); return `<tr class="click" data-id="${esc(c.id)}" tabindex="0"><td class="small">${esc(fmtDate(c.date))}<div class="muted">${days} day${days === 1 ? "" : "s"} ago</div></td><td><b>${esc(pname(p))}</b><div class="small muted">Reg ${esc(c.regNo)}</div></td><td>${esc(p.mobile || "—")}</td><td class="num">${inr(m.net)}</td><td class="num">${inr(m.paid)}</td><td class="num"><b style="color:var(--high)">${inr(m.due)}</b></td>
@@ -2296,6 +2296,15 @@ views.dues = {
   },
   bind() {
     bindCaseClicks();
+    if ($("#du_clear")) $("#du_clear").onclick = async () => {
+      const rows = S.cases.map(c => ({ c, m: money(c) })).filter(x => x.m.due > 0), tot = rows.reduce((a, x) => a + x.m.due, 0);
+      if (!rows.length) return;
+      if (!(await confirmBox(`Clear ALL pending dues? ${rows.length} patient${rows.length === 1 ? "" : "s"}, total ${inr(tot)} will be marked as paid in full (recorded as Cash received today). This cannot be undone in one click.`, "Yes, clear all"))) return;
+      const at = new Date().toISOString(); let ok = 0;
+      for (const { c, m } of rows) { const w = clone(c); w.payments = (w.payments || []).concat([{ amount: r2(m.due), mode: "Cash", at }]); if (await put("cases/" + c.id, stripId(w))) ok++; else break; }
+      toast(ok === rows.length ? `All dues cleared (${ok} patient${ok === 1 ? "" : "s"}, ${inr(tot)})` : `${ok} of ${rows.length} cleared. Please try again for the rest.`, ok === rows.length ? undefined : "warn");
+      render();
+    };
     $("#du_csv").onclick = () => { const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"'; const rows = S.cases.map(c => ({ c, m: money(c) })).filter(x => x.m.due > 0); saveFile("Pending_Dues_" + ymd(new Date()) + ".csv", "\ufeff" + [["Date", "Reg No", "Patient", "Mobile", "Bill", "Paid", "Due"], ...rows.map(({ c, m }) => [c.date, c.regNo, pname(c.patient || {}), (c.patient || {}).mobile || "", m.net, m.paid, m.due])].map(r => r.map(q).join(",")).join("\n")); };
   }
 };
