@@ -2062,7 +2062,7 @@ views.package = {
           <div id="k_sum" class="bill"></div>
           <div class="actions"><button class="btn" id="k_save" type="button">Save package</button>${isNew ? "" : `<button class="btn danger" id="k_del" type="button">Delete</button>`}</div>
         </section>
-        <section class="card form"><h2>Tests in this package</h2><div class="pick">${S.tests.map(t => `<label><input type="checkbox" data-kt="${esc(t.id)}" ${pw.testIds.includes(t.id) ? "checked" : ""}> ${esc(t.name)}<span class="price">${inr(t.price)}</span></label>`).join("")}</div></section>
+        <section class="card form"><h2>Tests in this package</h2><input id="pk_q" type="search" autocomplete="off" placeholder="🔍 Search a test…" aria-label="Search a test" style="margin-bottom:10px"><div class="muted" id="pk_cnt" style="font-size:12.5px;margin:-2px 0 8px"></div><div class="pick">${S.tests.map(t => `<label><input type="checkbox" data-kt="${esc(t.id)}" ${pw.testIds.includes(t.id) ? "checked" : ""}> ${esc(t.name)}<span class="price">${inr(t.price)}</span></label>`).join("")}</div></section>
       </div>`;
   },
   bind() {
@@ -2070,7 +2070,11 @@ views.package = {
     const sum = () => { const full = pw.testIds.reduce((a, id) => a + (+(S.tests.find(t => t.id === id) || {}).price || 0), 0); const pr = +$("#k_price").value || 0;
       $("#k_sum").innerHTML = `<div><span>${pw.testIds.length} tests, separate price</span><b>${inr(full)}</b></div><div><span>Patient saves</span><b style="color:var(--ok)">${inr(Math.max(0, full - pr))}</b></div>`; };
     sum();
-    $$("[data-kt]").forEach(cb => cb.onchange = () => { dirty = true; const id = cb.dataset.kt; pw.testIds = cb.checked ? [...pw.testIds, id] : pw.testIds.filter(x => x !== id); sum(); });
+    const pkCnt = () => { const n = pw.testIds.length; $("#pk_cnt").textContent = n ? n + " selected" : "Tick the tests to include"; };
+    const pkNorm = x => String(x).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    $("#pk_q").addEventListener("input", e => { const w = pkNorm(e.target.value).split(" ").filter(Boolean); let shown = 0; $$(".pick label").forEach(l => { const hit = w.every(x => pkNorm(l.textContent).includes(x)); l.style.display = hit ? "" : "none"; if (hit) shown++; }); const nf = $("#pk_none"); if (!shown && !nf) $(".pick").insertAdjacentHTML("beforeend", '<div id="pk_none" class="muted" style="padding:12px">No test found</div>'); else if (shown && nf) nf.remove(); });
+    pkCnt();
+    $$("[data-kt]").forEach(cb => cb.onchange = () => { dirty = true; const id = cb.dataset.kt; pw.testIds = cb.checked ? [...pw.testIds, id] : pw.testIds.filter(x => x !== id); sum(); pkCnt(); });
     ["k_name", "k_price"].forEach(i => $("#" + i).addEventListener("input", () => { dirty = true; sum(); }));
     $("#k_save").onclick = async () => {
       const k = { name: $("#k_name").value.trim(), price: +$("#k_price").value || 0, testIds: pw.testIds.filter(id => S.tests.some(t => t.id === id)) };
