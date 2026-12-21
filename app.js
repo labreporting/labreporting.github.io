@@ -1653,10 +1653,10 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const avail = LIMIT - Y0 - HDR - 2;
     if (cat && cat !== lastCat) {
       if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
-      room(HDR + Math.min(est, avail));
+      room(HDR + Math.min(est + 5, avail));   // +5 mm safety: the heading must never be left alone at the bottom of a page
       lastCat = cat; deptHead(cat, false);
-    } else if (lastCat === null) { room(HDR + Math.min(est, avail)); lastCat = ""; deptHead("", false); }
-    if (y + est > LIMIT && est <= avail && y > Y0 + HDR + 1) { doc.addPage(); pageTop(); y = Y0; deptHead(lastCat, true); }
+    } else if (lastCat === null) { room(HDR + Math.min(est + 5, avail)); lastCat = ""; deptHead("", false); }
+    if (y + est + 5 > LIMIT && est <= avail && y > Y0 + HDR + 1) { doc.addPage(); pageTop(); y = Y0; deptHead(lastCat, true); }
     else room(12, true);
     const contHead = () => { pageTop(); const n = doc.internal.getCurrentPageInfo().pageNumber; if (!hdrPages.has(n)) { const sy = y; y = Y0; deptHead(lastCat, true); y = sy; } };
     doc.autoTable({
