@@ -1021,7 +1021,7 @@ views.case = {
       ${(t.params || []).length ? `<div class="tbl-wrap"><table class="res"><thead><tr><th>Investigation</th><th>Result</th><th></th><th>Unit</th><th>Reference range</th>${pvCol.length ? "<th>Previous</th>" : ""}</tr></thead><tbody>
         ${t.params.map((pr, pi) => { if (isHead(pr)) return `<tr class="phead"><td colspan="${pvCol.length ? 6 : 5}">${esc(pr.name)}</td></tr>`; const f = flagOf(pr, g, pr.value); return `<tr class="${f}" id="row_${ti}_${pi}">
           <td>${esc(pr.name)}</td>
-          <td class="val">${kitSelect(pr, ti, pi) || `<input id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" value="${esc(pr.value)}" aria-label="${esc(pr.name)} result"${isLocked(pr) ? ` class="calc" readonly placeholder="auto" title="${pr.calc ? "Calculated from creatinine, age and sex" : "Calculated: " + esc(pr.formula)}"` : pr.soft ? ` class="soft" placeholder="auto" title="Calculated automatically. Type the machine value to replace it."` : ""}${optsOf(pr) ? ` list="dl_${ti}_${pi}"` : ""}>${optsOf(pr) ? `<datalist id="dl_${ti}_${pi}">${String(optsOf(pr)).split(",").map(o => o.trim()).filter(Boolean).map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}`}</td>
+          <td class="val">${kitSelect(pr, ti, pi) || `<input id="v_${ti}_${pi}" data-ti="${ti}" data-pi="${pi}" value="${esc(pr.value)}" aria-label="${esc(pr.name)} result" autocomplete="off" autocorrect="off" spellcheck="false"${isLocked(pr) ? ` class="calc" readonly placeholder="auto" title="${pr.calc ? "Calculated from creatinine, age and sex" : "Calculated: " + esc(pr.formula)}"` : pr.soft ? ` class="soft" placeholder="auto" title="Calculated automatically. Type the machine value to replace it."` : ""}${optsOf(pr) ? ` list="dl_${ti}_${pi}"` : ""}>${optsOf(pr) ? `<datalist id="dl_${ti}_${pi}">${String(optsOf(pr)).split(",").map(o => o.trim()).filter(Boolean).map(o => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}`}</td>
           <td class="flag" id="f_${ti}_${pi}">${f}</td>
           <td class="small muted">${esc(pr.unit)}</td>
           <td class="small">${esc(refText(pr, g))}</td>${pvCol.length ? `<td class="prev">${esc(prevVal(t, pr))}</td>` : ""}</tr>`; }).join("")}
@@ -1132,7 +1132,7 @@ views.case = {
       inp.addEventListener("blur", () => { const p = pr(); if (p && p.soft && !String(inp.value).trim()) { delete p.manual; recalc(+inp.dataset.ti); } });
     });
     $$("#resBox [data-ti]").forEach(inp => inp.onkeydown = e => {
-      if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox [data-ti]:not([readonly])"); const i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); else if (!e.repeat && i === all.length - 1 && $("#c_done") && !$("#c_done").disabled) $("#c_done").click(); }   // Enter on the very last result = Save & mark report ready
+      if (e.key === "Enter") { e.preventDefault(); const all = $$("#resBox [data-ti]:not([readonly])"); const i = all.indexOf(inp); if (all[i + 1]) { const nx = all[i + 1]; nx.focus({ preventScroll: true }); try { nx.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (x) { nx.scrollIntoView(); } } else if (!e.repeat && i === all.length - 1 && $("#c_done") && !$("#c_done").disabled) $("#c_done").click(); }   // Enter on the very last result = Save & mark report ready
     });
     $("#c_rem").oninput = e => { dirty = true; cw.remarks = e.target.value; };
     if ($("#c_advon")) {
