@@ -455,9 +455,43 @@ function render() {
   if (S.user && !S.isAdmin && S.status === "loading" && !["activate", "help"].includes(r.name)) { $("#view").innerHTML = `<div class="card empty">Loading…</div>`; return; }   // no half-empty page (0 patients, wrong name) while the data arrives
   $("#view").innerHTML = fn.html(r.arg);
   fn.bind && fn.bind(r.arg);
+  try { comboEnhance(); } catch (e) {}
   try { gaTrack(r.name); } catch (e) {}
   if (!S.isAdmin) [["wa", "#c_wa"], ["sms", "#c_sms"], ["labels", "#c_lab"]].forEach(([k, sel]) => { if (!featOn(k)) $$(sel).forEach(b => b.style.display = "none"); });
 }
+/* Suggestion lists (doctor name, department, supplier…): our own list in the page colours, with the chosen item marked. The browser's own white list is not used. */
+function comboEnhance() {
+  $$(".cbx").forEach(x => x.remove());
+  $$("input[list]").forEach(inp => {
+    const dl = document.getElementById(inp.getAttribute("list")); if (!dl) return;
+    const opts = () => [...dl.options].map(o => o.value);
+    inp.removeAttribute("list"); inp.setAttribute("autocomplete", "off");
+    let box = null, idx = -1, items = [];
+    const close = () => { if (box) { box.remove(); box = null; } idx = -1; };
+    const pick = v => { inp.value = v; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true })); close(); };
+    const open = filter => {
+      const q = filter ? inp.value.trim().toLowerCase() : "";
+      items = opts().filter(v => !q || v.toLowerCase().includes(q));
+      if (!items.length) { close(); return; }
+      if (!box) { box = document.createElement("div"); box.className = "cbx"; box.setAttribute("role", "listbox"); document.body.appendChild(box); box.addEventListener("mousedown", e => e.preventDefault()); box.addEventListener("click", e => { const d = e.target.closest(".cbx-i"); if (d) pick(items[+d.dataset.i]); }); }
+      const r = inp.getBoundingClientRect(), below = innerHeight - r.bottom - 12, h = Math.min(260, items.length * 38 + 10);
+      box.style.left = r.left + "px"; box.style.minWidth = r.width + "px"; box.style.maxHeight = Math.max(120, Math.min(260, below < h && r.top > below ? r.top - 16 : below)) + "px";
+      if (below < h && r.top > below) { box.style.top = ""; box.style.bottom = (innerHeight - r.top + 4) + "px"; } else { box.style.bottom = ""; box.style.top = (r.bottom + 4) + "px"; }
+      box.innerHTML = items.map((v, i) => `<div class="cbx-i${v === inp.value ? " on" : ""}${i === idx ? " hl" : ""}" role="option" data-i="${i}">${esc(v)}</div>`).join("");
+      const on = box.querySelector(".on,.hl"); if (on) on.scrollIntoView({ block: "nearest" });
+    };
+    inp.addEventListener("focus", () => open(false));
+    inp.addEventListener("click", () => { if (!box) open(false); });
+    inp.addEventListener("input", () => { idx = -1; open(true); });
+    inp.addEventListener("blur", () => setTimeout(close, 120));
+    inp.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!box) open(false); if (!items.length) return; e.preventDefault(); idx = e.key === "ArrowDown" ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx - 1); open(false); }
+      else if (e.key === "Enter" && box && idx >= 0) { e.preventDefault(); e.stopPropagation(); pick(items[idx]); }
+      else if (e.key === "Escape" && box) { e.stopPropagation(); close(); }
+    });
+  });
+}
+window.addEventListener("scroll", e => { if (!(e.target && e.target.classList && e.target.classList.contains("cbx"))) $$(".cbx").forEach(x => x.remove()); }, true);
 /* ---------------- notifications bell ---------------- */
 const seenKey = () => "notifSeen_" + (S.user ? S.user.uid : "");
 const goneKey = () => "notifGone_" + (S.user ? S.user.uid : "");

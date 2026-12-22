@@ -592,3 +592,9 @@ img,svg,canvas,video{max-width:100%}
 /* Dropdown lists: same colours as the page, and the chosen item is clearly marked (no white popup in dark mode) */
 select option,select optgroup{background-color:var(--card);color:var(--ink)}
 select option:checked{background:var(--accent) linear-gradient(0deg,var(--accent),var(--accent));color:var(--accent-ink);font-weight:700}
+
+/* our own suggestion list (dark and light) */
+.cbx{position:fixed;z-index:99999;overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.35);padding:4px}
+.cbx-i{padding:9px 12px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500}
+.cbx-i:hover,.cbx-i.hl{background:var(--accent-soft)}
+.cbx-i.on{background:var(--accent);color:var(--accent-ink);font-weight:700}
