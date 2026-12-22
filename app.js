@@ -259,6 +259,7 @@ function optsOf(p) {
   if (/^non[- ]?reactive/i.test(r)) return "Non-Reactive, Reactive";
   return "";
 }
+const kitTest = t => { const ps = (t.params || []).filter(p => !p.head && !p.formula); return ps.length > 0 && ps.every(p => { const o = optsOf(p); return o && isKitOpts(o); }); };   // rapid kit / card tests (Reactive, Negative…)
 const isKitOpts = o => /\b(negative|positive|reactive)\b/i.test(o);
 const kitSelect = (pr, ti, pi) => {
   const o = optsOf(pr); if (!o || !isKitOpts(o)) return "";
@@ -1676,6 +1677,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
       willDrawPage: () => contHead(), didDrawPage: () => contHead()
     });
     y = doc.lastAutoTable.finalY + 3;
+    if (+L.kitGap > 0 && kitTest(t)) y = Math.min(y + (+L.kitGap), LIMIT);   // blank room to paste the rapid test card
     if (t.note && t.note.trim()) {
       doc.setFont("helvetica", "italic"); doc.setFontSize(8.2); doc.setTextColor(60);
       const nl = doc.splitTextToSize("Note: " + t.note.trim(), W - 2 * M);
@@ -1793,6 +1795,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
       willDrawPage: () => pageTop(), didDrawPage: () => pageTop()
     });
     y = doc.lastAutoTable.finalY + 6;
+    if (+L.kitGap > 0 && kitTest(t)) y += +L.kitGap;
     if (t.note && t.note.trim()) {
       doc.setFont(F, "italic"); doc.setFontSize(9); doc.setTextColor(50);
       const nl = doc.splitTextToSize("Note: " + t.note.trim(), W - 2 * M);
@@ -2834,7 +2837,7 @@ views.stock = {
 /* ---------------- online report (opened by scanning the QR code) ---------------- */
 const reportUrl = id => location.origin + location.pathname.replace(/[^/]*$/, "") + "?r=" + id;
 const newToken = () => { const a = new Uint8Array(15); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join(""); };
-const PUB_KEYS = ["services","timings","homeCollection","watermark","name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","reviewUrl","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept","lhImg","lhManual","lhTop","lhBottom"];
+const PUB_KEYS = ["services","timings","homeCollection","watermark","name","tagline","address","phone","email","pathologist","pathologistQual","technician","technicianQual","footer","reviewUrl","logo","noLogo","sigPath","sigTech","lhDesign","badge24","reportStyle","newPagePerDept","kitGap","lhImg","lhManual","lhTop","lhBottom"];
 
 // Asks for the patient's 10 digit mobile number when it is missing, and saves it on the record.
 function ensureMobileFor(c) {
@@ -3081,6 +3084,8 @@ views.settings = {
           <label for="s_lhBottom">Blank space at bottom (mm, pre-printed paper)<input id="s_lhBottom" type="number" min="10" max="120" value="${esc((lhFitGet(L) || {}).bottom ?? L.lhBottom ?? 40)}"></label>
         </div>
         <p class="small muted" style="margin:0">If the report overlaps your letterhead's header, increase the top space. If it touches the signatures, increase the bottom space. Print at 100% scale (not "Fit to page").</p>
+        <label for="s_kitGap">Blank space under rapid kit tests (HIV, HCV, HBsAg, Dengue card…) to paste the kit
+          <select id="s_kitGap">${[[0, "Normal (no extra space)"], [10, "10 mm"], [15, "15 mm"], [20, "20 mm"], [25, "25 mm"], [30, "30 mm"]].map(([v, t]) => `<option value="${v}"${(+L.kitGap || 0) === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <label for="s_newPage" style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14px"><input id="s_newPage" type="checkbox" style="width:auto" ${L.newPagePerDept ? "checked" : ""}> Start each department (Haematology, Biochemistry…) on a new page</label>
         <div><button class="btn" id="s_save" type="button">Save settings</button></div>
       </section>
@@ -3165,7 +3170,7 @@ views.settings = {
       L.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; L.badge24 = $("#s_badge").checked; L.dlcAuto = $("#s_dlcAuto").checked;
       L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 70));
       L.lhBottom = Math.min(120, Math.max(10, num($("#s_lhBottom").value) ?? 40));
-      L.newPagePerDept = $("#s_newPage").checked;
+      L.newPagePerDept = $("#s_newPage").checked; L.kitGap = +$("#s_kitGap").value || 0;
       if (!L.name) { toast("Enter your lab name.", "err"); return; }
       const prevName = (S.lab && S.lab.name) || "", prevProf = (S.profile && S.profile.labName) || "";
       if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); if (!S.isStaff && (L.name !== prevName || L.name !== prevProf)) syncLabName(L.name); if (!S.isStaff) setTimeout(() => syncLabLH(), 1500); }
