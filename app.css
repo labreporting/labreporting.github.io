@@ -588,3 +588,7 @@ img,svg,canvas,video{max-width:100%}
 @media (max-width:900px){.auth-card{padding:20px 20px 14px;border-radius:18px}.auth-side{place-items:start center}}
 @media (min-width:901px) and (max-height:760px){.auth-card{padding:16px 24px 12px}}
 @media (prefers-reduced-motion:reduce){.auth-side:before,.auth-side:after{animation:none!important}}
+
+/* Dropdown lists: same colours as the page, and the chosen item is clearly marked (no white popup in dark mode) */
+select option,select optgroup{background-color:var(--card);color:var(--ink)}
+select option:checked{background:var(--accent) linear-gradient(0deg,var(--accent),var(--accent));color:var(--accent-ink);font-weight:700}
