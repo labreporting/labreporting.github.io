@@ -270,6 +270,13 @@ function wrapText(doc, text, w) {
   });
   return out;
 }
+const noteLines = (doc, t, titled, w) => {
+  const nt = String(t.note || "").trim(); if (!nt) return [];
+  const parts = [];
+  if (!titled && t.method && String(t.method).trim()) parts.push("Method : " + String(t.method).trim());
+  parts.push(/^\s*1[.)]/.test(nt) ? "Note:\n" + nt : nt);
+  return wrapText(doc, parts.join("\n"), w);
+};
 const kitTest = t => { const ps = (t.params || []).filter(p => !p.head && !p.formula); return ps.length > 0 && ps.every(p => { const o = optsOf(p); return o && isKitOpts(o); }); };   // rapid kit / card tests (Reactive, Negative…)
 const isKitOpts = o => /\b(negative|positive|reactive)\b/i.test(o);
 const kitSelect = (pr, ti, pi) => {
@@ -1725,7 +1732,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     if (+L.kitGap > 0 && kitTest(t)) y = Math.min(y + (+L.kitGap), LIMIT);   // blank room to paste the rapid test card
     if (t.note && t.note.trim()) {
       doc.setFont("helvetica", "italic"); doc.setFontSize(8.2); doc.setTextColor(60);
-      const nl = wrapText(doc, "Note: " + t.note.trim(), W - 2 * M);
+      const nl = noteLines(doc, t, titled, W - 2 * M);
       room(nl.length * 3.6 + 2); doc.setFont("helvetica", "italic"); doc.setFontSize(8.2); doc.setTextColor(60); doc.text(nl, M, y + 2); y += nl.length * 3.6 + 3; doc.setTextColor(20);
     }
     y += 2;
@@ -1843,7 +1850,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
     if (+L.kitGap > 0 && kitTest(t)) y += +L.kitGap;
     if (t.note && t.note.trim()) {
       doc.setFont(F, "italic"); doc.setFontSize(9); doc.setTextColor(50);
-      const nl = wrapText(doc, "Note: " + t.note.trim(), W - 2 * M);
+      const nl = noteLines(doc, t, true, W - 2 * M);
       room(nl.length * 4.2 + 2); doc.setFont(F, "italic"); doc.setFontSize(9); doc.setTextColor(50); doc.text(nl, M, y); y += nl.length * 4.2 + 4; doc.setTextColor(20);
     }
   });

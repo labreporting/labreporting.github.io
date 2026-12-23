@@ -353,4 +353,43 @@ window.STD_TESTS_VER = 6;   // raise when ranges/parameters change, so labs see 
       n("Total Cell Count", "/cumm"), n("Polymorphs", "%"), n("Lymphocytes", "%"),
       n("Protein", "mg/dL", "", "", "", "", "CSF 15 - 45"), n("Sugar", "mg/dL", "", "", "", "", "CSF 40 - 70"), x("Remarks", "")])
   ];
+
+  // Method + description printed under the test (only where it helps the reader). Labs may edit them in Tests & Rates.
+  const DESC = {
+  "fbs": "A blood glucose (sugar) test measures the amount of glucose in the blood. Glucose is the body's main source of energy. Fasting sample is taken after at least 8 hours without food. Fasting value 100 - 125 mg/dL suggests prediabetes and 126 mg/dL or more on two occasions suggests diabetes mellitus.",
+  "ppbs": "Post prandial sugar is measured 2 hours after a meal (or 75 g glucose load). It shows how well the body clears glucose after eating. Value of 200 mg/dL or more suggests diabetes; 140 - 199 mg/dL suggests impaired glucose tolerance.",
+  "rbs": "Random blood sugar is measured at any time of the day, irrespective of the last meal. A value of 200 mg/dL or more with symptoms such as excess thirst, frequent urination or weight loss suggests diabetes mellitus.",
+  "widal": "Widal test is a serological test used for the diagnosis of enteric (typhoid) fever. A single positive titre needs correlation with clinical findings. Previous typhoid vaccination or past infection may give a raised titre. A fourfold rise in paired samples is more meaningful.",
+  "typhidot": "Typhi Dot detects IgM and IgG antibodies against Salmonella typhi. IgM positive suggests recent (acute) infection; IgG positive with IgM negative suggests past infection or vaccination. Correlate clinically.",
+  "crp": "C-Reactive Protein is an acute phase protein produced by the liver. Its level rises rapidly in bacterial infection, inflammation and tissue injury, and falls when the condition improves.",
+  "esr": "ESR is a non-specific test. It rises in infection, inflammation, anaemia, pregnancy and malignancy, and it is useful to follow the course of a disease. A normal ESR does not rule out disease.",
+  "dengue": "Dengue NS1 antigen is detected in the blood from day 1 to about day 5 of fever. A positive result confirms dengue infection. A negative result does not rule it out; repeat the test or do IgM / IgG after 5 days if fever continues.",
+  "dengueab": "Dengue IgM appears after 4 - 5 days of fever and suggests recent infection. IgG appears later and, if present alone, suggests past infection. Correlate with clinical findings and platelet count.",
+  "dengue3": "NS1 antigen is positive in the early phase (day 1 - 5). IgM suggests recent infection and IgG suggests past or secondary infection. A negative result in the early phase does not rule out dengue; repeat if fever continues.",
+  "malaria": "Rapid malaria antigen test detects P. vivax specific (pLDH) and P. falciparum specific (HRP-II) antigens. In the gametogony stage, P. falciparum antigen may not be secreted. A negative result does not rule out malaria; confirm with a peripheral smear if fever continues.",
+  "hiv": "This is a screening test for antibodies to HIV 1 and 2. A reactive result must be confirmed by a confirmatory test (ELISA / Western blot / NAT) before any diagnosis is made. Counselling is advised.",
+  "hbsag": "HBsAg is the first marker to appear in hepatitis B infection. A reactive result needs confirmation and further evaluation (HBV profile, LFT, viral load) along with clinical correlation.",
+  "hcv": "This test detects antibodies to the hepatitis C virus. A reactive result needs confirmation by HCV RNA (PCR) as antibodies may also be seen in past, cleared infection.",
+  "upt": "Urine pregnancy test detects hCG hormone in urine. First morning sample is best. A negative result in very early pregnancy may be false; repeat after 3 - 7 days or do serum Beta hCG if pregnancy is suspected.",
+  "tsh": "TSH is the most sensitive test for thyroid function. Raised TSH with low T3 / T4 suggests hypothyroidism; low TSH with raised T3 / T4 suggests hyperthyroidism. Values change with time of day, pregnancy and medicines (biotin may interfere).",
+  "thyroid": "Raised TSH with low T3 / T4 suggests hypothyroidism; low TSH with raised T3 / T4 suggests hyperthyroidism. Results may be affected by pregnancy, illness and some medicines (biotin).",
+  "ftft": "Free T3 and free T4 are the active forms of thyroid hormone. Raised TSH with low FT4 suggests hypothyroidism; low TSH with raised FT3 / FT4 suggests hyperthyroidism.",
+  "vitd": "Vitamin D is needed for strong bones and for calcium absorption. Deficiency can cause bone pain, muscle weakness, rickets in children and osteomalacia in adults. Levels below 20 ng/mL indicate deficiency and 20 - 30 ng/mL insufficiency.",
+  "b12": "Vitamin B12 is needed for the nervous system and for making red blood cells. Low levels may cause megaloblastic anaemia, tingling, numbness and memory problems. Strict vegetarians and patients taking metformin are at higher risk.",
+  "urine": "Urine examination helps in the diagnosis of urinary tract infection, kidney disease, diabetes and liver disease. A fresh, clean-catch midstream sample is advised.",
+  "lipid": "Lipid profile is done after 10 - 12 hours of fasting. Raised LDL, total cholesterol and triglycerides and low HDL increase the risk of heart disease. LDL goal is lower for patients with diabetes or heart disease.",
+  "lft": "Liver function tests help to find liver damage and bile flow problems. Raised SGOT / SGPT suggest liver cell injury; raised ALP and bilirubin may suggest bile duct blockage. Correlate with clinical findings.",
+  "kft": "Kidney function tests help to assess how well the kidneys remove waste. Raised urea and creatinine suggest reduced kidney function. Dehydration and some medicines can also raise these values.",
+  "ra": "Rheumatoid factor is raised in rheumatoid arthritis, but it can also be raised in other autoimmune diseases, chronic infections and in some healthy elderly persons. Correlate clinically; Anti-CCP is more specific.",
+  "aso": "ASO titre is raised after a streptococcal infection such as sore throat. It is used in the work-up of rheumatic fever and post-streptococcal glomerulonephritis. A rising titre in paired samples is more significant.",
+  "vdrl": "VDRL / RPR is a screening test for syphilis. A reactive result must be confirmed by a treponemal test (TPHA / FTA-ABS). False positive results can occur in pregnancy, autoimmune disease and some infections.",
+  "occult": "Stool occult blood detects hidden (non-visible) blood in stool, which may come from the gut. A positive result needs further evaluation. Red meat, some vegetables and iron tablets can interfere.",
+  "pt": "Prothrombin time measures the extrinsic clotting pathway and is used to monitor warfarin treatment through INR. Prolonged PT may be seen in liver disease, vitamin K deficiency and anticoagulant therapy.",
+  "aptt": "APTT measures the intrinsic clotting pathway. It is prolonged in haemophilia, von Willebrand disease, liver disease, and in patients on heparin.",
+  "bgroup": "Blood group is determined by forward grouping with anti-A, anti-B and anti-D antisera. Rh negative mothers need antenatal care for Rh incompatibility.",
+  "mpsmear": "Thick and thin smears are stained and examined for malaria parasites. A negative smear does not exclude malaria; repeat after 6 - 12 hours if fever continues.",
+  "hpylori": "H. pylori antibody test shows exposure to the bacteria. It may stay positive for long after treatment, so it is not suitable to check cure. Stool antigen is preferred for active infection.",
+  "ferritin": "Ferritin shows the iron stores of the body. Low value indicates iron deficiency; raised value may be seen in inflammation, liver disease and iron overload."
+};
+  window.DEFAULT_TESTS.forEach(d => { if (!d.note && DESC[d.id]) d.note = DESC[d.id]; if (d.id === "cbc" || d.id === "cbc_full") d.method = ""; });
 })();
