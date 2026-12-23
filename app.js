@@ -259,6 +259,17 @@ function optsOf(p) {
   if (/^non[- ]?reactive/i.test(r)) return "Non-Reactive, Reactive";
   return "";
 }
+// Wrap text to a width using the CURRENT font, and cut words that are longer than a whole line (a long web link, say) so nothing runs out of the page.
+function wrapText(doc, text, w) {
+  const out = [];
+  doc.splitTextToSize(String(text || ""), w).forEach(l => {
+    if (doc.getTextWidth(l) <= w + 0.2) { out.push(l); return; }
+    let cur = "";
+    for (const ch of l) { if (doc.getTextWidth(cur + ch) > w) { out.push(cur); cur = ch; } else cur += ch; }
+    if (cur) out.push(cur);
+  });
+  return out;
+}
 const kitTest = t => { const ps = (t.params || []).filter(p => !p.head && !p.formula); return ps.length > 0 && ps.every(p => { const o = optsOf(p); return o && isKitOpts(o); }); };   // rapid kit / card tests (Reactive, Negative…)
 const isKitOpts = o => /\b(negative|positive|reactive)\b/i.test(o);
 const kitSelect = (pr, ti, pi) => {
@@ -1669,7 +1680,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
         const ln = (txt, w) => doc.splitTextToSize(String(txt || ""), w).length;
         tot += (titled ? lh * 1.6 + 1 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? lh * 1.6 + 1 : Math.max(ln(x.name, NW), ln(refCell(x).replace(/\n/g, " \n "), RW), String(refCell(x)).split("\n").length) * lh + 2 * PAD + 0.2), 0) + 6;
       });
-      if (c.remarks && c.remarks.trim()) tot += 8 + doc.splitTextToSize(c.remarks.trim(), W - 2 * M).length * 4.6;
+      if (c.remarks && c.remarks.trim()) tot += 8 + (doc.setFont("helvetica", "bold"), doc.setFontSize(10), wrapText(doc, c.remarks.trim(), W - 2 * M)).length * 4.6;
       return tot;
     };
     for (const f of [10.2, 9.8, 9.4, 9.0, 8.7]) { FS = f; PAD = f >= 9.8 ? 1.4 : f >= 9 ? 1.1 : 0.9; if (total(f) <= LIMIT - Y0 - 3) break; }
@@ -1714,13 +1725,13 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     if (+L.kitGap > 0 && kitTest(t)) y = Math.min(y + (+L.kitGap), LIMIT);   // blank room to paste the rapid test card
     if (t.note && t.note.trim()) {
       doc.setFont("helvetica", "italic"); doc.setFontSize(8.2); doc.setTextColor(60);
-      const nl = doc.splitTextToSize("Note: " + t.note.trim(), W - 2 * M);
-      room(nl.length * 3.6 + 2); doc.text(nl, M, y + 2); y += nl.length * 3.6 + 3; doc.setTextColor(20);
+      const nl = wrapText(doc, "Note: " + t.note.trim(), W - 2 * M);
+      room(nl.length * 3.6 + 2); doc.setFont("helvetica", "italic"); doc.setFontSize(8.2); doc.setTextColor(60); doc.text(nl, M, y + 2); y += nl.length * 3.6 + 3; doc.setTextColor(20);
     }
     y += 2;
   });
   if (c.remarks && c.remarks.trim()) {
-    doc.setFontSize(10); const lines = doc.splitTextToSize(c.remarks.trim(), W - 2 * M);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(10); const lines = wrapText(doc, c.remarks.trim(), W - 2 * M);
     room(8 + lines.length * 4.6);
     doc.setFont("helvetica", "bold"); doc.setTextColor(20); doc.text("Remarks:", M, y + 2);
     doc.setFont("helvetica", "bold"); doc.text(lines, M, y + 6.5); y += 8 + lines.length * 4.6;
@@ -1832,12 +1843,12 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
     if (+L.kitGap > 0 && kitTest(t)) y += +L.kitGap;
     if (t.note && t.note.trim()) {
       doc.setFont(F, "italic"); doc.setFontSize(9); doc.setTextColor(50);
-      const nl = doc.splitTextToSize("Note: " + t.note.trim(), W - 2 * M);
-      room(nl.length * 4.2 + 2); doc.text(nl, M, y); y += nl.length * 4.2 + 4; doc.setTextColor(20);
+      const nl = wrapText(doc, "Note: " + t.note.trim(), W - 2 * M);
+      room(nl.length * 4.2 + 2); doc.setFont(F, "italic"); doc.setFontSize(9); doc.setTextColor(50); doc.text(nl, M, y); y += nl.length * 4.2 + 4; doc.setTextColor(20);
     }
   });
   if (c.remarks && c.remarks.trim()) {
-    doc.setFontSize(10); const lines = doc.splitTextToSize(c.remarks.trim(), W - 2 * M);
+    doc.setFont(F, "normal"); doc.setFontSize(10); const lines = wrapText(doc, c.remarks.trim(), W - 2 * M);
     room(8 + lines.length * 4.6);
     doc.setFont(F, "bold"); doc.text("Remarks:", M, y);
     doc.setFont(F, "normal"); doc.text(lines, M, y + 5); y += 7 + lines.length * 4.6;
@@ -1940,7 +1951,7 @@ function makeLabelPDF(c) {
   keys.forEach((k, i) => {
     if (i) doc.addPage([W, H], "landscape");
     doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(7);
-    doc.text(String((S.lab && S.lab.name) || "").slice(0, 34), 2, 3.4);
+    { const nm = String((S.lab && S.lab.name) || ""); let fs = 7; doc.setFontSize(fs); while (fs > 4.5 && doc.getTextWidth(nm) > W - 4) { fs -= 0.5; doc.setFontSize(fs); } let t = nm; while (t.length > 1 && doc.getTextWidth(t) > W - 4) t = t.slice(0, -1); doc.text(t, 2, 3.4); }
     doc.setFontSize(8.5); doc.text((pname(p) || "").slice(0, 28), 2, 7.6);
     doc.setFont("helvetica", "normal"); doc.setFontSize(6.5);
     doc.text(ageSex(p) + "  |  " + fmtDate(c.date || ymd(new Date())), 2, 10.8);
