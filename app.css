@@ -598,3 +598,26 @@ select option:checked{background:var(--accent) linear-gradient(0deg,var(--accent
 .cbx-i{padding:9px 12px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500}
 .cbx-i:hover,.cbx-i.hl{background:var(--accent-soft)}
 .cbx-i.on{background:var(--accent);color:var(--accent-ink);font-weight:700}
+
+/* Light mode: darker page background so cards, buttons and options stand out clearly */
+:root[data-theme="light"]{--bg:#bccbd1;--line:#c4d2d7}
+:root[data-theme="light"] body{background:linear-gradient(160deg,#b4c7ce 0%,#c3d1d8 45%,#b9c8d8 100%) fixed}
+:root[data-theme="light"] #view .card,:root[data-theme="light"] #view .kpi,:root[data-theme="light"] #view .quick a,:root[data-theme="light"] #view .banner,:root[data-theme="light"] #view .pick,:root[data-theme="light"] #view .empty{background:rgba(255,255,255,.84);border-color:rgba(255,255,255,.95);box-shadow:0 6px 20px rgba(16,40,48,.16),inset 0 1px 0 #fff}
+:root[data-theme="light"] #view .card .card,:root[data-theme="light"] #view .card .kpi,:root[data-theme="light"] #view .card .pick,:root[data-theme="light"] #view .card .empty,:root[data-theme="light"] #view .card .banner{background:rgba(255,255,255,.92);box-shadow:none;border-color:var(--line)}
+:root[data-theme="light"] .topbar,:root[data-theme="light"] header.top{background:rgba(255,255,255,.88)}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme]){--bg:#bccbd1;--line:#c4d2d7}
+  :root:not([data-theme]) body{background:linear-gradient(160deg,#b4c7ce 0%,#c3d1d8 45%,#b9c8d8 100%) fixed}
+  :root:not([data-theme]) #view .card,:root:not([data-theme]) #view .kpi,:root:not([data-theme]) #view .quick a,:root:not([data-theme]) #view .banner,:root:not([data-theme]) #view .pick,:root:not([data-theme]) #view .empty{background:rgba(255,255,255,.84);border-color:rgba(255,255,255,.95);box-shadow:0 6px 20px rgba(16,40,48,.16),inset 0 1px 0 #fff}
+  :root:not([data-theme]) #view .card .card,:root:not([data-theme]) #view .card .kpi,:root:not([data-theme]) #view .card .pick,:root:not([data-theme]) #view .card .empty,:root:not([data-theme]) #view .card .banner{background:rgba(255,255,255,.92);box-shadow:none;border-color:var(--line)}
+}
+
+/* light mode: fields lighter than the page so they are easy to see */
+:root[data-theme="light"] #view input:not([type=checkbox]):not([type=radio]),:root[data-theme="light"] #view select,:root[data-theme="light"] #view textarea,:root[data-theme="light"] .topbar select,:root[data-theme="light"] .tb-search input,:root[data-theme="light"] .modal input,:root[data-theme="light"] .modal select,:root[data-theme="light"] .modal textarea{background-color:#f0f5f7;border-color:#b9c9cf}
+:root[data-theme="light"] .pick .cat{background:#e1eaee}
+:root[data-theme="light"] th{background:#e6eef1}
+@media (prefers-color-scheme:light){
+:root:not([data-theme]) #view input:not([type=checkbox]):not([type=radio]),:root:not([data-theme]) #view select,:root:not([data-theme]) #view textarea,:root:not([data-theme]) .topbar select,:root:not([data-theme]) .tb-search input,:root:not([data-theme]) .modal input,:root:not([data-theme]) .modal select,:root:not([data-theme]) .modal textarea{background-color:#f0f5f7;border-color:#b9c9cf}
+:root:not([data-theme]) .pick .cat{background:#e1eaee}
+:root:not([data-theme]) th{background:#e6eef1}
+}
