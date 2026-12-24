@@ -212,15 +212,19 @@ const hello = () => { const h = new Date().getHours(); return h < 12 ? "Good mor
 
 /* ---------------- login ---------------- */
 function loginHtml() {
-  return `<div class="auth-wrap"><aside class="auth-brand" style="background:radial-gradient(120% 90% at 0% 0%,#138894 0%,#0b6e78 38%,#084b53 100%)">
+  return `<div class="auth-wrap"><aside class="auth-brand">
       <div class="auth-logo"><div class="mk" style="color:#0b6e78">${appLogo() ? `<img src="${appLogo()}" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>`}</div><div><b>Admin Console</b><small>${esc(appName())}</small></div></div>
-      <div class="auth-pitch"><h2>Manage your software business</h2><p>Make activation codes, see every lab that uses your software, renew or pause plans, and track your sales.</p></div>
-      <div class="auth-foot"><span>Only for the software owner</span></div>
+      <div class="auth-pitch"><h2>Manage your software business</h2><p>Make activation codes, see every lab that uses your software, renew or pause plans, and track your sales.</p>
+        <ul class="auth-feats"><li><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg></span><span><b>Activation codes</b><small>Make codes, renew or pause any lab plan</small></span></li><li><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-6 7 6v11M9 21v-6h6v6"/></svg></span><span><b>All labs in one place</b><small>See who uses the software and till when</small></span></li><li><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg></span><span><b>Sales and payments</b><small>Track every renewal, plan and payment</small></span></li><li><span class="fi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20"/></svg></span><span><b>Messages to labs</b><small>Send notices and reminders from one screen</small></span></li></ul></div>
+      <div class="auth-mock" aria-hidden="true"><div class="am-h"><i></i><div><b>Business overview</b><small>All labs</small></div><span class="am-ok">Live</span></div>
+        <div class="am-r"><span>Active labs</span><b>24</b></div><div class="am-r"><span>Plans ending soon</span><b>3</b></div><div class="am-r hi"><span>This month sales</span><b>&#8377;18,400 &#9650;</b></div>
+        <div class="am-f"><span>&#10003; Payments synced</span><span>Secure</span></div></div>
+      <div class="auth-foot"><span>&#128274; Only for the software owner</span></div>
     </aside><section class="auth-side"><div class="auth-card">
-      <h1>Admin log in</h1><div class="sub">Use your owner email</div>
+      <div class="auth-badge">&#128274; Owner access</div><h1>Admin log in</h1><div class="sub">Use your owner email</div>
       <form class="form" id="loginForm">
-        <label for="lg_email">Email<input id="lg_email" type="email" autocomplete="username" required></label>
-        <label for="lg_pass">Password<div class="pw"><input id="lg_pass" type="password" autocomplete="current-password" required><button type="button" id="pwT">Show</button></div></label>
+        <label for="lg_email">Email<input id="lg_email" class="ico u" type="email" autocomplete="username" required></label>
+        <label for="lg_pass">Password<div class="pw"><input id="lg_pass" class="ico k" type="password" autocomplete="current-password" required><button type="button" id="pwT">Show</button></div></label>
         <div style="text-align:right;margin:-6px 0 4px"><a href="#" id="lg_forgot" style="font-size:13px;font-weight:600">Forgot password?</a></div>
         <button class="btn wide" type="submit" id="lg_btn" >Log in</button>
       </form>
