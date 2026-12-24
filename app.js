@@ -824,7 +824,7 @@ views.register = {
         <section class="card form">
           <h2>Patient details</h2>
           <div class="row" style="grid-template-columns:110px 1fr">
-            <label for="r_title">Title<select id="r_title"><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Master</option><option>Baby</option><option>Dr.</option><option value="">—</option></select></label>
+            <label for="r_title">Title<select id="r_title"><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Miss</option><option>Master</option><option>Baby</option><option>Baby of</option><option>Dr.</option><option value="">—</option></select></label>
             <label for="r_name">Patient name *<input id="r_name" required placeholder="Full name"></label>
           </div>
           <div class="row">
@@ -1122,7 +1122,7 @@ views.case = {
             <details><summary>Edit patient details</summary>
               <div class="form" style="margin-top:10px">
                 <div class="row" style="grid-template-columns:100px 1fr">
-                  <label for="e_title">Title<select id="e_title">${["Mr.","Mrs.","Ms.","Master","Baby","Dr.",""].map(x => `<option value="${x}" ${p.title===x?"selected":""}>${x||"—"}</option>`).join("")}</select></label>
+                  <label for="e_title">Title<select id="e_title">${["Mr.","Mrs.","Ms.","Miss","Master","Baby","Baby of","Dr.",""].map(x => `<option value="${x}" ${p.title===x?"selected":""}>${x||"—"}</option>`).join("")}</select></label>
                   <label for="e_name">Name<input id="e_name" value="${esc(p.name)}"></label>
                 </div>
                 <div class="row">
