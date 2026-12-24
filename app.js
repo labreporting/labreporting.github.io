@@ -827,6 +827,7 @@ views.register = {
             <label for="r_title">Title<select id="r_title"><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Miss</option><option>Master</option><option>Baby</option><option>Baby of</option><option>Dr.</option><option value="">—</option></select></label>
             <label for="r_name">Patient name *<input id="r_name" required placeholder="Full name"></label>
           </div>
+          <div id="r_old" class="oldp" hidden></div>
           <div class="row">
             <label for="r_age">Age *<input id="r_age" type="number" min="0" step="1" required></label>
             <label for="r_unit">Age in<select id="r_unit"><option>Years</option><option>Months</option><option>Days</option></select></label>
@@ -880,6 +881,56 @@ views.register = {
     f.addEventListener("input", () => { dirty = true; });
     f.addEventListener("change", () => { dirty = true; });
     $("#r_q").oninput = e => { reg.q = e.target.value; renderPick(); };
+    /* earlier patients with the same name (or mobile): shown under the name box, tap to reuse the details */
+    {
+      const box = $("#r_old"); let list = [], hideFor = "";
+      const nrm = x => String(x || "").toLowerCase().replace(/[^a-z0-9\u0900-\u097f ]+/g, " ").replace(/\s+/g, " ").trim();
+      const people = () => {
+        const mp = new Map();
+        S.cases.forEach(c => {
+          const p = c.patient || {}; if (!p.name) return;
+          const mob = String(p.mobile || "").replace(/\D/g, ""), key = nrm(p.name) + "|" + mob;
+          let g = mp.get(key); if (!g) { g = { p, n: 0, last: c.createdAt || "", nm: nrm(p.name), mob }; mp.set(key, g); }
+          g.n++; if ((c.createdAt || "") > g.last) { g.last = c.createdAt || ""; g.p = p; }
+        });
+        return [...mp.values()];
+      };
+      const find = () => {
+        const q = nrm($("#r_name").value), mq = $("#r_mobile").value.replace(/\D/g, "");
+        const qw = q.split(" ").filter(Boolean);
+        if (q.length < 2 && mq.length < 4) return [];
+        return people().filter(g => {
+          const byName = q.length >= 2 && qw.every(w => g.nm.split(" ").some(x => x.startsWith(w)));
+          const byMob = mq.length >= 4 && g.mob.includes(mq);
+          return byName || byMob;
+        }).sort((x, y) => ((y.nm.startsWith(q) ? 1 : 0) - (x.nm.startsWith(q) ? 1 : 0)) || (y.last > x.last ? 1 : -1)).slice(0, 5);
+      };
+      const ini = n => String(n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
+      const draw = () => {
+        const key = nrm($("#r_name").value) + "|" + $("#r_mobile").value;
+        if (hideFor === key) { box.hidden = true; return; }
+        list = find();
+        if (!list.length) { box.hidden = true; box.innerHTML = ""; return; }
+        box.hidden = false;
+        box.innerHTML = `<div class="oldp-h"><span>${list.length === 5 ? "Earlier patients" : list.length + " earlier patient" + (list.length > 1 ? "s" : "")} found. Tap one if it is the same person.</span><button type="button" class="oldp-x" data-x aria-label="Close list">✕</button></div>` +
+          list.map((g, i) => { const p = g.p; return `<div class="oldp-r"><span class="oldp-av">${esc(ini(p.name))}</span><div class="oldp-t"><b>${esc(pname(p))}</b><small>${esc([p.age ? p.age + " " + (p.ageUnit || "Yrs") : "", p.gender, p.mobile].filter(Boolean).join(" · "))}${p.address ? " · " + esc(String(p.address).slice(0, 30)) : ""}</small><small class="oldp-m">Last visit ${esc(fmtDate(g.last))} · ${g.n} report${g.n > 1 ? "s" : ""}</small></div><div class="oldp-b"><button type="button" class="btn ghost sm" data-old="${i}">Old reports</button><button type="button" class="btn sm" data-use="${i}">Use details</button></div></div>`; }).join("") +
+          `<div class="oldp-f">Different person? Just keep typing and ignore this list.</div>`;
+      };
+      box.addEventListener("click", e => {
+        const bt = e.target.closest("button"); if (!bt) return;
+        if (bt.hasAttribute("data-x")) { hideFor = nrm($("#r_name").value) + "|" + $("#r_mobile").value; box.hidden = true; return; }
+        if (bt.dataset.old != null) { const g = list[+bt.dataset.old]; if (!g) return; listQ.q = g.p.mobile || g.p.name || ""; listQ.st = "all"; listQ.date = ""; location.hash = "#cases"; return; }
+        if (bt.dataset.use != null) {
+          const g = list[+bt.dataset.use]; if (!g) return; const p = g.p;
+          $("#r_title").value = p.title || ""; $("#r_name").value = p.name || ""; $("#r_age").value = p.age || ""; $("#r_unit").value = p.ageUnit || "Years";
+          $("#r_gender").value = p.gender || "Male"; $("#r_mobile").value = p.mobile || ""; $("#r_doc").value = p.refDoctor && p.refDoctor !== "Self" ? p.refDoctor : ($("#r_doc").value || ""); $("#r_addr").value = p.address || "";
+          dirty = true; hideFor = nrm($("#r_name").value) + "|" + $("#r_mobile").value; box.hidden = true;
+          toast("Details filled from " + pname(p) + ". Check the age, then add tests.", "ok"); $("#r_age").focus(); $("#r_age").select();
+        }
+      });
+      $("#r_name").addEventListener("input", draw); $("#r_mobile").addEventListener("input", draw);
+      $("#r_name").addEventListener("focus", draw);
+    }
     $("#r_mobile").addEventListener("input", e => {
       const m = e.target.value.replace(/\D/g, ""); if (m.length !== 10 || $("#r_name").value.trim()) return;
       const old = S.cases.find(c => (c.patient?.mobile || "").replace(/\D/g, "") === m); if (!old) return;

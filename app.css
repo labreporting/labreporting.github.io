@@ -621,3 +621,17 @@ select option:checked{background:var(--accent) linear-gradient(0deg,var(--accent
 :root:not([data-theme]) .pick .cat{background:#e1eaee}
 :root:not([data-theme]) th{background:#e6eef1}
 }
+
+/* earlier-patient suggestions under the name box */
+.oldp{margin:-2px 0 4px;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden;box-shadow:0 8px 22px rgba(16,60,70,.12);animation:aup .2s both}
+.oldp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--warn-soft);color:var(--warn);font-size:12.5px;font-weight:600}
+.oldp-x{border:0;background:none;color:inherit;cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px}
+.oldp-r{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line)}
+.oldp-r:hover{background:var(--accent-soft)}
+.oldp-av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:12.5px;font-weight:800}
+.oldp-t{flex:1;min-width:0}.oldp-t b{display:block;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oldp-t small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oldp-t .oldp-m{color:var(--ok)}
+.oldp-b{display:flex;gap:6px;flex:none}
+.oldp-f{padding:8px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+@media (max-width:560px){.oldp-r{flex-wrap:wrap}.oldp-b{width:100%;justify-content:flex-end}}
