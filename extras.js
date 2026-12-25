@@ -888,11 +888,28 @@ ${pkh}<div class="cols">${sec}</div>
     btn.innerHTML = '<span style="font-size:18px;line-height:1">☰</span> Menu';
     side.insertBefore(btn, side.firstChild.nextSibling || null);
     const fab = document.createElement("a"); fab.id = "pmFab"; fab.href = "#register"; fab.innerHTML = "＋ New Patient"; document.body.appendChild(fab);
+    /* bottom bar for phones: the 4 things used all day + Menu (hidden on desktop by CSS) */
+    const mb = document.createElement("nav"); mb.id = "mbNav"; mb.setAttribute("aria-label", "Quick menu"); document.body.appendChild(mb);
+    const MB = [["dashboard", "Home"], ["register", "New patient"], ["cases", "Reports"], ["patients", "Patients"]];
+    const mbDraw = () => {
+      const src = document.getElementById("nav"); if (!src) return;
+      const h = (location.hash.replace("#", "").split("-")[0].split("/")[0]) || "dashboard";
+      let out = "";
+      MB.forEach(([r, label]) => {
+        const a = src.querySelector('[data-r="' + r + '"]'); if (!a || getComputedStyle(a).display === "none") return;
+        const svg = a.querySelector("svg");
+        out += `<a href="#${r}" class="${h === r || (r === "cases" && h === "view") ? "on" : ""}">${svg ? svg.outerHTML : ""}<span>${label}</span></a>`;
+      });
+      out += `<button type="button" id="mbMore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>`;
+      if (mb.dataset.k !== out) { mb.dataset.k = out; mb.innerHTML = out; const m = document.getElementById("mbMore"); if (m) m.onclick = () => btn.click(); }
+    };
     const ov = document.createElement("div"); ov.id = "pmOv"; document.body.appendChild(ov);
     const close = () => { ov.classList.remove("on"); document.body.classList.remove("pm-open"); };
     const fabSync = () => { const h = location.hash.replace("#", ""); document.body.classList.toggle("pm-hidefab", !h || /^(register|case|login|help)/.test(h) || !!document.getElementById("signForm") || !document.getElementById("whoami") || !(S && S.user && S.status === "ready")); };
-    window.addEventListener("hashchange", () => { fabSync(); close(); });
-    setInterval(fabSync, 1500); fabSync();
+    window.addEventListener("hashchange", () => { fabSync(); mbDraw(); close(); });
+    const mbSync = () => { const h = location.hash.replace("#", ""); document.body.classList.toggle("mb-hide", /^(register|case-|login)/.test(h) || !(S && S.user && S.status === "ready") || !document.getElementById("whoami")); };
+    window.addEventListener("hashchange", mbSync);
+    setInterval(() => { fabSync(); mbDraw(); mbSync(); }, 1500); fabSync(); mbDraw(); mbSync();
     const open = () => {
       const nav = document.getElementById("nav"); if (!nav) return;
       let sec = "", html = "", cur = "";

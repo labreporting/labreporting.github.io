@@ -637,3 +637,47 @@ select option:checked{background:var(--accent) linear-gradient(0deg,var(--accent
 @media (max-width:560px){.oldp-r{flex-wrap:wrap}.oldp-b{width:100%;justify-content:flex-end}}
 
 .wai{width:16px;height:16px;vertical-align:-3px;margin-right:4px;display:inline-block}
+
+/* ===== Phone layout (only below 900px; desktop is untouched) ===== */
+#mbNav{display:none}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side nav,#pmFab{display:none!important}
+  .side{justify-content:flex-start;padding:8px 12px;gap:10px;overflow:visible}
+  .side .brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1;padding:0}
+  .side .brand b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .side .brand>div:last-child{min-width:0}
+  #pmBtn{order:2;margin-left:auto}
+  .side .brand{order:1}
+  .topbar{gap:8px;padding:8px 12px}
+  .tb-right{gap:8px}
+  .tb-right select{max-width:96px;padding-left:8px;padding-right:22px}
+  main,#view{padding-bottom:96px}
+  input,select,textarea{font-size:16px}
+  .btn{min-height:42px}
+  #mbNav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 22px rgba(0,0,0,.14);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+  body.auth #mbNav,body.pm-open #mbNav,body.mb-hide #mbNav{display:none}
+  #mbNav a,#mbNav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border:0;background:none;color:var(--muted);font:inherit;font-size:11px;font-weight:600;text-decoration:none;border-radius:12px;cursor:pointer}
+  #mbNav svg{width:23px;height:23px}
+  #mbNav a span,#mbNav button span{display:block!important}
+  #mbNav a.on{color:var(--accent);background:var(--accent-soft)}
+  #mbNav span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+}
+
+/* patients & reports list: one card per patient on phones */
+@media (max-width:700px){
+  .ctab{min-width:0!important}
+  .ctab thead{display:none}
+  .ctab,.ctab tbody{display:block}
+  .ctab tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .ctab td{display:block;border:0!important;padding:0!important;background:none!important;white-space:normal}
+  .ctab td.c-pt{grid-column:1;grid-row:1;font-size:15px}
+  .ctab td.c-amt{grid-column:2;grid-row:1;text-align:right;font-weight:800}
+  .ctab td.c-reg{grid-column:1;grid-row:2;font-size:12px;color:var(--muted)}
+  .ctab td.c-mob{grid-column:1;grid-row:3;font-size:12.5px;color:var(--muted)}
+  .ctab td.c-ref,.ctab td.c-date{display:none}
+  .ctab td.c-st{grid-column:2;grid-row:2 / span 2;text-align:right;align-self:center}
+  .ctab td.rowact{grid-column:1 / -1;grid-row:4;margin-top:8px;display:flex!important;gap:8px;flex-wrap:wrap;text-align:left!important}
+  .ctab td.rowact .btn{flex:1 1 120px;justify-content:center}
+}
+@media (max-width:700px){#sumBox .kpis{grid-template-columns:1fr 1fr;gap:10px}#sumBox .kpi{padding:12px}#sumBox .kpi b{font-size:20px}}

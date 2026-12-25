@@ -788,13 +788,13 @@ views.dashboard = {
 };
 function caseTable(list, compact) {
   if (!list.length) return `<div class="empty">${S.got.cases ? "No patients yet. Register your first patient." : "Loading…"}</div>`;
-  return `<div class="tbl-wrap"><table><thead><tr><th>Reg No</th><th>Patient</th>${compact ? "" : "<th>Mobile</th><th>Ref. By</th><th>Date</th>"}<th>Status</th><th class="num">Amount</th>${compact ? "" : "<th></th>"}</tr></thead><tbody>
+  return `<div class="tbl-wrap"><table class="ctab"><thead><tr><th>Reg No</th><th>Patient</th>${compact ? "" : "<th>Mobile</th><th>Ref. By</th><th>Date</th>"}<th>Status</th><th class="num">Amount</th>${compact ? "" : "<th></th>"}</tr></thead><tbody>
     ${list.map(c => { const m = money(c); return `<tr class="click" data-id="${esc(c.id)}" tabindex="0">
-      <td class="num" style="text-align:left">${esc(c.regNo)}</td>
-      <td><b>${esc(pname(c.patient || {}))}</b><div class="small muted">${esc(ageSex(c.patient || {}))}</div></td>
-      ${compact ? "" : `<td>${esc(c.patient?.mobile)}</td><td>${esc(c.patient?.refDoctor)}</td><td class="small">${esc(fmtDT(c.createdAt))}</td>`}
-      <td><span class="pill ${c.status === "completed" ? "completed" : "pending"}">${c.status === "completed" ? "Ready" : "Pending"}</span>${m.due > 0 ? ` <span class="pill due">Due</span>` : ""}</td>
-      <td class="num">${inr(m.net)}</td>${compact ? "" : `<td class="rowact" style="white-space:nowrap;text-align:right">${c.status === "completed" ? `<button class="btn ghost sm" type="button" data-act="rep" data-id="${esc(c.id)}">📄 Report</button> <button class="btn ghost sm" type="button" data-act="wa" data-id="${esc(c.id)}">WhatsApp</button>` : `<button class="btn sm" type="button" data-act="res" data-id="${esc(c.id)}">Enter results</button>`}</td>`}</tr>`; }).join("")}
+      <td class="num c-reg" style="text-align:left">${esc(c.regNo)}</td>
+      <td class="c-pt"><b>${esc(pname(c.patient || {}))}</b><div class="small muted">${esc(ageSex(c.patient || {}))}</div></td>
+      ${compact ? "" : `<td class="c-mob">${esc(c.patient?.mobile)}</td><td class="c-ref">${esc(c.patient?.refDoctor)}</td><td class="small c-date">${esc(fmtDT(c.createdAt))}</td>`}
+      <td class="c-st"><span class="pill ${c.status === "completed" ? "completed" : "pending"}">${c.status === "completed" ? "Ready" : "Pending"}</span>${m.due > 0 ? ` <span class="pill due">Due</span>` : ""}</td>
+      <td class="num c-amt">${inr(m.net)}</td>${compact ? "" : `<td class="rowact" style="white-space:nowrap;text-align:right">${c.status === "completed" ? `<button class="btn ghost sm" type="button" data-act="rep" data-id="${esc(c.id)}">📄 Report</button> <button class="btn ghost sm" type="button" data-act="wa" data-id="${esc(c.id)}">WhatsApp</button>` : `<button class="btn sm" type="button" data-act="res" data-id="${esc(c.id)}">Enter results</button>`}</td>`}</tr>`; }).join("")}
   </tbody></table></div>`;
 }
 function bindCaseClicks() {
