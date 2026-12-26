@@ -1652,6 +1652,18 @@ function pdfLayout(L) {
 const defaultWithLH = L => L.letterhead === false;
 function makeReportPDF(c, withLH, Lx, url) {
   if (!pdfReady()) return;
+  if (!makeReportPDF._busy) {
+    // Auto page arrangement: draw the report at the normal size, and if it needs more than one page try slightly smaller text.
+    // The first (largest) size that needs fewer pages is used, so a few leftover lines never make an extra page.
+    makeReportPDF._busy = true; const sink0 = window.PDF_SINK; let best = 0;
+    try {
+      const pagesAt = f => { let n = 99; window.PDF_SINK = (nm, d) => { n = d.internal.getNumberOfPages(); }; makeReportPDF._fs = f; try { makeReportPDF(c, withLH, Lx, url); } catch (e) { n = 99; } return n; };
+      const base = pagesAt(10.2); if (base === 99) { window.PDF_SINK = sink0; makeReportPDF._fs = 0; makeReportPDF._busy = false; return; }
+      if (base > 1 && (Lx || S.lab || {}).reportStyle !== "classic") for (const f of [9.8, 9.4, 9.0, 8.7, 8.4, 8.1]) { const nn = pagesAt(f); if (nn < base) { best = f; break; } }
+    } catch (e) { best = 0; }
+    finally { window.PDF_SINK = sink0; makeReportPDF._fs = best; }
+    try { return makeReportPDF(c, withLH, Lx, url); } finally { makeReportPDF._busy = false; makeReportPDF._fs = 0; }
+  }
   const doc = mkDoc({ unit: "mm", format: "a4" });
   const L = Lx || S.lab || {};
   if (withLH === undefined) withLH = defaultWithLH(L);
@@ -1727,22 +1739,9 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const fmt = (lo, hi) => (num(lo) !== null && num(hi) !== null) ? lo + "-" + hi : (num(lo) !== null ? "> " + lo : "< " + hi);
     return "M: " + fmt(x.low, x.high) + "\nF: " + fmt(num(x.lowF) !== null ? x.lowF : x.low, num(x.highF) !== null ? x.highF : x.high);
   };
-  // Text size: as large and bold as possible, but a short report (e.g. one CBC) should still fit on one page.
-  let FS = 10.2, PAD = 1.4;
-  {
-    const total = fs => {
-      doc.setFont("helvetica", "bold"); doc.setFontSize(fs); const lh = fs * 0.41; let tot = HDR, seen = null;
-      filled.forEach(({ t, rows }) => {
-        const cat = (t.category || "").toUpperCase(); if (cat && seen !== null && cat !== seen) tot += 7.5; seen = cat;
-        const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
-        const ln = (txt, w) => doc.splitTextToSize(String(txt || ""), w).length;
-        tot += (titled ? lh * 1.6 + 1 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? lh * 1.6 + 1 : Math.max(ln(x.name, NW), ln(refCell(x).replace(/\n/g, " \n "), RW), String(refCell(x)).split("\n").length) * lh + 2 * PAD + 0.2), 0) + 6;
-      });
-      if (c.remarks && c.remarks.trim()) tot += 8 + (doc.setFont("helvetica", "bold"), doc.setFontSize(10), wrapText(doc, c.remarks.trim(), W - 2 * M)).length * 4.6;
-      return tot;
-    };
-    for (const f of [10.2, 9.8, 9.4, 9.0, 8.7]) { FS = f; PAD = f >= 9.8 ? 1.4 : f >= 9 ? 1.1 : 0.9; if (total(f) <= LIMIT - Y0 - 3) break; }
-  }
+  // Text size: 10.2 normally; makeReportPDF draws the report at smaller sizes first when that saves a page and passes the size here.
+  const FSZ = [10.2, 9.8, 9.4, 9.0, 8.7, 8.4, 8.1], padOf = f => f >= 9.8 ? 1.4 : f >= 9 ? 1.1 : f >= 8.5 ? 0.9 : 0.8;
+  const FS = makeReportPDF._fs || 10.2; let PAD = padOf(FS);
   filled.forEach(({ t, rows }) => {
     const cat = (t.category || "").toUpperCase();
     const flags = rows.map(x => flagOf(x, g, x.value));
@@ -1795,7 +1794,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     doc.setFont("helvetica", "bold"); doc.text(lines, M, y + 6.5); y += 8 + lines.length * 4.6;
   }
   { const o = { W, M, F: "helvetica", fs: 9, y: () => y, set: v => { y = v; }, room, limit: () => LIMIT }; drawSummaryPdf(doc, c, o); drawAdvicePdf(doc, c, o); drawReviewPdf(doc, L, o); }
-  room(8);
+  room(4.5);
   doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(40);
   doc.text("---------- End of report ----------", W / 2, y + 3, { align: "center" });
   // footer on every page
