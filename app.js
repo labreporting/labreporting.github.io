@@ -1086,7 +1086,7 @@ views.cases = {
       render();
     });
     renderCaseRows();
-    $("#l_q").oninput = e => { listQ.q = e.target.value; renderCaseRows(); };
+    { let tm; $("#l_q").oninput = e => { listQ.q = e.target.value; clearTimeout(tm); tm = setTimeout(renderCaseRows, 160); }; }
     $("#l_date").onchange = e => { listQ.date = e.target.value; renderCaseRows(); };
     $$("#l_st button").forEach(b => b.onclick = () => { listQ.st = b.dataset.k; $$("#l_st button").forEach(x => x.classList.toggle("on", x === b)); renderCaseRows(); });
   }
