@@ -681,3 +681,4 @@ select option:checked{background:var(--accent) linear-gradient(0deg,var(--accent
   .ctab td.rowact .btn{flex:1 1 120px;justify-content:center}
 }
 @media (max-width:700px){#sumBox .kpis{grid-template-columns:1fr 1fr;gap:10px}#sumBox .kpi{padding:12px}#sumBox .kpi b{font-size:20px}}
+@media(max-width:700px){.tbl-wrap>table.ptab{min-width:0}}
