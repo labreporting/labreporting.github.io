@@ -1748,13 +1748,13 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
     const body = [];
     if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.2, textColor: [0, 50, 45] } }]);
-    const kitOn = !!L.kitBox && !usePrev && kitTest(t), KH = 17, kitNote = kitOn && t.note && t.note.trim() ? (doc.setFont("helvetica", "italic"), doc.setFontSize(8.2), noteLines(doc, t, titled, W - 2 * M - 6)) : [];
-    rows.forEach((x, i) => body.push(kitOn && !isHead(x) ? [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), { content: "", colSpan: NC - 2, styles: { minCellHeight: KH }, kit: true }] : isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", ...(usePrev ? [prevCell(hist, t, x)] : []), refCell(x)]));
+    const kitOn = !!L.kitBox && !usePrev && kitTest(t), kitN = rows.filter(x => !isHead(x)).length, kitSpan = kitOn && kitN > 1 && !rows.some(isHead), kitRef = !kitSpan || new Set(rows.map(x => String(refCell(x)))).size > 1, KH = kitSpan ? (kitRef ? 11 : 8) : 17, kitNote = kitOn && t.note && t.note.trim() ? (doc.setFont("helvetica", "italic"), doc.setFontSize(8.2), noteLines(doc, t, titled, W - 2 * M - 6)) : [];
+    rows.forEach((x, i) => body.push(kitOn && !isHead(x) ? [{ content: (rows.some(isHead) ? "   " : "") + x.name, styles: { minCellHeight: KH } }, String(x.value), ...(kitSpan && i > 0 ? [] : [{ content: "", colSpan: NC - 2, rowSpan: kitSpan ? kitN : 1, styles: { minCellHeight: KH }, kit: true }])] : isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", ...(usePrev ? [prevCell(hist, t, x)] : []), refCell(x)]));
     if (kitNote.length) body.push([{ content: kitNote.join("\n"), colSpan: NC, styles: { fontStyle: "italic", fontSize: 8.2, textColor: [60, 60, 60], cellPadding: { top: 1.8, bottom: 1.8, left: 2.5, right: 2 } } }]);
     // auto page arrangement: estimate the table height and keep a test on one page when it fits on a page
     doc.setFont("helvetica", "bold"); doc.setFontSize(FS);
     const lines = (txt, w) => doc.splitTextToSize(String(txt || ""), w).length;
-    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, NW), lines(refCell(x).replace(/\n/g, " \n "), RW), String(refCell(x)).split("\n").length) * (FS * 0.41) + 2 * PAD + 0.2), 0) + 1 + (kitOn ? rows.filter(x => !isHead(x)).length * KH + kitNote.length * 3.6 + 4 : 0);
+    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, NW), lines(refCell(x).replace(/\n/g, " \n "), RW), String(refCell(x)).split("\n").length) * (FS * 0.41) + 2 * PAD + 0.2), 0) + 1 + (kitOn ? (kitSpan ? Math.max(kitN * KH, 17) : kitN * KH) + kitNote.length * 3.6 + 4 : 0);
     const avail = LIMIT - Y0 - HDR - 2;
     if (cat && cat !== lastCat) {
       if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
@@ -1772,12 +1772,15 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
       didParseCell: d => { const i = d.row.index - (titled ? 1 : 0); if (usePrev && d.section === "body" && d.column.index === 3 && i >= 0 && d.cell.colSpan === 1) { d.cell.styles.fontStyle = "normal"; d.cell.styles.textColor = [95, 95, 95]; d.cell.styles.fontSize = Math.max(7.5, FS - 1.8); } if (d.section === "body" && d.column.index === 1 && i >= 0 && flags[i]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[i] === "L" ? [29, 78, 216] : [220, 20, 20]; } },
       didDrawCell: d => {
         const i = d.row.index - (titled ? 1 : 0);
-        if (kitOn && d.section === "body" && d.column.index === 2 && i >= 0 && rows[i] && d.cell.raw && d.cell.raw.kit) {   // dashed box to paste the kit card + reference under the test name
+        if (kitOn && d.section === "body" && d.column.index === 2 && i >= 0 && d.cell.raw && d.cell.raw.kit) {   // ONE dashed box (one kit card covers all the rows of the test)
           doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.25); doc.setLineDash([1, 1], 0);
           doc.rect(d.cell.x + 2, d.cell.y + 1.5, d.cell.width - 4, d.cell.height - 3); doc.setLineDash([], 0);
-          doc.setDrawColor(40, 40, 40); doc.setLineWidth(0.3);
+          doc.setDrawColor(40, 40, 40); doc.setLineWidth(0.3); return;
+        }
+        if (kitOn && d.section === "body" && d.column.index === 0 && i >= 0 && rows[i] && !isHead(rows[i])) {
+          if (!kitRef) return;   // reference range under the test name
           const rf = String(refCell(rows[i]) || "").replace(/\n/g, " ").trim();
-          if (rf) { doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(95, 95, 95); doc.text("Ref: " + doc.splitTextToSize(rf, 80)[0], d.cell.x - COLS[0].cellWidth - COLS[1].cellWidth + 2.5 + (rows.some(isHead) ? 3 : 0), d.cell.y + d.cell.height - 1.8); doc.setTextColor(0); }
+          if (rf) { doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(95, 95, 95); doc.text("Ref: " + doc.splitTextToSize(rf, 80)[0], d.cell.x + 2.5 + (rows.some(isHead) ? 3 : 0), d.cell.y + d.cell.height - 1.8); doc.setTextColor(0); }
           return;
         }
         if (d.section !== "body" || d.column.index !== 1 || i < 0 || !flags[i] || flags[i] === "A") return;
