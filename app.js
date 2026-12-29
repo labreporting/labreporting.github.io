@@ -1748,11 +1748,13 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
     const body = [];
     if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.2, textColor: [0, 50, 45] } }]);
-    rows.forEach((x, i) => body.push(isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", ...(usePrev ? [prevCell(hist, t, x)] : []), refCell(x)]));
+    const kitOn = !!L.kitBox && !usePrev && kitTest(t), KH = 17, kitNote = kitOn && t.note && t.note.trim() ? (doc.setFont("helvetica", "italic"), doc.setFontSize(8.2), noteLines(doc, t, titled, W - 2 * M - 6)) : [];
+    rows.forEach((x, i) => body.push(kitOn && !isHead(x) ? [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), { content: "", colSpan: NC - 2, styles: { minCellHeight: KH }, kit: true }] : isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", ...(usePrev ? [prevCell(hist, t, x)] : []), refCell(x)]));
+    if (kitNote.length) body.push([{ content: kitNote.join("\n"), colSpan: NC, styles: { fontStyle: "italic", fontSize: 8.2, textColor: [60, 60, 60], cellPadding: { top: 1.8, bottom: 1.8, left: 2.5, right: 2 } } }]);
     // auto page arrangement: estimate the table height and keep a test on one page when it fits on a page
     doc.setFont("helvetica", "bold"); doc.setFontSize(FS);
     const lines = (txt, w) => doc.splitTextToSize(String(txt || ""), w).length;
-    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, NW), lines(refCell(x).replace(/\n/g, " \n "), RW), String(refCell(x)).split("\n").length) * (FS * 0.41) + 2 * PAD + 0.2), 0) + 1;
+    const est = (titled ? 6.6 : 0) + rows.reduce((sum, x) => sum + (isHead(x) ? 6.2 : Math.max(lines(x.name, NW), lines(refCell(x).replace(/\n/g, " \n "), RW), String(refCell(x)).split("\n").length) * (FS * 0.41) + 2 * PAD + 0.2), 0) + 1 + (kitOn ? rows.filter(x => !isHead(x)).length * KH + kitNote.length * 3.6 + 4 : 0);
     const avail = LIMIT - Y0 - HDR - 2;
     if (cat && cat !== lastCat) {
       if (lastCat !== null && L.newPagePerDept) { doc.addPage(); pageTop(); y = Y0; }
@@ -1770,6 +1772,14 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
       didParseCell: d => { const i = d.row.index - (titled ? 1 : 0); if (usePrev && d.section === "body" && d.column.index === 3 && i >= 0 && d.cell.colSpan === 1) { d.cell.styles.fontStyle = "normal"; d.cell.styles.textColor = [95, 95, 95]; d.cell.styles.fontSize = Math.max(7.5, FS - 1.8); } if (d.section === "body" && d.column.index === 1 && i >= 0 && flags[i]) { d.cell.styles.fontStyle = "bold"; d.cell.styles.textColor = flags[i] === "L" ? [29, 78, 216] : [220, 20, 20]; } },
       didDrawCell: d => {
         const i = d.row.index - (titled ? 1 : 0);
+        if (kitOn && d.section === "body" && d.column.index === 2 && i >= 0 && rows[i] && d.cell.raw && d.cell.raw.kit) {   // dashed box to paste the kit card + reference under the test name
+          doc.setDrawColor(15, 118, 110); doc.setLineWidth(0.25); doc.setLineDash([1, 1], 0);
+          doc.rect(d.cell.x + 2, d.cell.y + 1.5, d.cell.width - 4, d.cell.height - 3); doc.setLineDash([], 0);
+          doc.setDrawColor(40, 40, 40); doc.setLineWidth(0.3);
+          const rf = String(refCell(rows[i]) || "").replace(/\n/g, " ").trim();
+          if (rf) { doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(95, 95, 95); doc.text("Ref: " + doc.splitTextToSize(rf, 80)[0], d.cell.x - COLS[0].cellWidth - COLS[1].cellWidth + 2.5 + (rows.some(isHead) ? 3 : 0), d.cell.y + d.cell.height - 1.8); doc.setTextColor(0); }
+          return;
+        }
         if (d.section !== "body" || d.column.index !== 1 || i < 0 || !flags[i] || flags[i] === "A") return;
         doc.setFont("helvetica", "bold"); doc.setFontSize(FS);
         const tw = doc.getTextWidth(String(rows[i].value)), cx = d.cell.x + d.cell.width / 2 - tw / 2 - 3.2, cy = d.cell.y + d.cell.height / 2;
@@ -1779,8 +1789,8 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
       willDrawPage: () => contHead(), didDrawPage: () => contHead()
     });
     y = doc.lastAutoTable.finalY + 3;
-    if (+L.kitGap > 0 && kitTest(t)) y = Math.min(y + (+L.kitGap), LIMIT);   // blank room to paste the rapid test card
-    if (t.note && t.note.trim()) {
+    if (!kitOn && +L.kitGap > 0 && kitTest(t)) y = Math.min(y + (+L.kitGap), LIMIT);   // blank room to paste the rapid test card
+    if (!kitNote.length && t.note && t.note.trim()) {
       doc.setFont("helvetica", "italic"); doc.setFontSize(8.2); doc.setTextColor(60);
       const nl = noteLines(doc, t, titled, W - 2 * M);
       room(nl.length * 3.6 + 2); doc.setFont("helvetica", "italic"); doc.setFontSize(8.2); doc.setTextColor(60); doc.text(nl, M, y + 2); y += nl.length * 3.6 + 3; doc.setTextColor(20);
@@ -3188,6 +3198,7 @@ views.settings = {
         <p class="small muted" style="margin:0">If the report overlaps your letterhead's header, increase the top space. If it touches the signatures, increase the bottom space. Print at 100% scale (not "Fit to page").</p>
         <label for="s_kitGap">Blank space under rapid kit tests (HIV, HCV, HBsAg, Dengue card…) to paste the kit
           <select id="s_kitGap">${[[0, "Normal (no extra space)"], [10, "10 mm"], [15, "15 mm"], [20, "20 mm"], [25, "25 mm"], [30, "30 mm"]].map(([v, t]) => `<option value="${v}"${(+L.kitGap || 0) === v ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label for="s_kitBox" style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14px"><input id="s_kitBox" type="checkbox" style="width:auto" ${L.kitBox ? "checked" : ""}> Rapid kit tests (HIV, HCV, HBsAg, Dengue, VDRL…): box beside the test to paste the kit card, description inside the table (new report style only)</label>
         <label for="s_newPage" style="flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14px"><input id="s_newPage" type="checkbox" style="width:auto" ${L.newPagePerDept ? "checked" : ""}> Start each department (Haematology, Biochemistry…) on a new page</label>
         <div><button class="btn" id="s_save" type="button">Save settings</button></div>
       </section>
@@ -3272,7 +3283,7 @@ views.settings = {
       L.reportStyle = ($("input[name=rs]:checked") || {}).value || "modern"; L.badge24 = $("#s_badge").checked; L.dlcAuto = $("#s_dlcAuto").checked;
       L.lhTop = Math.min(120, Math.max(10, num($("#s_lhTop").value) ?? 70));
       L.lhBottom = Math.min(120, Math.max(10, num($("#s_lhBottom").value) ?? 40));
-      L.newPagePerDept = $("#s_newPage").checked; L.kitGap = +$("#s_kitGap").value || 0;
+      L.newPagePerDept = $("#s_newPage").checked; L.kitGap = +$("#s_kitGap").value || 0; L.kitBox = $("#s_kitBox").checked;
       if (!L.name) { toast("Enter your lab name.", "err"); return; }
       const prevName = (S.lab && S.lab.name) || "", prevProf = (S.profile && S.profile.labName) || "";
       if (await put("config/lab", L)) { dirty = false; toast("Settings saved"); if (!S.isStaff && (L.name !== prevName || L.name !== prevProf)) syncLabName(L.name); if (!S.isStaff) setTimeout(() => syncLabLH(), 1500); }
