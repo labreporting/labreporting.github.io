@@ -3883,3 +3883,12 @@ function applyTheme() {
 }
 document.addEventListener("click", e => { const b = e.target && e.target.closest && e.target.closest("#themeBtn"); if (!b) return; let v = "auto"; try { v = localStorage.getItem("theme") || "auto"; } catch (x) { } const nx = v === "auto" ? "dark" : v === "dark" ? "light" : "auto"; try { localStorage.setItem("theme", nx); } catch (x) { } applyTheme(); toast("Theme: " + (nx === "auto" ? "same as device" : nx)); });
 applyTheme();
+
+// Title -> gender: Mrs., Ms., Miss set Female; Mr., Master set Male (works on New Patient and Edit forms).
+document.addEventListener("change", e => {
+  const t = e.target; if (!t || (t.id !== "r_title" && t.id !== "e_title")) return;
+  const g = document.getElementById(t.id === "r_title" ? "r_gender" : "e_gender"); if (!g) return;
+  const v = String(t.value || "").trim();
+  const want = ["Mrs.", "Ms.", "Miss"].includes(v) ? "Female" : ["Mr.", "Master"].includes(v) ? "Male" : "";
+  if (want && [...g.options].some(o => o.value === want || o.text === want)) g.value = want;
+});
