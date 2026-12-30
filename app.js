@@ -861,7 +861,7 @@ views.register = {
         <div class="stack sticky-tests">
           <section class="card form">
             <h2>Select tests</h2>
-            <input id="r_q" class="search" type="search" placeholder="Search tests…" aria-label="Search tests">
+            <div class="selrow"><input id="r_q" class="search" type="search" placeholder="Search tests…" aria-label="Search tests"><div id="selChips" class="selchips" aria-label="Selected tests"></div></div>
             <div class="pick" id="pickList"></div>
           </section>
         </div>
@@ -990,6 +990,7 @@ function renderPick() {
     html += `<label><input type="checkbox" data-tid="${esc(t.id)}" ${reg.sel.includes(t.id) ? "checked" : ""}> ${esc(t.name)}<span class="price">${inr(t.price)}</span></label>`;
   });
   $("#pickList").innerHTML = html;
+  renderChips();
   reg.kb = q ? 0 : -1;   // keyboard highlight (Up/Down arrows in the test search box); first match is pre-selected while searching
   if (q) { const f1 = [...document.querySelectorAll("#pickList label")].find(l => l.querySelector("input[type=checkbox]")); if (f1) f1.classList.add("kb"); }
   $$("#pickList input[data-kid]").forEach(cb => cb.onchange = () => { dirty = true; const id = cb.dataset.kid; reg.pkgs = cb.checked ? [...reg.pkgs, id] : reg.pkgs.filter(x => x !== id); renderBill(); });
@@ -1012,7 +1013,18 @@ function calcReg() {
   const paid = Math.max(0, +($("#r_paid")?.value) || 0);
   return { tests, pkgs, pkgTests, sub, disc, net, paid, due: Math.max(0, r2(net - paid)) };
 }
+function renderChips() {
+  const box = document.getElementById("selChips"); if (!box) return;
+  const items = [...reg.pkgs.map(id => { const k = S.packages.find(x => x.id === id); return k ? { k: "kid", id, n: k.name } : null; }), ...reg.sel.map(id => { const t = S.tests.find(x => x.id === id); return t ? { k: "tid", id, n: t.name } : null; })].filter(Boolean);
+  box.innerHTML = items.length ? `<div class="sc-h">${items.length} selected</div>` + items.map(x => `<span class="schip" title="${esc(x.n)}">${esc(x.n)}<button type="button" data-${x.k}="${esc(x.id)}" aria-label="Remove ${esc(x.n)}">×</button></span>`).join("") : "";
+  box.querySelectorAll("button").forEach(bt => bt.onclick = () => {
+    dirty = true;
+    if (bt.dataset.tid) reg.sel = reg.sel.filter(x => x !== bt.dataset.tid); else reg.pkgs = reg.pkgs.filter(x => x !== bt.dataset.kid);
+    renderPick(); renderBill();
+  });
+}
 function renderBill() {
+  renderChips();
   const b = calcReg();
   $("#billBox").innerHTML = (b.pkgs.length || b.tests.length ? b.pkgs.map(k => `<div><span><b>${esc(k.name)}</b> <span class="small muted">(${(k.testIds || []).length} tests)</span></span><span class="v">${inr(k.price)}</span></div>`).join("") + b.tests.map(t => `<div><span>${esc(t.name)}</span><span class="v">${inr(t.price)}</span></div>`).join("") : `<div class="muted">No tests selected yet.</div>`) +
     `<div style="border-top:1px solid var(--line);padding-top:6px;margin-top:4px"><span>Subtotal</span><b>${inr(b.sub)}</b></div>

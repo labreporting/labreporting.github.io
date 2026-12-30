@@ -683,3 +683,13 @@ select option:checked{background:var(--accent) linear-gradient(0deg,var(--accent
 }
 @media (max-width:700px){#sumBox .kpis{grid-template-columns:1fr 1fr;gap:10px}#sumBox .kpi{padding:12px}#sumBox .kpi b{font-size:20px}}
 @media(max-width:700px){.tbl-wrap>table.ptab{min-width:0}}
+
+/* selected tests shown beside the test search box */
+.selrow{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}
+.selrow .search{flex:0 0 230px;max-width:230px;margin-bottom:0}
+.selchips{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px;max-height:92px;overflow:auto;align-content:flex-start}
+.selchips .sc-h{width:100%;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.schip{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:11.5px;line-height:1.2;padding:3px 4px 3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--ink);border:1px solid var(--line)}
+.schip button{all:unset;cursor:pointer;width:16px;height:16px;line-height:15px;text-align:center;border-radius:50%;font-size:14px;color:var(--muted)}
+.schip button:hover{background:rgba(220,38,38,.18);color:#dc2626}
+@media(max-width:900px){.selrow{flex-direction:column}.selrow .search{flex:1 1 auto;width:100%;max-width:100%}.selchips{width:100%;max-height:96px}}
