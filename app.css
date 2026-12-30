@@ -102,7 +102,8 @@ tr.click:hover td{background:var(--accent-soft)}
 .pick{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px}
 .pick label{flex-direction:row;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}
 .pick label:last-child{border-bottom:0}
-.pick label:hover{background:var(--accent-soft)}
+.pick label:hover,.pick label.kb{background:var(--accent-soft)}
+.pick label.kb{box-shadow:inset 3px 0 0 var(--accent)}
 .pick input{width:auto}
 .pick .cat{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:8px 12px 4px;background:var(--bg);font-weight:700}
 .pick .price{margin-left:auto;font-family:var(--font-num);font-size:13px}

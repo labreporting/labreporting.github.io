@@ -881,6 +881,23 @@ views.register = {
     f.addEventListener("input", () => { dirty = true; });
     f.addEventListener("change", () => { dirty = true; });
     $("#r_q").oninput = e => { reg.q = e.target.value; renderPick(); };
+    // Keyboard: type a test name, Up/Down arrows move through the list, Enter ticks the highlighted test (first match by default).
+    $("#r_q").addEventListener("keydown", e => {
+      if (e.isComposing || !["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(e.key)) return;
+      const items = [...document.querySelectorAll("#pickList label")].filter(l => l.querySelector("input[type=checkbox]"));
+      const mark = () => { items.forEach((l, k) => l.classList.toggle("kb", k === reg.kb)); const l = items[reg.kb], box = $("#pickList"); if (l && box) { const top = l.offsetTop - box.offsetTop, h = l.offsetHeight; if (top < box.scrollTop) box.scrollTop = top - 30; else if (top + h > box.scrollTop + box.clientHeight) box.scrollTop = top + h - box.clientHeight + 4; } };
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault(); e.stopPropagation(); if (!items.length) return;
+        reg.kb = e.key === "ArrowDown" ? Math.min(items.length - 1, reg.kb + 1) : Math.max(0, reg.kb - 1); mark(); return;
+      }
+      if (e.key === "Escape") { if (reg.q) { e.preventDefault(); e.stopPropagation(); reg.q = ""; e.target.value = ""; renderPick(); } return; }
+      if (e.key === "Enter" && items.length && (reg.q.trim() || reg.kb >= 0)) {
+        e.preventDefault(); e.stopPropagation();
+        const l = items[reg.kb >= 0 ? reg.kb : 0], cb = l && l.querySelector("input[type=checkbox]"); if (!cb) return;
+        cb.checked = !cb.checked; cb.dispatchEvent(new Event("change"));
+        reg.q = ""; e.target.value = ""; renderPick(); e.target.focus();   // clear the search so the next test can be typed
+      }
+    });
     /* earlier patients with the same name (or mobile): shown under the name box, tap to reuse the details */
     {
       const box = $("#r_old"); let list = [], hideFor = "";
@@ -973,6 +990,8 @@ function renderPick() {
     html += `<label><input type="checkbox" data-tid="${esc(t.id)}" ${reg.sel.includes(t.id) ? "checked" : ""}> ${esc(t.name)}<span class="price">${inr(t.price)}</span></label>`;
   });
   $("#pickList").innerHTML = html;
+  reg.kb = q ? 0 : -1;   // keyboard highlight (Up/Down arrows in the test search box); first match is pre-selected while searching
+  if (q) { const f1 = [...document.querySelectorAll("#pickList label")].find(l => l.querySelector("input[type=checkbox]")); if (f1) f1.classList.add("kb"); }
   $$("#pickList input[data-kid]").forEach(cb => cb.onchange = () => { dirty = true; const id = cb.dataset.kid; reg.pkgs = cb.checked ? [...reg.pkgs, id] : reg.pkgs.filter(x => x !== id); renderBill(); });
   $$("#pickList input[data-tid]").forEach(cb => cb.onchange = () => {
     dirty = true;
