@@ -756,6 +756,14 @@ views.dashboard = {
     const week = days.reduce((a, d) => a + d.amt, 0), weekN = days.reduce((a, d) => a + d.n, 0);
     const tc = {}; S.cases.filter(c => c.date >= days[0].k).forEach(c => { (c.packages || []).forEach(k => tc["Package: " + k.name] = (tc["Package: " + k.name] || 0) + 1); (c.tests || []).filter(x => !x.pkg).forEach(x => tc[x.name] = (tc[x.name] || 0) + 1); });
     const top = Object.entries(tc).sort((a, b) => b[1] - a[1]).slice(0, 6), tmax = Math.max(1, ...top.map(x => x[1]));
+    // extra cards for the right column (fills the empty space and gives owners useful numbers)
+    const mm = t.slice(0, 7), modes = {}; let modeTot = 0;
+    S.cases.forEach(c => (c.payments || []).forEach(p => { if (p.at && ymd(p.at) === t) { const k = p.mode || "Cash"; modes[k] = (modes[k] || 0) + (+p.amount || 0); modeTot += +p.amount || 0; } }));
+    const modeList = Object.entries(modes).sort((a, b) => b[1] - a[1]);
+    const testsToday = todays.reduce((a, c) => a + (c.tests || []).length, 0), avgBill = todays.length ? net / todays.length : 0;
+    const dr = {}; S.cases.filter(c => c.date && c.date.slice(0, 7) === mm).forEach(c => { const n = String(c.patient?.refDoctor || "").trim(); if (n && !/^self$/i.test(n)) { dr[n] = dr[n] || { n: 0, amt: 0 }; dr[n].n++; dr[n].amt += money(c).net; } });
+    const drTop = Object.entries(dr).sort((a, b) => b[1].n - a[1].n).slice(0, 5);
+    const monthNet = S.cases.filter(c => c.date && c.date.slice(0, 7) === mm).reduce((a, c) => a + money(c).net, 0), monthN = S.cases.filter(c => c.date && c.date.slice(0, 7) === mm).length;
     const dashStill = DASH_SEEN; DASH_SEEN = true;
     return `<div class="dash${dashStill ? " still" : ""}">
       <div class="top"><div><div class="hello">${hello()} <span class="wave">👋</span></div><h1>${esc(S.lab.name || cachedBrand() || S.profile.labName || "Dashboard")}</h1><div class="sub">Here's what's happening in your lab today</div></div>
@@ -781,7 +789,15 @@ views.dashboard = {
       </div>
       <div class="grid2">
         <section class="card"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">Recent patients</h2><a class="small" style="color:var(--accent);font-weight:700;text-decoration:none" href="#cases">View all →</a></div>${caseTable(recent, true)}</section>
+        <div class="dcol">
         <section class="card"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">Pending reports</h2><span class="pill pending">${pending.length}</span></div>${pending.length ? caseTable(pending.slice(0, 10), true) : `<div class="empty">All reports are complete. 🎉</div>`}</section>
+        <section class="card"><h2>Today at a glance</h2>
+          <div class="glance"><div><b>${testsToday}</b><span>Tests done</span></div><div><b>${inr(Math.round(avgBill))}</b><span>Avg bill</span></div><div><b>${inr(monthNet)}</b><span>This month · ${monthN} patients</span></div></div>
+          <div class="small muted" style="margin:12px 0 6px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:11px">Collected today by mode</div>
+          ${modeList.length ? `<div class="toplist">${modeList.map(([k, v]) => `<div><span>${esc(k)}</span><b>${inr(v)}</b><i><s style="width:${Math.round(v / Math.max(1, modeTot) * 100)}%"></s></i></div>`).join("")}</div>` : `<div class="small muted">No payment received yet today.</div>`}</section>
+        <section class="card"><div class="top" style="margin-bottom:8px"><h2 style="margin:0">Top referring doctors</h2><span class="small muted">This month</span></div>
+          ${drTop.length ? `<div class="toplist">${drTop.map(([k, v]) => `<div><span>${esc(k)}</span><b>${v.n}</b><i><s style="width:${Math.round(v.n / drTop[0][1].n * 100)}%"></s></i></div>`).join("")}</div>` : `<div class="empty">No referred patients this month yet.</div>`}</section>
+        </div>
       </div></div>`;
   },
   bind() { bindCaseClicks(); }
