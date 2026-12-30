@@ -701,3 +701,12 @@ select option:checked{background:var(--accent) linear-gradient(0deg,var(--accent
 .glance b{display:block;font-family:var(--font-num);font-size:18px;color:var(--ink)}
 .glance span{font-size:11.5px;color:var(--muted)}
 @media(max-width:900px){.glance{grid-template-columns:1fr 1fr 1fr}.glance b{font-size:15px}}
+
+/* wide screens: pages made of several narrow cards (Lab Settings etc.) flow in two columns instead of leaving the right half empty */
+@media (min-width:1200px){
+  #view:has(> .card[style*="max-width"] ~ .card[style*="max-width"]){column-count:2;column-gap:20px}
+  #view:has(> .card[style*="max-width"] ~ .card[style*="max-width"]) > *{break-inside:avoid}
+  #view:has(> .card[style*="max-width"] ~ .card[style*="max-width"]) > :not(.card),
+  #view:has(> .card[style*="max-width"] ~ .card[style*="max-width"]) > .card:not([style*="max-width"]){column-span:all}
+  #view:has(> .card[style*="max-width"] ~ .card[style*="max-width"]) > .card[style*="max-width"]{max-width:none!important;width:100%;margin-bottom:16px!important;box-sizing:border-box}
+}
