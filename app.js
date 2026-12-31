@@ -3089,7 +3089,7 @@ views.view = {
   },
   async bind() {
     const id = cur().arg, c0 = S.cases.find(x => x.id === id); if (!c0) return;
-    let lh = S.rvLH !== undefined ? S.rvLH : defaultWithLH(S.lab || {}) !== true, url = "", pdf = null, token = 0, blobUrl = "";
+    let lh = S.rvLH !== undefined ? S.rvLH : defaultWithLH(S.lab || {}), url = "", pdf = null, token = 0, blobUrl = "";
     const c = clone(c0), saveFn = async () => put("cases/" + c.id, stripId(c));
     const make = () => { let got = null; window.PDF_SINK = (n, d) => { got = { name: n, doc: d }; }; try { makeReportPDF(c, lh, undefined, url); } finally { window.PDF_SINK = null; } return got; };
     const show = async () => {
