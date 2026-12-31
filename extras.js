@@ -938,3 +938,26 @@ ${pkh}<div class="cols">${sec}</div>
 
   if (typeof render === "function" && (PORTAL || S.user)) { try { render(); } catch (e) {} }
 })();
+
+/* Tab pill glide: the highlight of segmented tab buttons (.seg) slides to the newly chosen tab instead of jumping. Visual only. */
+(function () {
+  try {
+    const pos = new Map(); let raf = 0;
+    const keyOf = seg => location.hash.split("?")[0] + "|" + (seg.id || "") + "|" + [...document.querySelectorAll(".seg")].indexOf(seg);
+    const place = seg => {
+      const on = seg.querySelector(":scope > button.on"); let pill = seg.querySelector(":scope > .segpill");
+      if (!on || !on.offsetWidth) { if (pill) pill.style.opacity = "0"; return; }
+      const to = { left: on.offsetLeft, top: on.offsetTop, width: on.offsetWidth, height: on.offsetHeight }, k = keyOf(seg);
+      const apply = (p, v) => { p.style.left = v.left + "px"; p.style.top = v.top + "px"; p.style.width = v.width + "px"; p.style.height = v.height + "px"; p.style.opacity = "1"; };
+      if (!pill) {
+        pill = document.createElement("span"); pill.className = "segpill"; pill.setAttribute("aria-hidden", "true"); seg.prepend(pill); seg.classList.add("pg");
+        pill.style.transition = "none"; apply(pill, pos.get(k) || to); void pill.offsetWidth;   // start where the old pill was (after a re-render)
+      }
+      pill.style.transition = ""; apply(pill, to); pos.set(k, to);
+    };
+    const run = () => { raf = 0; document.querySelectorAll(".seg").forEach(place); };
+    new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("resize", () => { if (!raf) raf = requestAnimationFrame(run); });
+    raf = requestAnimationFrame(run);
+  } catch (e) { console.warn("pill glide", e); }
+})();

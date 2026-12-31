@@ -701,3 +701,9 @@ select option:checked{background:var(--accent) linear-gradient(0deg,var(--accent
 .glance b{display:block;font-family:var(--font-num);font-size:18px;color:var(--ink)}
 .glance span{font-size:11.5px;color:var(--muted)}
 @media(max-width:900px){.glance{grid-template-columns:1fr 1fr 1fr}.glance b{font-size:15px}}
+
+/* tab pill glide (see extras.js) */
+.seg.pg{position:relative}
+.seg.pg>button{position:relative;z-index:1;background:transparent!important;transition:color .2s}
+.seg .segpill{position:absolute;z-index:0;border-radius:inherit;background:var(--accent);pointer-events:none;transition:left .3s cubic-bezier(.4,0,.2,1),top .3s cubic-bezier(.4,0,.2,1),width .3s cubic-bezier(.4,0,.2,1),height .3s cubic-bezier(.4,0,.2,1),opacity .2s}
+@media (prefers-reduced-motion:reduce){.seg .segpill{transition:none!important}}
