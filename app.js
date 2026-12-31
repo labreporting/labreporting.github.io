@@ -48,8 +48,16 @@ function toast(msg, kind, title) {
 // The round button at the top right shows the first letter of the owner name (or the lab name, or the email).
 function setAvatar() {
   const el = $("#tbAv"); if (!el) return;
-  const src = (S.profile && S.profile.ownerName) || (S.lab && S.lab.name) || (S.profile && S.profile.labName) || (S.user && S.user.email) || "L";
-  const ch = Array.from(String(src).trim())[0] || "L"; el.textContent = ch.toUpperCase();
+  // Show the letter only when the real data is in (otherwise the letter changes L -> P -> A while loading). The last letter is remembered so a refresh shows it at once.
+  const KEY = "pathosathi_avatar", P = S.profile || {};
+  const known = S.status === "ready" || P.ownerName || P.labName;
+  if (known) {
+    const src = P.ownerName || (S.lab && S.lab.name) || P.labName || (S.user && S.user.email) || "";
+    const ch = (Array.from(String(src).trim())[0] || "").toUpperCase();
+    if (ch && (P.ownerName || S.status === "ready")) { el.textContent = ch; try { if (S.user) localStorage.setItem(KEY, S.user.uid + ":" + ch); } catch (e) { } return; }
+  }
+  let cached = ""; try { const v = String(localStorage.getItem(KEY) || ""); if (S.user && v.startsWith(S.user.uid + ":")) cached = v.slice(S.user.uid.length + 1); } catch (e) { }
+  el.textContent = cached;
 }
 // A lab changes its own login email: it must type its password again, then a confirmation link goes to the NEW address. The old email keeps working until that link is opened.
 function openChangeEmail() {
