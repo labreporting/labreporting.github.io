@@ -640,11 +640,10 @@ async function secureLogout() {
   const db = S.db; let pending = false;
   try { await Promise.race([db.waitForPendingWrites(), new Promise((_, r) => setTimeout(r, 2500))]); } catch (e) { pending = true; }
   try { Object.keys(localStorage).filter(k => k.startsWith("staffmap:")).forEach(k => localStorage.removeItem(k)); } catch (e) {}
-  if (pending) { if (!(await confirmBox("Some offline work has not uploaded yet. If you log out now, it stays safe on this device and uploads when you log in again with internet. Log out?", "Log out"))) return; await firebase.auth().signOut(); return; }
+  if (pending) { if (!(await confirmBox("Some offline work has not uploaded yet. If you log out now, it stays safe on this device and uploads when you log in again with internet. Log out?", "Log out"))) return; }
+  // Log out at once: the login page opens immediately. The copy of this lab's data kept on the device is removed when a DIFFERENT lab logs in next (see the login handler), so nothing is shown twice and there is no reload.
+  try { if (S.user && !pending) localStorage.setItem("ps_wipe", S.user.uid); } catch (e) { }
   await firebase.auth().signOut();
-  try { await db.terminate(); await db.clearPersistence(); } catch (e) {}
-  try { sessionStorage.setItem("ps_out", "1"); } catch (e) { }   // after the reload, keep the page blank until the login screen is ready (no dashboard flash)
-  location.reload();
 }
 /* ---- back online: upload queued work, then check Reg Nos that were taken offline ---- */
 async function fixOfflineRegs() {
@@ -3101,12 +3100,13 @@ views.view = {
     const id = cur().arg, c0 = S.cases.find(x => x.id === id); if (!c0) return;
     let lh = S.rvLH !== undefined ? S.rvLH : defaultWithLH(S.lab || {}), url = "", pdf = null, token = 0, blobUrl = "";
     const c = clone(c0), saveFn = async () => put("cases/" + c.id, stripId(c));
-    const make = () => { let got = null; window.PDF_SINK = (n, d) => { got = { name: n, doc: d }; }; try { makeReportPDF(c, lh, undefined, url); } finally { window.PDF_SINK = null; } return got; };
+    const make = (v = lh) => { let got = null; window.PDF_SINK = (n, d) => { got = { name: n, doc: d }; }; try { makeReportPDF(c, v, undefined, url); } finally { window.PDF_SINK = null; } return got; };
+    const cache = {};   // both letterhead versions are kept, so switching With / Without is instant
     const show = async () => {
-      const my = ++token; $("#rv_stage").innerHTML = `<div class="empty">Preparing the report…</div>`;
-      await new Promise(r => setTimeout(r, 30));
-      pdf = make(); if (my !== token) return;
-      if (!pdf) { $("#rv_stage").innerHTML = `<div class="empty">Could not make the report. Please try again.</div>`; return; }
+      const my = ++token;
+      if (!cache[lh]) { $("#rv_stage").innerHTML = `<div class="empty">Preparing the report…</div>`; await new Promise(r => setTimeout(r, 30)); cache[lh] = make(); if (my !== token) return; }
+      pdf = cache[lh];
+      if (!pdf) { delete cache[lh]; $("#rv_stage").innerHTML = `<div class="empty">Could not make the report. Please try again.</div>`; return; }
       if (blobUrl) URL.revokeObjectURL(blobUrl); blobUrl = URL.createObjectURL(pdf.doc.output("blob"));
       const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       $("#rv_stage").innerHTML = phone ? `<div class="empty"><p>Your report is ready (${pdf.doc.getNumberOfPages()} page${pdf.doc.getNumberOfPages() > 1 ? "s" : ""}).</p><a class="btn" href="${blobUrl}" target="_blank" rel="noopener">Open report</a></div>` : `<iframe title="Report" src="${blobUrl}#view=FitH" style="width:100%;height:78vh;border:0;border-radius:8px;background:#fff"></iframe>`;
@@ -3114,6 +3114,7 @@ views.view = {
     // The online report link (QR code on the report) is made first so the QR is printed on the report.
     try { url = (await publishReport(c, saveFn)) || ""; } catch (e) { url = ""; }
     await show();
+    setTimeout(() => { if (cur().name === "view" && !cache[!lh]) { try { cache[!lh] = make(!lh); } catch (e) { } } }, 800);   // get the other letterhead version ready in the background
     $$("#rv_lh [data-lh]").forEach(b => b.onclick = async () => { lh = b.dataset.lh === "1"; S.rvLH = lh; $$("#rv_lh [data-lh]").forEach(x => x.classList.toggle("on", x === b)); await show(); });
     $("#rv_dl").onclick = () => { if (pdf) saveFile(pdf.name, pdf.doc.output("blob")); };
     if (!S.isAdmin) [["wa", "#rv_wa"], ["sms", "#rv_sms"]].forEach(([k, sel]) => { if (!featOn(k)) $$(sel).forEach(b => b.style.display = "none"); });
@@ -3867,6 +3868,9 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     S.isAdmin = !!(user && admins.includes(String(user.email || "").toLowerCase()));
     if (!user) { S.status = "login"; render(); return; }
     if (S.isAdmin) { S.isAdmin = false; S.user = null; S.status = "login"; try { await auth.signOut(); } catch (e) {} toast("This is the owner account. Please log in on the admin panel (admin page). Lab owners use this website.", "err"); render(); return; }
+    { let w = ""; try { w = localStorage.getItem("ps_wipe") || ""; } catch (e) { }
+      if (w) { try { localStorage.removeItem("ps_wipe"); } catch (e) { }
+        if (w !== user.uid) { S.status = "loading"; render(); try { await db.terminate(); await db.clearPersistence(); } catch (e) { } location.reload(); return; } } }   // another lab logs in on this computer: clear the previous lab's saved copy first
     S.status = "loading"; render();
     // Staff members log in with their own account and work inside the lab owner's data.
     if (!S.isAdmin && user.email) {
