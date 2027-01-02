@@ -673,8 +673,22 @@ window.addEventListener("online", async () => {
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   // When a new version of the website is published, the page updates itself (once, only when nothing is unsaved).
   const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hadSW || reloaded) return; reloaded = true; const go = () => { const h = location.hash || ""; if ((typeof dirty !== "undefined" && dirty) || /^#(register|case|test|package|settings|bookings|expenses|doctors|staff|help|activate)/.test(h) || document.querySelector("#modal .mbox")) return setTimeout(go, 15000); location.reload(); }; setTimeout(go, 2000); });   // new version: reload quietly, only when nothing is being typed
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update().catch(() => {}); setInterval(() => r.update().catch(() => {}), 30 * 60 * 1000); }).catch(() => {}));
+  // A new version is ready: ask the user once (popup) instead of reloading by surprise. Clicking "Update now" reloads the app with the new version.
+  const askUpdate = () => {
+    if (reloaded || document.getElementById("updBar")) return;
+    if (typeof PUB !== "undefined" && PUB) { reloaded = true; return location.reload(); }   // patients opening a report link just get the new version
+    try { if (sessionStorage.getItem("ps_upd_later")) return; } catch (e) { }
+    const bar = document.createElement("div"); bar.id = "updBar"; bar.setAttribute("role", "alertdialog"); bar.setAttribute("aria-label", "Update available");
+    bar.innerHTML = '<div class="ub-t"><b>New update available</b><span>A new version of PathoSathi is ready. Update now to get the latest features and fixes.</span></div><div class="ub-b"><button type="button" class="btn sm" id="updGo">Update now</button><button type="button" class="btn ghost sm" id="updLater">Later</button></div>';
+    document.body.appendChild(bar);
+    document.getElementById("updLater").onclick = () => { try { sessionStorage.setItem("ps_upd_later", "1"); } catch (e) { } bar.remove(); };   // not asked again until the app is opened next time
+    document.getElementById("updGo").onclick = async () => {
+      if (typeof dirty !== "undefined" && dirty && !(await confirmBox("You have unsaved changes on this page. Update anyway? (They will be lost.)", "Update"))) return;
+      reloaded = true; document.getElementById("updGo").disabled = true; document.getElementById("updGo").textContent = "Updating…"; location.reload();
+    };
+  };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW) askUpdate(); });
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update().catch(() => {}); setInterval(() => r.update().catch(() => {}), 30 * 60 * 1000); let lastChk = Date.now(); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastChk > 10 * 60 * 1000) { lastChk = Date.now(); r.update().catch(() => {}); } }); }).catch(() => {}));
 }
 
 // Optional Google Analytics (the software owner sets the ID in the admin panel). Only page names are sent,
