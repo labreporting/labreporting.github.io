@@ -687,7 +687,12 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       reloaded = true; document.getElementById("updGo").disabled = true; document.getElementById("updGo").textContent = "Updating…"; location.reload();
     };
   };
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadSW) askUpdate(); });
+  const quietReload = () => { if (reloaded) return; reloaded = true; const go = () => { const h = location.hash || ""; if ((typeof dirty !== "undefined" && dirty) || /^#(register|case|test|package|settings|bookings|expenses|doctors|staff|help|activate)/.test(h) || document.querySelector("#modal .mbox")) return setTimeout(go, 15000); location.reload(); }; setTimeout(go, 2000); };   // small update: reload quietly, only when nothing is being typed
+  navigator.serviceWorker.addEventListener("controllerchange", async () => {
+    if (!hadSW || reloaded) return;
+    let notify = false; try { const t = await (await fetch("sw.js", { cache: "no-store" })).text(); notify = /const\s+NOTIFY\s*=\s*true\b/.test(t); } catch (e) { }
+    if (notify) askUpdate(); else quietReload();   // important update -> ask (popup); otherwise reload quietly
+  });
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update().catch(() => {}); setInterval(() => r.update().catch(() => {}), 30 * 60 * 1000); let lastChk = Date.now(); document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastChk > 10 * 60 * 1000) { lastChk = Date.now(); r.update().catch(() => {}); } }); }).catch(() => {}));
 }
 
