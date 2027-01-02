@@ -286,6 +286,8 @@ const noteLines = (doc, t, titled, w) => {
   return wrapText(doc, parts.join("\n"), w);
 };
 const kitTest = t => { const ps = (t.params || []).filter(p => !p.head && !p.formula); return ps.length > 0 && ps.every(p => { const o = optsOf(p); return o && isKitOpts(o); }); };   // rapid kit / card tests (Reactive, Negative…)
+// a card/kit in the report: rapid tests only. Titre tests such as Widal (options like 1:80) or tests named Widal have no kit to paste.
+const kitCard = t => kitTest(t) && !/widal|titre|titer/i.test(t.name || "") && !(t.params || []).some(p => /\d\s*:\s*\d/.test(optsOf(p) || ""));
 const isKitOpts = o => /\b(negative|positive|reactive)\b/i.test(o);
 const kitSelect = (pr, ti, pi) => {
   const o = optsOf(pr); if (!o || !isKitOpts(o)) return "";
@@ -1804,7 +1806,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
     const titled = rows.length > 1 || (rows[0] && rows[0].name.toLowerCase() !== t.name.toLowerCase() && (t.params || []).length > 1);
     const body = [];
     if (titled) body.push([{ content: t.name.toUpperCase() + (t.method ? "   (Method: " + t.method + ")" : ""), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.2, textColor: [0, 50, 45] } }]);
-    const kitOn = !!L.kitBox && !usePrev && kitTest(t), kitN = rows.filter(x => !isHead(x)).length, kitSpan = kitOn && kitN > 1 && !rows.some(isHead), kitRef = !kitSpan || new Set(rows.map(x => String(refCell(x)))).size > 1, KH = kitSpan ? (kitRef ? 11 : 8) : 17, kitNote = kitOn && t.note && t.note.trim() ? (doc.setFont("helvetica", "italic"), doc.setFontSize(8.2), noteLines(doc, t, titled, W - 2 * M - 6)) : [];
+    const kitOn = !!L.kitBox && !usePrev && kitCard(t), kitN = rows.filter(x => !isHead(x)).length, kitSpan = kitOn && kitN > 1 && !rows.some(isHead), kitRef = !kitSpan || new Set(rows.map(x => String(refCell(x)))).size > 1, KH = kitSpan ? (kitRef ? 11 : 8) : 17, kitNote = kitOn && t.note && t.note.trim() ? (doc.setFont("helvetica", "italic"), doc.setFontSize(8.2), noteLines(doc, t, titled, W - 2 * M - 6)) : [];
     rows.forEach((x, i) => body.push(kitOn && !isHead(x) ? [{ content: (rows.some(isHead) ? "   " : "") + x.name, styles: { minCellHeight: KH } }, String(x.value), ...(kitSpan && i > 0 ? [] : [{ content: "", colSpan: NC - 2, rowSpan: kitSpan ? kitN : 1, styles: { minCellHeight: KH }, kit: true }])] : isHead(x) ? [{ content: String(x.name).toUpperCase(), colSpan: NC, styles: { fontStyle: "bold", fontSize: FS - 0.6, textColor: HEADINK, fillColor: tint(BASE, 0.95), cellPadding: { top: 1.6, bottom: 1.2, left: 2.5, right: 2 } } }] : [(rows.some(isHead) ? "   " : "") + x.name, String(x.value), x.unit || "", ...(usePrev ? [prevCell(hist, t, x)] : []), refCell(x)]));
     if (kitNote.length) body.push([{ content: kitNote.join("\n"), colSpan: NC, styles: { fontStyle: "italic", fontSize: 8.2, textColor: [60, 60, 60], cellPadding: { top: 1.8, bottom: 1.8, left: 2.5, right: 2 } } }]);
     // auto page arrangement: estimate the table height and keep a test on one page when it fits on a page
@@ -1848,7 +1850,7 @@ function makeReportModern(c, doc, L, TOP, BOT, opt = {}) {
       willDrawPage: () => contHead(), didDrawPage: () => contHead()
     });
     y = doc.lastAutoTable.finalY + 3;
-    if (!kitOn && +L.kitGap > 0 && kitTest(t)) y = Math.min(y + (+L.kitGap), LIMIT);   // blank room to paste the rapid test card
+    if (!kitOn && +L.kitGap > 0 && kitCard(t)) y = Math.min(y + (+L.kitGap), LIMIT);   // blank room to paste the rapid test card
     if (!kitNote.length && t.note && t.note.trim()) {
       doc.setFont("helvetica", "italic"); doc.setFontSize(8.2); doc.setTextColor(60);
       const nl = noteLines(doc, t, titled, W - 2 * M);
@@ -1966,7 +1968,7 @@ function makeReportClassic(c, doc, L, TOP, BOT, opt = {}) {
       willDrawPage: () => pageTop(), didDrawPage: () => pageTop()
     });
     y = doc.lastAutoTable.finalY + 6;
-    if (+L.kitGap > 0 && kitTest(t)) y += +L.kitGap;
+    if (+L.kitGap > 0 && kitCard(t)) y += +L.kitGap;
     if (t.note && t.note.trim()) {
       doc.setFont(F, "italic"); doc.setFontSize(9); doc.setTextColor(50);
       const nl = noteLines(doc, t, true, W - 2 * M);
