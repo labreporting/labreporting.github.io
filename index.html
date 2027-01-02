@@ -43,7 +43,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<script>try{if(sessionStorage.getItem("ps_out")){document.body.classList.add("outwait");setTimeout(function(){document.body.classList.remove("outwait");try{sessionStorage.removeItem("ps_out")}catch(e){}},5000)}}catch(e){}</script>
+<script>try{if(!localStorage.getItem("ps_in")&&!/[?&](r|p)=/.test(location.search)){document.body.classList.add("outwait");setTimeout(function(){document.body.classList.remove("outwait")},4000)}}catch(e){}</script>
 <noscript><div style="padding:24px;font-family:sans-serif"><h1>PathoSathi - Pathology Lab Software</h1><p>PathoSathi helps pathology labs register patients, enter results, print reports on their own letterhead, bill patients and share reports on WhatsApp and QR. Please turn on JavaScript to use the software. <a href="home.html">Read about the features</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></p></div></noscript>
 <div class="app">
   <aside class="side">

@@ -466,7 +466,7 @@ function render() {
   $("#brandName").textContent = labName;
   { const lg = labLogo(S.lab || {}), bm = $("#brandMark"); if (lg) { if (bm.dataset.src !== lg) { bm.innerHTML = `<img src="${lg}" alt="Lab logo">`; bm.dataset.src = lg; } } else { bm.textContent = labName.trim().charAt(0).toUpperCase() || "L"; bm.dataset.src = ""; } }
   document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
-  if (S.status !== "loading" && document.body.classList.contains("outwait")) { document.body.classList.remove("outwait"); try { sessionStorage.removeItem("ps_out"); } catch (e) { } }
+  if ((S.status !== "loading" || S.user) && document.body.classList.contains("outwait")) document.body.classList.remove("outwait");
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
   $("#tbDate").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
@@ -3866,6 +3866,7 @@ setInterval(() => { if (!S.user || !S.license) return; const st = licStateOf(S.l
     S.user = user; S.cases = []; S.tests = []; S.packages = []; S.doctors = []; S.expenses = []; S.items = []; S.stockin = []; S.stocklog = []; S.lab = {}; S.got = { cases: false, tests: false, lab: false };
     S.license = null; S.licState = "loading"; S.profile = {};
     S.isAdmin = !!(user && admins.includes(String(user.email || "").toLowerCase()));
+    try { if (user) localStorage.setItem("ps_in", "1"); else localStorage.removeItem("ps_in"); } catch (e) { }   // remembers "someone is logged in" so a refresh can show the right page at once
     if (!user) { S.status = "login"; render(); return; }
     if (S.isAdmin) { S.isAdmin = false; S.user = null; S.status = "login"; try { await auth.signOut(); } catch (e) {} toast("This is the owner account. Please log in on the admin panel (admin page). Lab owners use this website.", "err"); render(); return; }
     { let w = ""; try { w = localStorage.getItem("ps_wipe") || ""; } catch (e) { }
