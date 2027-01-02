@@ -466,6 +466,7 @@ function render() {
   $("#brandName").textContent = labName;
   { const lg = labLogo(S.lab || {}), bm = $("#brandMark"); if (lg) { if (bm.dataset.src !== lg) { bm.innerHTML = `<img src="${lg}" alt="Lab logo">`; bm.dataset.src = lg; } } else { bm.textContent = labName.trim().charAt(0).toUpperCase() || "L"; bm.dataset.src = ""; } }
   document.body.classList.toggle("auth", S.status === "login" || S.status === "noconfig");
+  if (S.status !== "loading" && document.body.classList.contains("outwait")) { document.body.classList.remove("outwait"); try { sessionStorage.removeItem("ps_out"); } catch (e) { } }
   renderBanner();
   $("#whoami").textContent = S.user ? S.user.email : "";
   $("#tbDate").textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
@@ -642,6 +643,7 @@ async function secureLogout() {
   if (pending) { if (!(await confirmBox("Some offline work has not uploaded yet. If you log out now, it stays safe on this device and uploads when you log in again with internet. Log out?", "Log out"))) return; await firebase.auth().signOut(); return; }
   await firebase.auth().signOut();
   try { await db.terminate(); await db.clearPersistence(); } catch (e) {}
+  try { sessionStorage.setItem("ps_out", "1"); } catch (e) { }   // after the reload, keep the page blank until the login screen is ready (no dashboard flash)
   location.reload();
 }
 /* ---- back online: upload queued work, then check Reg Nos that were taken offline ---- */
