@@ -755,7 +755,8 @@ views.dashboard = {
     const todays = S.cases.filter(c => c.date === t);
     let net = 0, coll = 0;
     todays.forEach(c => net += money(c).net);
-    S.cases.forEach(c => (c.payments || []).forEach(p => { if (p.at && ymd(p.at) === t) coll += +p.amount || 0; }));
+    let collOld = 0;   // money received today for patients registered on an earlier day (their dues)
+    S.cases.forEach(c => (c.payments || []).forEach(p => { if (p.at && ymd(p.at) === t) { coll += +p.amount || 0; if (c.date !== t) collOld += +p.amount || 0; } }));
     const pending = S.cases.filter(c => c.status !== "completed");
     const ready = todays.filter(c => c.status === "completed").length;
     const dues = S.cases.reduce((a, c) => a + money(c).due, 0);
@@ -782,7 +783,7 @@ views.dashboard = {
       <div class="kpis">
         ${kpiI("users", "c1", "Patients today", todays.length, ready + " report" + (ready === 1 ? "" : "s") + " ready")}
         ${kpiI("bill", "c2", "Billing today", inr(net), "Net after discount")}
-        ${kpiI("wallet", "c3", "Collected today", inr(coll), "Cash, UPI & card")}
+        ${kpiI("wallet", "c3", "Collected today", inr(coll), collOld > 0 ? "Incl. " + inr(collOld) + " old dues" : "Cash, UPI & card")}
         ${kpiI("clock", "c4", "Reports pending", pending.length, pending.length ? "Results to enter" : "All done", pending.length ? "alert" : "")}
         ${kpiI("alert", "c5", "Total dues", inr(dues), dueN + " patient" + (dueN === 1 ? "" : "s"), dues > 0 ? "alert" : "")}
       </div>
